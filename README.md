@@ -1,0 +1,45 @@
+# type-theory-in-zfc
+
+A Lean 4 formalization of the set-theoretic interpretation of type theory as a theorem about
+derivability in first-order ZFC. Both theories are deeply embedded. No dependencies.
+
+    theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
+    theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Der [] (t : 0)
+
+`stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, where `GU(U)` says that `U` is a
+Grothendieck universe with an infinite element. `ZFCU` is ZFC with `∃U. GU(U)`.
+
+## The type theory
+
+`0, 1, 2, Σ, Π, W, Id` with equality reflection, an impredicative `Prop : Type` with
+`PLift : Prop → Type` and definitional proof irrelevance, `PLift ⊥ → 0`, and one universe `Type`,
+closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `FOL.lean` | formulas, natural deduction, soundness, completeness |
+| `ZFC.lean` | the axioms of ZFC, `GU`, and what they mean in a structure (`zfc_iff`, `sat_fGU`) |
+| `TT.lean` | raw terms and derivations `Der Γ j` |
+| `Sets.lean` | pairs, functions and bounds in a model of ZFC |
+| `Trees.lean` | W-types: trees as sets of paths, induction, recursion |
+| `Interp.lean` | the translation `tr : Tm → Fml`, computable, and `spec`: it defines `interp` |
+| `Sound.lean` | every rule holds in every model |
+| `Main.lean` | `stmt`, `interpretation`, `consistency` |
+| `Examples.lean` | `Id₂(tt,ff) → 0`, `∀p. p → p`, `PLift ⊥ → 0`, `ℕ` as a W-type, `isZero 0 ≡ tt`; printed formulas; axioms used |
+
+To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
+
+## Remarks
+
+- The metatheory is classical.
+- `⟦W⟧` is a set of codes of well-founded trees, and `⟦sup a f⟧` is not the pair `⟨a, f⟩`.
+- There is no congruence rule for `wrec` in its step.
+- `ZFC ⊢` is obtained by completeness. The translation of a term is an explicit formula, but the
+  translation of a derivation is not an explicit ZFC proof.
+- `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
+  are equal, and not that they are in `⟦A⟧`.
+- Free variables of an axiom are parameters, read universally.
+
+Build with `lake build` (Lean 4.37.0).

@@ -1,0 +1,10 @@
+name = "type-theory-in-zfc"
+defaultTargets = ["TTinZFC"]
+
+[leanOptions]
+autoImplicit = false
+weak.linter.unusedSectionVars = false
+weak.linter.unusedSimpArgs = false
+
+[[lean_lib]]
+name = "TTinZFC"
