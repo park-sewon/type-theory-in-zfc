@@ -1,7 +1,13 @@
 # type-theory-in-zfc
 
 A Lean 4 formalization of the set-theoretic interpretation of type theory as a theorem about
-derivability in first-order ZFC. Both theories are deeply embedded. No dependencies.
+derivability in ZFC. No dependencies.
+
+Both theories are deeply embedded. For ZFC this means: its axioms are formulas of a syntax defined
+in Lean (`Fml`, `ZFC`), proofs are derivations in a natural deduction calculus (`Prf`), and the main
+theorem says that a formula is provable from these axioms, not that it holds in Lean's own sets.
+
+The Lean code was written by AI and has not been fully reviewed by a human.
 
     theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
     theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Der [] (t : 0)
