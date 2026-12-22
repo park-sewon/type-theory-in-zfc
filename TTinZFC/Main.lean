@@ -77,8 +77,8 @@ theorem interpretation {Γ j} (h : Der Γ j) : Prf ZFC [] (stmt Γ j) :=
 def ZFCU (φ : Fml) : Prop := ZFC φ ∨ φ = .ex (fGU.at_ [0] 0)
 
 /-- **Relative consistency.** -/
-theorem consistency (h : ¬ Prf ZFCU [] .bot) : ¬ ∃ t, Der [] (.tm t .empty) := by
-  rintro ⟨t, d⟩
+theorem consistency (h : ¬ Prf ZFCU [] .bot) : ¬ ∃ t, Nonempty (Der [] (.tm t .empty)) := by
+  rintro ⟨t, ⟨d⟩⟩
   refine h (Prf.complete fun V E M v _ => ?_)
   haveI : Nonempty V := ⟨v 0⟩
   have Z := (zfc_iff E).1 fun φ hφ => M φ (.inl hφ)

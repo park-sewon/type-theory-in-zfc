@@ -105,10 +105,11 @@ def J.map (f : Tm → Tm) : J → J
   | ty A => ty (f A) | tm t A => tm (f t) (f A)
   | eqty A B => eqty (f A) (f B) | eqtm t s A => eqtm (f t) (f s) (f A)
 
-/-- `Der Γ j`: the judgement `Γ ⊢ j` is derivable. The head of `Γ` is variable `0`.
+/-- `Der Γ j`: the derivations of the judgement `Γ ⊢ j`. It is a type, not a proposition, so that
+derivations can be translated into ZFC proofs by recursion. The head of `Γ` is variable `0`.
 Rules without premises are stated in the empty context and weakened, so that contexts are
 well formed. -/
-inductive Der : List Tm → J → Prop where
+inductive Der : List Tm → J → Type where
   -- structure
   | var {Γ A} : Der Γ (.ty A) → Der (A :: Γ) (.tm (var 0) A.wk)
   | wk {Γ A j} : Der Γ (.ty A) → Der Γ j → Der (A :: Γ) (j.map .wk)

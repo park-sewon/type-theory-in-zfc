@@ -5,7 +5,7 @@ namespace TTinZFC.Examples
 open Tm
 
 /-- `⊢ λh. exf h : PLift ⊥ → 0`. -/
-theorem bot_empty : Der [] (.tm (lam (plift bot) (exf (var 0))) (pi (plift bot) empty)) :=
+def bot_empty : Der [] (.tm (lam (plift bot) (exf (var 0))) (pi (plift bot) empty)) :=
   have pr : Der [prop] (.tm (var 0) prop) := .var (.el .prop)
   have b : Der [] (.ty (plift bot)) := .el (.plift (.all (.el .prop) pr))
   .lam b (.exf (.var b))
@@ -13,15 +13,15 @@ theorem bot_empty : Der [] (.tm (lam (plift bot) (exf (var 0))) (pi (plift bot) 
 /-- Impredicativity: `∀ p : Prop. p → p` is a proposition, and is proved. -/
 abbrev idP : Tm := all prop (all (plift (var 0)) (var 1))
 
-theorem p_var : Der [prop] (.tm (var 0) prop) := .var (.el .prop)
-theorem pp_ty : Der [prop] (.ty (plift (var 0))) := .el (.plift p_var)
-theorem q_var : Der [plift (var 0), prop] (.tm (var 1) prop) := .wk pp_ty p_var
-theorem idP_prop : Der [] (.tm idP prop) := .all (.el .prop) (.all pp_ty q_var)
-theorem idP_true : Der [] (.tm (allI (allI (var 0))) (plift idP)) :=
+def p_var : Der [prop] (.tm (var 0) prop) := .var (.el .prop)
+def pp_ty : Der [prop] (.ty (plift (var 0))) := .el (.plift p_var)
+def q_var : Der [plift (var 0), prop] (.tm (var 1) prop) := .wk pp_ty p_var
+def idP_prop : Der [] (.tm idP prop) := .all (.el .prop) (.all pp_ty q_var)
+def idP_true : Der [] (.tm (allI (allI (var 0))) (plift idP)) :=
   .allI (.el .prop) (.all pp_ty q_var) (.allI pp_ty q_var (.var pp_ty))
 
 /-- `⊢ Id₂(tt, ff) → 0`, by large elimination and reflection. -/
-theorem tt_ne_ff : Der [] (.tm (lam (id bool tt ff) star) (pi (id bool tt ff) empty)) := by
+def tt_ne_ff : Der [] (.tm (lam (id bool tt ff) star) (pi (id bool tt ff) empty)) := by
   have I : Der [] (.ty (id bool tt ff)) := .id (.el .bool) .tt .ff
   have w : ∀ {j}, Der [] j → Der [id bool tt ff] (j.map .wk) := .wk I
   have r : Der [id bool tt ff] (.eqtm tt ff bool) := .reflect (.var I)
@@ -46,22 +46,22 @@ abbrev N : Tm := W bool Br
 abbrev zero : Tm := sup ff (lam (ite ff unit empty) (abort (var 0)))
 abbrev succ (n : Tm) : Tm := sup tt (lam (ite tt unit empty) n.wk)
 
-theorem bool_ty : Der [] (.ty bool) := .el .bool
-theorem br : Der [bool] (.tm Br univ) :=
+def bool_ty : Der [] (.ty bool) := .el .bool
+def br : Der [bool] (.tm Br univ) :=
   .ite (C := univ) (.wk (.wk bool_ty bool_ty) (.wk bool_ty .univ)) (.var bool_ty)
     (.wk bool_ty .unit) (.wk bool_ty .empty)
-theorem N_type : Der [] (.tm N univ) := .WU .bool br
-theorem N_ty : Der [] (.ty N) := .el N_type
+def N_type : Der [] (.tm N univ) := .WU .bool br
+def N_ty : Der [] (.ty N) := .el N_type
 
-theorem brF : Der [] (.ty (ite ff unit empty)) := .el (.sub br .ff)
-theorem brF_eq : Der [] (.eqty (ite ff unit empty) empty) :=
+def brF : Der [] (.ty (ite ff unit empty)) := .el (.sub br .ff)
+def brF_eq : Der [] (.eqty (ite ff unit empty) empty) :=
   .elEq (.iteF (C := univ) (.wk bool_ty .univ) .unit .empty)
-theorem zero_f : Der [] (.tm (lam (ite ff unit empty) (abort (var 0))) (pi (ite ff unit empty) N)) :=
+def zero_f : Der [] (.tm (lam (ite ff unit empty) (abort (var 0))) (pi (ite ff unit empty) N)) :=
   .lam brF (.abort (.wk brF N_ty) (.conv (.var brF) (.wk brF brF_eq)))
-theorem zero_N : Der [] (.tm zero N) := .sup (.el br) .ff zero_f
+def zero_N : Der [] (.tm zero N) := .sup (.el br) .ff zero_f
 
 /-- `⊢ λn. succ n : N → N`. -/
-theorem succ_N : Der [] (.tm (lam N (succ (var 0))) (pi N N)) := by
+def succ_N : Der [] (.tm (lam N (succ (var 0))) (pi N N)) := by
   have w : ∀ {j}, Der [] j → Der [N] (j.map .wk) := .wk N_ty
   have b : Der [N] (.ty bool) := w bool_ty
   have br' : Der [bool, N] (.tm Br univ) :=
@@ -72,7 +72,7 @@ theorem succ_N : Der [] (.tm (lam N (succ (var 0))) (pi N N)) := by
 /-- `isZero n`, by recursion, and `isZero 0 ≡ tt`. -/
 abbrev isZero (n : Tm) : Tm := wrec bool Br (ite (var 2) ff tt) n
 
-theorem isZero_step : Der (stepCtx bool Br bool []) (.tm (ite (var 2) ff tt) bool) := by
+def isZero_step : Der (stepCtx bool Br bool []) (.tm (ite (var 2) ff tt) bool) := by
   have h1 : Der [bool] (.ty (pi Br N.wk.wk)) := .pi (.el br) (.wk (.el br) (.wk bool_ty N_ty))
   have b2 : Der [pi Br N.wk.wk, bool] (.ty bool) := .wk h1 (.wk bool_ty bool_ty)
   have br2 : Der [pi Br N.wk.wk, bool] (.ty Br.wk) := .wk h1 (.el br)
@@ -82,7 +82,7 @@ theorem isZero_step : Der (stepCtx bool Br bool []) (.tm (ite (var 2) ff tt) boo
   have b3 := w bool_ty
   exact .ite (C := bool) (.wk b3 b3) (.wk h2 (.wk h1 (.var bool_ty))) (w .ff) (w .tt)
 
-theorem isZero_zero : Der [] (.eqtm (isZero zero) tt bool) :=
+def isZero_zero : Der [] (.eqtm (isZero zero) tt bool) :=
   .tr (.wrecB (C := bool) (.wk N_ty bool_ty) isZero_step .ff zero_f)
     (.iteF (C := bool) (.wk bool_ty bool_ty) .ff .tt)
 

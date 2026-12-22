@@ -10,7 +10,7 @@ theorem says that a formula is provable from these axioms, not that it holds in 
 The Lean code was written by AI and has not been fully reviewed by a human.
 
     theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
-    theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Der [] (t : 0)
+    theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Nonempty (Der [] (t : 0))
 
 `stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, where `GU(U)` says that `U` is a
 Grothendieck universe with an infinite element. `ZFCU` is ZFC with `∃U. GU(U)`.
