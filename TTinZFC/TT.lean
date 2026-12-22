@@ -176,7 +176,7 @@ inductive Der : List Tm → J → Prop where
   | sndB {Γ A B a b} : Der (A :: Γ) (.ty B) → Der Γ (.tm a A) → Der Γ (.tm b (B.inst a)) →
       Der Γ (.eqtm (snd (pair a b)) b (B.inst a))
   | sigEta {Γ A B p} : Der Γ (.tm p (sig A B)) → Der Γ (.eqtm (pair (fst p) (snd p)) p (sig A B))
-  -- W. There is no congruence rule for `wrec` in `A`, `B`, `d`.
+  -- W
   | W {Γ A B} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.ty (W A B))
   | WU {Γ A B} : Der Γ (.tm A univ) → Der (A :: Γ) (.tm B univ) → Der Γ (.tm (W A B) univ)
   | WEq {Γ A A' B B'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqty B B') →
@@ -185,6 +185,10 @@ inductive Der : List Tm → J → Prop where
       Der Γ (.tm f (pi (B.inst a) (W A B).wk)) → Der Γ (.tm (sup a f) (W A B))
   | wrec {Γ A B C d w} : Der (W A B :: Γ) (.ty C) → Der (stepCtx A B C Γ) (.tm d (atSup C)) →
       Der Γ (.tm w (W A B)) → Der Γ (.tm (wrec A B d w) (C.inst w))
+  | wrecEq {Γ A A' B B' C d d' w} : Der (W A B :: Γ) (.ty C) → Der Γ (.eqty A A') →
+      Der (A :: Γ) (.eqty B B') → Der (stepCtx A B C Γ) (.tm d (atSup C)) →
+      Der (stepCtx A B C Γ) (.eqtm d d' (atSup C)) → Der Γ (.tm w (W A B)) →
+      Der Γ (.eqtm (wrec A B d w) (wrec A' B' d' w) (C.inst w))
   | wrecB {Γ A B C d a f} : Der (W A B :: Γ) (.ty C) → Der (stepCtx A B C Γ) (.tm d (atSup C)) →
       Der Γ (.tm a A) → Der Γ (.tm f (pi (B.inst a) (W A B).wk)) →
       Der Γ (.eqtm (wrec A B d (sup a f))

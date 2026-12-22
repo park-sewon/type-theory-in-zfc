@@ -35,7 +35,6 @@ To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
 
 - The metatheory is classical.
 - `⟦W⟧` is a set of codes of well-founded trees, and `⟦sup a f⟧` is not the pair `⟨a, f⟩`.
-- There is no congruence rule for `wrec` in its step.
 - `ZFC ⊢` is obtained by completeness. The translation of a term is an explicit formula, but the
   translation of a derivation is not an explicit ZFC proof.
 - `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values

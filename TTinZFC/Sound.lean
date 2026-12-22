@@ -191,19 +191,14 @@ theorem fn_of {A B a f : Tm} {ρ : Nat → V}
   simp only [interp_inst, interp_wk] at this
   exact this
 
-/-- The values of a well-typed recursion have the right type. -/
-theorem val_ty {A B C d : Tm} {Γ : List Tm} {ρ : Nat → V} (S : ∀ t, Spec E u t)
-    (hd : ∀ ρ, Env E u ρ (stepCtx A B C Γ) → E (interp E u ρ d) (interp E u ρ (atSup C)))
-    (hρ : Env E u ρ Γ) : ∀ w, E w (interp E u ρ (.W A B)) → ∀ y, Val' E u A B d ρ w y →
-      E y (interp E u (cons w ρ) C) := by
-  have hB := (S B).defF ρ
-  have hW := mem_mk (ok_W Z A B ρ (S _) (S _)).1
-  have hV := val_def (ρ := ρ) Z (S A) (S B) (S d)
-  refine W_ind Z hW ⟨.all (.imp ((fVal (tr A) (tr B) (tr d)).at_ [0, 1, 2] 3)
-    (.ex (.and ((tr C).at_ [0, 3, 2] 4) (.mem 1 0)))), cons u ρ, fun w => by
-      simp [sat_fVal Z (S A) (S B) (S d), S C _ _]⟩ fun a ha f hf ih s hs y hy => ?_
-  obtain ⟨h, H, c, rfl⟩ := val_inv Z hB hW hf hs hy
-  -- `(h, f, a, ρ)` satisfies the context of the step
+/-- The step of a recursion is applied to arguments that satisfy its context: if the values `h`
+on the subtrees of `sup a f` lie in `C`, then `(h, f, a, ρ)` satisfies `stepCtx A B C Γ`. -/
+theorem env_step {A B C : Tm} {Γ : List Tm} {ρ : Nat → V} (S : ∀ t, Spec E u t)
+    (hρ : Env E u ρ Γ) {a f h : V} (ha : E a (interp E u ρ A))
+    (hf : FnP E (interp E u (cons a ρ) B) (interp E u ρ (.W A B)) f)
+    (H : FunP E (interp E u (cons a ρ) B) h)
+    (c : ∀ b v, InG E h b v → ∃ t, InG E f b t ∧ E v (interp E u (cons t ρ) C)) :
+    Env E u (cons h (cons f (cons a ρ))) (stepCtx A B C Γ) := by
   have ef : E f (interp E u (cons a ρ) (.pi B (Tm.W A B).wk.wk)) := by
     refine (mem_mk (ok_pi Z B (Tm.W A B).wk.wk (cons a ρ) (S _) (S _)).1 _).2 ?_
     simp only [interp_wk]
@@ -224,9 +219,24 @@ theorem val_ty {A B C d : Tm} {Γ : List Tm} {ρ : Nat → V} (S : ∀ t, Spec E
         | zero => exact ap
         | succ n => rfl
       show E v (interp E u (cons b (cons f (cons a ρ))) (atSub C))
-      rw [interp_sub, e]; exact ih b t h1 v h2
+      rw [interp_sub, e]; exact h2
     · rw [interp_wk]; exact H.2
-  have := hd (cons h (cons f (cons a ρ))) ⟨eh, ef, ha, hρ⟩
+  exact ⟨eh, ef, ha, hρ⟩
+
+/-- The values of a well-typed recursion have the right type. -/
+theorem val_ty {A B C d : Tm} {Γ : List Tm} {ρ : Nat → V} (S : ∀ t, Spec E u t)
+    (hd : ∀ ρ, Env E u ρ (stepCtx A B C Γ) → E (interp E u ρ d) (interp E u ρ (atSup C)))
+    (hρ : Env E u ρ Γ) : ∀ w, E w (interp E u ρ (.W A B)) → ∀ y, Val' E u A B d ρ w y →
+      E y (interp E u (cons w ρ) C) := by
+  have hB := (S B).defF ρ
+  have hW := mem_mk (ok_W Z A B ρ (S _) (S _)).1
+  refine W_ind Z hW ⟨.all (.imp ((fVal (tr A) (tr B) (tr d)).at_ [0, 1, 2] 3)
+    (.ex (.and ((tr C).at_ [0, 3, 2] 4) (.mem 1 0)))), cons u ρ, fun w => by
+      simp [sat_fVal Z (S A) (S B) (S d), S C _ _]⟩ fun a ha f hf ih s hs y hy => ?_
+  obtain ⟨h, H, c, rfl⟩ := val_inv Z hB hW hf hs hy
+  have := hd (cons h (cons f (cons a ρ))) (env_step Z S hρ ha hf H fun b v hb => by
+    obtain ⟨t, h1, h2⟩ := c b v hb
+    exact ⟨t, h1, ih b t h1 v h2⟩)
   have es : (fun n => interp E u (cons h (cons f (cons a ρ)))
       (cons (Tm.sup (.var 2) (.var 1)) (fun n => .var (n + 3)) n)) = cons s ρ := by
     funext n
@@ -404,6 +414,48 @@ theorem sound (U : GU E u) {Γ j} (h : Der Γ j) : ∀ ρ, Env E u ρ Γ → Val
       rec_eq Z hB hW hV (ok_wrec Z A B d w ρ (S _) (S _) (S _) (S _)).1 hy
     rw [e]
     exact val_ty Z S h1 hρ _ (h2 ρ hρ) y hy
+  | @wrecEq Γ A A' B B' C d d' w _ _ _ _ _ _ _ hA hB hd hdd hw =>
+    intro ρ hρ
+    have hB1 := (S B).defF ρ
+    have hB2 := (S B').defF ρ
+    have hW1 := mem_mk (ok_W Z A B ρ (S _) (S _)).1
+    have hW2 := mem_mk (ok_W Z A' B' ρ (S _) (S _)).1
+    have hV1 := val_def (ρ := ρ) Z (S A) (S B) (S d)
+    have hV2 := val_def (ρ := ρ) Z (S A') (S B') (S d')
+    have eA : interp E u ρ A = interp E u ρ A' := hA ρ hρ
+    have eB : ∀ x, E x (interp E u ρ A) → interp E u (cons x ρ) B = interp E u (cons x ρ) B' :=
+      fun x hx => hB _ (ext hρ hx)
+    have eW : interp E u ρ (.W A B) = interp E u ρ (.W A' B') := by
+      simp only [interp]; rw [← eA, WP_congr eB]
+    -- the two recursions have the same values, by induction on the tree
+    have agree : ∀ w, E w (interp E u ρ (.W A B)) → ∀ y y', Val' E u A B d ρ w y →
+        Val' E u A' B' d' ρ w y' → y = y' := by
+      refine W_ind Z hW1 ⟨.all (.all (.imp ((fVal (tr A) (tr B) (tr d)).at_ [1, 2] 3)
+        (.imp ((fVal (tr A') (tr B') (tr d')).at_ [0, 2] 3) (.eq 1 0)))), cons u ρ, fun w => by
+          simp [sat_fVal Z (S _) (S _) (S _)]⟩ fun a ha f hf ih s hs y y' hy hy' => ?_
+      obtain ⟨h, H, c, rfl⟩ := val_inv Z hB1 hW1 hf hs hy
+      have hf' : FnP E (interp E u (cons a ρ) B') (interp E u ρ (.W A' B')) f := by
+        rw [← eB a ha, ← eW]; exact hf
+      obtain ⟨h', H', c', rfl⟩ := val_inv Z hB2 hW2 hf' hs hy'
+      have e : h = h' := FunP.ext Z H (by rw [eB a ha]; exact H') fun b v v' i j => by
+        obtain ⟨t, h1, h2⟩ := c b v i
+        obtain ⟨t', h1', h2'⟩ := c' b v' j
+        obtain ⟨t0, h0⟩ := hf.2 b (hf.mem h1 Z).1
+        cases ((h0 t).1 h1).trans ((h0 t').1 h1').symm
+        exact ih b t h1 v v' h2 h2'
+      subst e
+      -- the step is applied to arguments in its context, where `d ≡ d'`
+      exact hdd _ (env_step Z S hρ ha hf H fun b v hb => by
+        obtain ⟨t, h1, h2⟩ := c b v hb
+        exact ⟨t, h1, val_ty Z S hd hρ t (hf.mem h1 Z).2 v h2⟩)
+    have hw : E (interp E u ρ w) (interp E u ρ (.W A B)) := hw ρ hρ
+    obtain ⟨y, hy⟩ := val_ex Z hB1 hW1 hV1 _ hw
+    obtain ⟨y', hy'⟩ := val_ex Z hB2 hW2 hV2 _ (eW ▸ hw)
+    have e1 : interp E u ρ (.wrec A B d w) = y :=
+      rec_eq Z hB1 hW1 hV1 (ok_wrec Z A B d w ρ (S _) (S _) (S _) (S _)).1 hy
+    have e2 : interp E u ρ (.wrec A' B' d' w) = y' :=
+      rec_eq Z hB2 hW2 hV2 (ok_wrec Z A' B' d' w ρ (S _) (S _) (S _) (S _)).1 hy'
+    exact e1.trans ((agree _ hw y y' hy hy').trans e2.symm)
   | @wrecB Γ A B C d a f _ _ _ _ _ h1 h2 h3 =>
     intro ρ hρ
     have hB := (S B).defF ρ
