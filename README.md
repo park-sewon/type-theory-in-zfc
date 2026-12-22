@@ -34,6 +34,12 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Sound.lean` | every rule holds in every model |
 | `Main.lean` | `stmt`, `interpretation`, `consistency` |
 | `Examples.lean` | `Id₂(tt,ff) → 0`, `∀p. p → p`, `PLift ⊥ → 0`, `ℕ` as a W-type, `isZero 0 ≡ tt`; printed formulas; axioms used |
+| `Proof.lean` | ZFC proofs as data: proof terms `Pf` with named lemmas, the checker `check`, and `check_sound` |
+| `Thm.lean` | checked proof terms `Thm`, and derived rules for `∧, ∨, ↔, ∃` |
+| `Build.lean` | a builder for concrete proofs, which computes their conclusions |
+| `Explicit.lean` | the fragment `InFrag`, explicit ZFC proofs for it, and `translate` (for now only `⊢ ⋆ : 1`) |
+| `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
+| `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked |
 
 To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
 
@@ -41,8 +47,10 @@ To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
 
 - The metatheory is classical.
 - `⟦W⟧` is a set of codes of well-founded trees, and `⟦sup a f⟧` is not the pair `⟨a, f⟩`.
-- `ZFC ⊢` is obtained by completeness. The translation of a term is an explicit formula, but the
-  translation of a derivation is not an explicit ZFC proof.
+- `ZFC ⊢` in `interpretation` is obtained by completeness. The translation of a term is an explicit
+  formula, but this translation of a derivation is not an explicit ZFC proof. For derivations of
+  the fragment `InFrag`, `translate` computes an explicit ZFC proof term, and `translate_check`
+  says that it checks; for now the fragment contains only `⊢ ⋆ : 1`.
 - `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
   are equal, and not that they are in `⟦A⟧`.
 - Free variables of an axiom are parameters, read universally.
