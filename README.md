@@ -161,7 +161,9 @@ is an element of `{∅}`. Line 5 is the formula `judg Γ j` of this judgement.
 
 The file [ModelExamples.lean](TTinZFC/ModelExamples.lean) contains further
 derivations, such as the symmetry of identity and the natural numbers as a W-type.
-Their ZFC proofs are computed and checked when the project is built.
+Their ZFC proofs are computed and checked when the project is built, except for the
+two largest ones, which are checked by a separate target described under
+[Building](#building).
 
 ## Try it
 
@@ -183,7 +185,7 @@ def d : Der [] (.tm (.lam .unit .star) (.pi .unit .unit)) :=
 The command `lake env lean My.lean` prints the ZFC proof twice. The function
 `Print.summary` prints the main proof and the statements of the lemmas that it
 uses, and `Print.full` prints every step. Even for this derivation the full proof
-has about 2500 lines. A derivation has to be written out rule by rule, because the
+has about 2500 steps. A derivation has to be written out rule by rule, because the
 project contains no type checker.
 
 ## Related work
