@@ -28,16 +28,8 @@ theorem Raw.ups_var (r : Nat → Nat) :
     Raw.ups (fun i => Raw.var (r i)) = fun i => Raw.var (Raw.upR r i) := by
   funext i; cases i <;> rfl
 
-theorem Raw.ren_eq_sub : ∀ (t : Raw) (r : Nat → Nat), t.ren r = t.sub (fun i => .var (r i))
-  | .var _, _ => rfl
-  | .univ, _ => rfl
-  | .pi A B, r => by
-    rw [Raw.ren, Raw.sub, Raw.ups_var, Raw.ren_eq_sub A r, Raw.ren_eq_sub B]
-  | .lam A B t, r => by
-    rw [Raw.ren, Raw.sub, Raw.ups_var, Raw.ren_eq_sub A r, Raw.ren_eq_sub B, Raw.ren_eq_sub t]
-  | .app A B f a, r => by
-    rw [Raw.ren, Raw.sub, Raw.ups_var, Raw.ren_eq_sub A r, Raw.ren_eq_sub B, Raw.ren_eq_sub f r,
-      Raw.ren_eq_sub a r]
+theorem Raw.ren_eq_sub (t : Raw) : ∀ r : Nat → Nat, t.ren r = t.sub (fun i => .var (r i)) := by
+  induction t <;> intro r <;> simp only [Raw.ren, Raw.sub, Raw.ups_var, *]
 
 theorem Raw.ups_of_var {s : Nat → Raw} {r : Nat → Nat} (hs : ∀ i, s i = .var (r i)) :
     ∀ i, Raw.ups s i = .var (Raw.upR r i)
@@ -209,6 +201,16 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
       ⟨⟨rA.1, rB.1, rf.1, ra.1, ef, ea⟩,
         appStep S σ rA.2 rB.2 (TmH.convSub ef x.ef rf.2) (TmH.convSub ea x.ea ra.2)⟩,
      fun x => x.elim)
+  | .prop, _, _, _, _, _, _, _ | .empty, _, _, _, _, _, _, _ | .unit, _, _, _, _, _, _, _
+  | .bool, _, _, _, _, _, _, _ | .sig _ _, _, _, _, _, _, _, _ | .id _ _ _, _, _, _, _, _, _, _
+  | .pair _ _ _ _, _, _, _, _, _, _, _ | .fst _ _ _, _, _, _, _, _, _, _
+  | .snd _ _ _, _, _, _, _, _, _, _ | .star, _, _, _, _, _, _, _ | .refl _ _, _, _, _, _, _, _, _
+  | .abort _ _, _, _, _, _, _, _, _ | .tt, _, _, _, _, _, _, _ | .ff, _, _, _, _, _, _, _
+  | .ite _ _ _ _, _, _, _, _, _, _, _ | .plift _, _, _, _, _, _, _, _
+  | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _
+  | .allE _ _ _ _, _, _, _, _, _, _, _ | .exf _, _, _, _, _, _, _, _
+  | .W _ _, _, _, _, _, _, _, _ | .sup _ _ _ _, _, _, _, _, _, _, _
+  | .wrec _ _ _ _ _, _, _, _, _, _, _, _ => (fun x => x.elim, fun x => x.elim)
 
 /-- Reindexing of all interpretations as types. -/
 def reindexTy (K : Kit S) (t : Raw) {X Y : C.Obj} (σ : C.Hom Y X) (s : Nat → Raw) (ρ : Env M X)

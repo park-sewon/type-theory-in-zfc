@@ -84,6 +84,16 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
         (TmH.convSub y.ef x.ef ((coh f σ ρ ρ' R).1 x.f y.f))
         (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .prop, _, _, σ, _, _, _ | .empty, _, _, σ, _, _, _ | .unit, _, _, σ, _, _, _
+  | .bool, _, _, σ, _, _, _ | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
+  | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
+  | .star, _, _, σ, _, _, _ | .refl _ _, _, _, σ, _, _, _ | .abort _ _, _, _, σ, _, _, _
+  | .tt, _, _, σ, _, _, _ | .ff, _, _, σ, _, _, _ | .ite _ _ _ _, _, _, σ, _, _, _
+  | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
+  | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
+  | .sup _ _ _ _, _, _, σ, _, _, _ | .wrec _ _ _ _ _, _, _, σ, _, _, _ =>
+    (fun x => x.elim,
+      CTy.full S σ (fun x => x.elim) (fun x => x.elim) (fun x => x.elim) (fun x => x.1.elim))
 
 /-- **(d) Coherence.** -/
 def coherence : CoherenceStatement S := fun {_ _} σ {ρ ρ'} R t => coh S t σ ρ ρ' R

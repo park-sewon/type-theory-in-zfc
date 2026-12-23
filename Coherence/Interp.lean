@@ -157,6 +157,12 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
     (appFam S (full S (interp A X ρ))
       (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA))))
       (interp f X ρ).1 (interp a X ρ).1, emptyTy X)
+  | .prop, X, _ | .empty, X, _ | .unit, X, _ | .bool, X, _ | .sig _ _, X, _
+  | .id _ _ _, X, _ | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
+  | .star, X, _ | .refl _ _, X, _ | .abort _ _, X, _ | .tt, X, _ | .ff, X, _
+  | .ite _ _ _ _, X, _ | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
+  | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
+  | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
 
 /-- The interpretations of `t` as a term. -/
 abbrev ITm (t : Raw) (X : C.Obj) (ρ : Env M X) : TmFam M X := (interp S t X ρ).1
