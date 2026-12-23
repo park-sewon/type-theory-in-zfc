@@ -97,8 +97,8 @@ checks them:
 | Derivation | ZFC proof steps | lemmas | main proof (lines) | full expansion (lines) |
 |---|---|---|---|---|
 | `⊢ ⋆ : 1` | 196 | 9 | 27 | 199 |
-| `⊢ λx:1. x : Π x:1. 1` | 2839 | 51 | 27 | 2318 |
-| `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` | 3809 | 69 | 48 | 3052 |
+| `⊢ λx:1. x : Π x:1. 1` | 2866 | 52 | 27 | 2350 |
+| `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` | 3852 | 70 | 48 | 3097 |
 
 Abbreviations. Variables are `x0, x1, …`; in `judg`, `x0` is the universe `U` and `x1` is `γ`.
 - `x = ∅`, `x = {∅}`, `x = {a, b}`, `c = ⟨a, b⟩`, `y = π₁(c)`, `y = π₂(c)` stand for the formulas
@@ -113,13 +113,11 @@ Abbreviations. Variables are `x0, x1, …`; in `judg`, `x0` is the universe `U` 
 - `y = ⟦t⟧(γ)` stands for `den t` at `(γ, y)`. Its meaning is printed at the head of the proof:
 
       v1 = ⟦λx:1. x⟧(v0)  :≡  v1 = {x3 | (∃x4. (x4 ∈ {∅} ∧ x3 = ⟨x4, π₂(⟨v0, x4⟩)⟩))}
-      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} uniquely ∧ ((∀x4∈x3. (∃x5. (x5 = ⟨v0, x4⟩ ∧
-          (∃!x6. x6 = {∅})))) ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6. (⟨x5, x6⟩ ∈ x4 →
-          (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))})))
+      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6.
+          (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))}))
 
-  `⟦Π x:1. 1⟧(γ)` is the set of functions on `{∅}` with values in `{∅}`, given that `⟦1⟧` has
-  exactly one value at `γ` and at each `⟨γ, x⟩`. (The printer did not recognize this set as
-  `Π(z∈x3). {∅}` because the codomain is constant.)
+  `⟦Π x:1. 1⟧(γ)` is the set of functions on `{∅}` with values in `{∅}`. (The printer did not
+  recognize this set as `Π(z∈x3). {∅}` because the codomain is constant.)
 
 The justification of a line is in brackets: a rule of natural deduction with the lines it uses, the
 name of a lemma, or `assume`; `fix x` opens a `∀I`, `fix x with D` an `∃E`.
@@ -163,7 +161,7 @@ name of a lemma, or `assume`; `fix x` opens a `∀I`, `fix x with D` an `∃E`.
 
     abbreviations
       v1 = ⟦λx:1. x⟧(v0)  :≡  v1 = {x3 | (∃x4. (x4 ∈ {∅} ∧ x3 = ⟨x4, π₂(⟨v0, x4⟩)⟩))}
-      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} uniquely ∧ ((∀x4∈x3. (∃x5. (x5 = ⟨v0, x4⟩ ∧ (∃!x6. x6 = {∅})))) ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))})))
+      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))}))
 
     lemmas
       lam.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))    (uses unit.fun, pair.ex, ext.mem, q.fun, pair.uniq, graph, set.uniq)

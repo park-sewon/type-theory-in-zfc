@@ -158,10 +158,11 @@ inductive Der : List Tm → J → Type where
   | lam {Γ A B t} : Der Γ (.ty A) → Der (A :: Γ) (.tm t B) → Der Γ (.tm (lam A t) (pi A B))
   | lamEq {Γ A A' B t t'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqtm t t' B) →
       Der Γ (.eqtm (lam A t) (lam A' t') (pi A B))
-  | app {Γ A B f a} : Der Γ (.tm f (pi A B)) → Der Γ (.tm a A) → Der Γ (.tm (app f a) (B.inst a))
+  | app {Γ A B f a} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm f (pi A B)) →
+      Der Γ (.tm a A) → Der Γ (.tm (app f a) (B.inst a))
   | beta {Γ A B t a} : Der (A :: Γ) (.tm t B) → Der Γ (.tm a A) →
       Der Γ (.eqtm (app (lam A t) a) (t.inst a) (B.inst a))
-  | eta {Γ A B f} : Der Γ (.tm f (pi A B)) →
+  | eta {Γ A B f} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm f (pi A B)) →
       Der Γ (.eqtm (lam A (app f.wk (var 0))) f (pi A B))
   -- Σ
   | sig {Γ A B} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.ty (sig A B))

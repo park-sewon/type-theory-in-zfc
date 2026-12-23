@@ -81,6 +81,16 @@ def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := .lem "eq.trans" (by
   · zintro k; zapply he u hu x hx y; zapply he' u hu x hx y; zexact k)
 end FEq
 
+/-- The value of a function is unique: `f⟨x, y⟩` and `f⟨x, y'⟩` give `y' = y`. -/
+def Fun.uniq (hf : FunC P f) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ →
+    ∀ y', {f}⟨x, y', u⟩ → y' = y) := .lem "fun.uniq" (by
+  zintro u hu x hx y hy y' hy'
+  zobtain ⟨v, _, hvu⟩ := hf u hu x hx
+  zhave e1 := hvu y' hy'
+  zhave e2 := hvu y hy
+  zrw ← e2 using fml%[w] y' = w
+  zexact e1)
+
 /-- A function, by an equal formula. -/
 def Fun.congr (e : FEqC P f g) (hf : FunC P f) : FunC P g := .lem "fun.congr" (by
   zhave he := e

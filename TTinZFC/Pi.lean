@@ -2,9 +2,9 @@ import TTinZFC.CwF
 /-!
 # `Π` in the category with families
 
-* `Π(γ)` (`piF`): `a = A(γ)` has exactly one value, `B(⟨γ, x⟩)` has exactly one value for each
-  `x ∈ a`, and `Π(γ)` is the set of functions `f` on `a` with `f(x) ∈ B(⟨γ, x⟩)`. So a type
-  `Π A B` determines its domain `A` (`pi_dom`) and its codomain `B` (`pi_cod`).
+* `Π(γ)` (`piF`): for a value `a` of `A(γ)`, the set of functions `f` on `a` with
+  `f(x) ∈ B(⟨γ, x⟩)`. That `A` and `B` are types, so that `A(γ)` has exactly one value, comes from
+  the premises of the rules, not from the formula.
 * `λ(γ)` (`lamF`, in `CwF.lean`): the graph `{⟨x, t(⟨γ, x⟩)⟩ | x ∈ A(γ)}`.
 * `app(γ)` (`appF`): the `y` with `⟨a(γ), y⟩ ∈ f(γ)`.
 
@@ -17,50 +17,15 @@ reindexing laws are over a class, so that the substitution lemma goes under bind
 namespace TTinZFC.CwF
 open Fml Tac Lib Cat
 
-/-- `Π(x) = y`: `a = A(x)`, `B` is defined on `a`, and `y` is the set of functions on `a` into
-`B`. -/
-def piF (A B : Fml) : Fml := fml%[x, y, u] ∃ a, ({A}⟨x, a, u⟩ ∧ ∀ a', {A}⟨x, a', u⟩ → a' = a) ∧
-  (∀ z ∈ a, ∃ c, Pair⟨c, x, z⟩ ∧ ∃ s, {B}⟨c, s, u⟩ ∧ ∀ s', {B}⟨c, s', u⟩ → s' = s) ∧
+/-- `Π(x) = y`: for some `a` with `A(x) = a`, `y` is the set of functions `g` on `a` with
+`g(z) ∈ B(⟨x, z⟩)`. -/
+def piF (A B : Fml) : Fml := fml%[x, y, u] ∃ a, {A}⟨x, a, u⟩ ∧
   ∀ g, g ∈ y ↔ Fn⟨g, a⟩ ∧ ∀ z ∈ a, ∀ b, Ap⟨g, z, b⟩ → ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩
 
 /-- `app(x) = y`: `⟨a(x), y⟩ ∈ f(x)`. -/
 def appF (f a : Fml) : Fml := fml%[x, y, u] ∃ g, {f}⟨x, g, u⟩ ∧ ∃ z, {a}⟨x, z, u⟩ ∧ Ap⟨g, z, y⟩
 
 variable {X P σ A A' B B' t t' f f' a a' : Fml}
-
-/-! ### `Π` determines its domain and codomain -/
-
-def pi_dom (hP : FunC P (piF A B)) : FunC P A := .lem "pi.dom" (by
-  zintro u hu x hx
-  zobtain ⟨y, hy, _⟩ := hP u hu x hx
-  zunfold piF at hy
-  zobtain ⟨a, ⟨ha, hau⟩, _⟩ := hy
-  zexists a; zsplit
-  · zexact ha
-  · zexact hau)
-
-def pi_cod (hX : Def X) (hA : Fun X A) (hP : Fun X (piF A B)) : Fun (extF X A) B :=
-  .lem "pi.cod" (by
-  zintro u hu c hc
-  zobtain ⟨x, hx, z, hz, hc'⟩ := ext_mem hX hA u hu c hc
-  zobtain ⟨y, hy, _⟩ := hP u hu x hx
-  zunfold piF at hy
-  zobtain ⟨a, ⟨_, hau⟩, hdom, _⟩ := hy
-  zunfold InT at hz
-  zobtain ⟨s, hs, hzs⟩ := hz
-  zhave e := hau s hs
-  zhave hza : fml% z ∈ a
-  · zrw e using fml%[v] z ∈ v
-    zexact hzs
-  zobtain ⟨c', hc'', b, hb, hbu⟩ := hdom z hza
-  zhave e2 := pairUniq x z c' c hc'' hc'
-  zexists b; zsplit
-  · zrw e2 using fml%[v] {B}⟨v, b, u⟩
-    zexact hb
-  · zintro b' k
-    zapply hbu b'
-    zrw ← e2 using fml%[v] {B}⟨v, b', u⟩
-    zexact k)
 
 /-! ### `Π(γ)` is a set -/
 
@@ -119,17 +84,13 @@ def pi_fun (hX : Def X) (hA : Fun X A) (hB : Fun (extF X A) B) : Fun X (piF A B)
   zhave hP : fml% {piF A B}⟨x, S, u⟩
   · zunfold piF
     zexists a; zsplit
-    · zsplit
-      · zexact ha
-      · zexact hau
-    · zsplit
-      · zexact hdom
-      · zexact hS
+    · zexact ha
+    · zexact hS
   zexists S; zsplit
   · zexact hP
   · zintro S' k
     zunfold piF at k
-    zobtain ⟨a', ⟨ha', _⟩, _, hS'⟩ := k
+    zobtain ⟨a', ha', hS'⟩ := k
     zhave e := hau a' ha'
     zhave hS'' : fml% ∀ g, g ∈ S' ↔ Fn⟨g, a⟩ ∧
         ∀ z ∈ a, ∀ b, Ap⟨g, z, b⟩ → ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩
@@ -148,7 +109,7 @@ def pi_pt (A B A' B' : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ g, (∀ s, {A'}⟨x
     ∀ y, {piF A' B'}⟨x, y, u⟩ → {piF A B}⟨g, y, u⟩) := .lem "pi.pt" (by
   zintro u x g hA hB y hy
   zunfold piF at hy
-  zobtain ⟨a, ⟨ha, hau⟩, hdom, hmem⟩ := hy
+  zobtain ⟨a, ha, hmem⟩ := hy
   zhave hza : fml% ∀ z ∈ a, {InT A'}⟨x, z, u⟩
   · zintro z hz
     zunfold InT
@@ -182,33 +143,22 @@ def pi_pt (A B A' B' : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ g, (∀ s, {A'}⟨x
         · zexact hbs
   zunfold piF
   zexists a; zsplit
-  · zsplit
-    · zapply hA a; zexact ha
-    · zintro a' k; zapply hau a'; zapply hA a'; zexact k
-  · zsplit
-    · zintro z hz
-      zobtain ⟨c, hc, s, hs, hsu⟩ := hdom z hz
-      zobtain ⟨d, hd⟩ := pairEx g z
-      zexists d; zsplit
-      · zexact hd
-      · zexists s; zsplit
-        · zapply hB z c d (hza z hz) hc hd s; zexact hs
-        · zintro s' k; zapply hsu s'; zapply hB z c d (hza z hz) hc hd s'; zexact k
-    · zintro h; zsplit
-      · zintro hh
-        zobtain ⟨hfn, hv⟩ := hmem h hh
-        zsplit
-        · zexact hfn
-        · zintro z hz b hb
-          zapply hval z hz b
-          zexact hv z hz b hb
-      · zintro k
-        zobtain ⟨hfn, hv⟩ := k
-        zapply hmem h; zsplit
-        · zexact hfn
-        · zintro z hz b hb
-          zapply hval z hz b
-          zexact hv z hz b hb)
+  · zapply hA a; zexact ha
+  · zintro h; zsplit
+    · zintro hh
+      zobtain ⟨hfn, hv⟩ := hmem h hh
+      zsplit
+      · zexact hfn
+      · zintro z hz b hb
+        zapply hval z hz b
+        zexact hv z hz b hb
+    · zintro k
+      zobtain ⟨hfn, hv⟩ := k
+      zapply hmem h; zsplit
+      · zexact hfn
+      · zintro z hz b hb
+        zapply hval z hz b
+        zexact hv z hz b hb)
 
 /-- **Reindexing**: `(Π A B)[σ] = Π A[σ] B[σ↑]`, over a class. -/
 def pi_sub (hσ : FunC P σ) (eA : FEqC P A' (compF A σ)) (eB : FEqC (upC P) B' (compF B (upS σ))) :
@@ -468,7 +418,8 @@ def lam_into (hX : Def X) (hA : Fun X A) (hB : Fun (extF X A) B) (ht : Fun (extF
   zexists S; zsplit
   · zexact hS
   · zunfold piF at hS
-    zobtain ⟨a, ⟨ha, hau⟩, _, hmem⟩ := hS
+    zobtain ⟨a, ha, hmem⟩ := hS
+    zhave hau := Fun.uniq hA u hu x hx a ha
     zhave hin : fml% ∀ z, {InT A}⟨x, z, u⟩ ↔ z ∈ a
     · zintro z; zsplit
       · zintro k
@@ -587,14 +538,16 @@ def lam_congr (hX : Def X) (hA : Fun X A) (eA : FEq X A A') (et : FEq (extF X A)
 /-! ### Application -/
 
 /-- An element `g` of `Π(x)`, applied to `z ∈ A(x)`. -/
-def pi_mem (A B : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ g, {InT (piF A B)}⟨x, g, u⟩ →
+def pi_mem (B : Fml) (hA : FunC P A) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ →
+    ∀ g, {InT (piF A B)}⟨x, g, u⟩ →
     ∀ z, {InT A}⟨x, z, u⟩ → ∃ b, (Ap⟨g, z, b⟩ ∧ ∀ b', Ap⟨g, z, b'⟩ → b' = b) ∧
       ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩) := .lem "pi.mem" (by
-  zintro u x g hg z hz
+  zintro u hu x hx g hg z hz
   zunfold InT at hg
   zobtain ⟨y, hy, hgy⟩ := hg
   zunfold piF at hy
-  zobtain ⟨a, ⟨_, hau⟩, _, hmem⟩ := hy
+  zobtain ⟨a, ha, hmem⟩ := hy
+  zhave hau := Fun.uniq hA u hu x hx a ha
   zunfold InT at hz
   zobtain ⟨s, hs, hzs⟩ := hz
   zhave e := hau s hs
@@ -611,13 +564,13 @@ def pi_mem (A B : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ g, {InT (piF A B)}⟨x, 
     · zexact hbu
   · zexact hval z hza b hb)
 
-def app_fun (hf : FunC P f) (hfm : IntoTC P f (piF A B)) (ha : FunC P a) (ham : IntoTC P a A) :
-    FunC P (appF f a) := .lem "app.fun" (by
+def app_fun (hA : FunC P A) (hf : FunC P f) (hfm : IntoTC P f (piF A B)) (ha : FunC P a)
+    (ham : IntoTC P a A) : FunC P (appF f a) := .lem "app.fun" (by
   zintro u hu x hx
   zobtain ⟨g, hg, hgu⟩ := hf u hu x hx
   zobtain ⟨z, hz, hzu⟩ := ha u hu x hx
   zobtain ⟨b, ⟨hb, hbu⟩, _⟩ :=
-    pi_mem A B u x g (hfm u hu x hx g hg) z (ham u hu x hx z hz)
+    pi_mem B hA u hu x hx g (hfm u hu x hx g hg) z (ham u hu x hx z hz)
   zunfold appF
   zexists b; zsplit
   · zexists g; zsplit
@@ -635,13 +588,13 @@ def app_fun (hf : FunC P f) (hfm : IntoTC P f (piF A B)) (ha : FunC P a) (ham : 
     zexact hb')
 
 /-- `app(f, a) ∈ B[⟨id, a⟩]`. -/
-def app_into (hfm : IntoTC P f (piF A B)) (ham : IntoTC P a A) :
+def app_into (hA : FunC P A) (hfm : IntoTC P f (piF A B)) (ham : IntoTC P a A) :
     IntoTC P (appF f a) (compF B (pairF idF a)) := .lem "app.into" (by
   zintro u hu x hx y hy
   zunfold appF at hy
   zobtain ⟨g, hg, z, hz, hy'⟩ := hy
   zobtain ⟨b, ⟨_, hbu⟩, c, hc, hcb⟩ :=
-    pi_mem A B u x g (hfm u hu x hx g hg) z (ham u hu x hx z hz)
+    pi_mem B hA u hu x hx g (hfm u hu x hx g hg) z (ham u hu x hx z hz)
   zhave e := hbu y hy'
   zunfold InT at hcb
   zobtain ⟨s, hs, hbs⟩ := hcb
@@ -745,7 +698,7 @@ def pi_eta (hX : Def X) (hA : Fun X A) (hf : Fun X f) (hfm : IntoT X f (piF A B)
   · zunfold InT at hgP
     zobtain ⟨S, hS, hgS⟩ := hgP
     zunfold piF at hS
-    zobtain ⟨a', ⟨ha', _⟩, _, hmem⟩ := hS
+    zobtain ⟨a', ha', hmem⟩ := hS
     zhave e := hau a' ha'
     zobtain ⟨k, _⟩ := hmem g hgS
     zrw e using fml%[v] Fn⟨g, v⟩
@@ -843,7 +796,7 @@ def lam {A : Ty Γ} {B : Ty (ext Γ A)} (t : Tm (ext Γ A) B) : Tm Γ (Pi A B) :
 def inst {A : Ty Γ} (a : Tm Γ A) : Hom Γ (ext Γ A) := pair (Cat.id Γ) (a.conv (FEq.symm A.sub_id))
 /-- `app f a : B[⟨id, a⟩]`. -/
 def app {A : Ty Γ} {B : Ty (ext Γ A)} (f : Tm Γ (Pi A B)) (a : Tm Γ A) : Tm Γ (B.sub (inst a)) :=
-  ⟨appF f.fml a.fml, app_fun f.ex f.mem a.ex a.mem, app_into f.mem a.mem⟩
+  ⟨appF f.fml a.fml, app_fun A.ex f.ex f.mem a.ex a.mem, app_into A.ex f.mem a.mem⟩
 
 /-- `σ↑ : Δ.A[σ] → Γ.A`. Its formula is `upS σ`. -/
 def upH (σ : Hom Δ Γ) (A : Ty Γ) : Hom (ext Δ (A.sub σ)) (ext Γ A) :=

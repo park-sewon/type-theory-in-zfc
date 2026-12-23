@@ -19,10 +19,12 @@ def dLam : Der [] (.tm (.lam .unit (.var 0)) (.pi .unit .unit)) := .lam (.el .un
 /-- `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1`. -/
 def dBeta : Der [] (.eqtm (.app (.lam .unit (.var 0)) .star) .star .unit) :=
   .beta (.var (.el .unit)) .star
+/-- `⊢ Π x:1. 1 type`. -/
+def dPi : Der [] (.ty (.pi .unit .unit)) := .pi (.el .unit) (.el (.wk (.el .unit) .unit))
 /-- `f : Π x:1. 1 ⊢ λx:1. f x ≡ f : Π x:1. 1`. -/
 def dEtaPi : Der [.pi .unit .unit]
     (.eqtm (.lam .unit (.app (.var 1) (.var 0))) (.var 0) (.pi .unit .unit)) :=
-  .eta (.var (.pi (.el .unit) (.el (.wk (.el .unit) .unit))))
+  .eta (.el (.wk dPi .unit)) (.el (.wk (.el (.wk dPi .unit)) (.wk dPi .unit))) (.var dPi)
 
 /-- Whether the proof of a derivation checks, and its steps and lemmas. -/
 def report {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Bool × Nat × Nat) :=

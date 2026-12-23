@@ -317,7 +317,7 @@ theorem sound (U : GU E u) {Γ j} (h : Der Γ j) : ∀ ρ, Env E u ρ Γ → Val
     intro ρ hρ
     simp only [Val, interp]
     rw [← show interp E u ρ _ = interp E u ρ _ from h1 ρ hρ, LamP_congr fun x hx => h2 _ (ext hρ hx)]
-  | @app Γ A B f a _ _ h1 h2 =>
+  | @app Γ A B f a _ _ _ _ _ _ h1 h2 =>
     intro ρ hρ
     obtain ⟨p1, p2⟩ := (mem_mk (ok_pi Z A B ρ (S _) (S _)).1 _).1 (h1 ρ hρ)
     obtain ⟨y, hy⟩ := p2 _ (h2 ρ hρ)
@@ -331,7 +331,7 @@ theorem sound (U : GU E u) {Γ j} (h : Der Γ j) : ∀ ρ, Env E u ρ Γ → Val
     simp only [Val, interp_inst]
     exact app_eq Z (ok_app Z (.lam A t) a ρ (S _) (S _)).1 fun y' =>
       (inG_lam Z (ok_lam Z A t ρ (S _) (S _)).1).trans (and_iff_right (h2 ρ hρ))
-  | @eta Γ A B f _ h1 =>
+  | @eta Γ A B f _ _ _ _ _ h1 =>
     intro ρ hρ
     obtain ⟨p1, p2⟩ := (mem_mk (ok_pi Z A B ρ (S _) (S _)).1 _).1 (h1 ρ hρ)
     have L := (ok_lam Z A (.app f.wk (.var 0)) ρ (S _) (S _)).1

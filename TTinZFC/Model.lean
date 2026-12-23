@@ -11,7 +11,9 @@ The meaning of a derivation (`Sem`) is data of the category with families `CwF.s
 with formula `⟦Γ⟧`, and types and terms of the CwF whose formulas are `⟦A⟧` and `⟦t⟧`.
 `translate` computes it by recursion on the derivation, with the operations of the CwF (`ext`,
 `p`, `q`, `pair`, reindexing, `conv`, `El`, `abort`, `⋆`), and `Sem.toThm` gives a ZFC theorem of
-the closed formula `judg Γ j`: for `Γ ⊢ t : A`, `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. ⟦t⟧(γ, y) ∧ y ∈ ⟦A⟧(γ)`.
+the closed formula `judg Γ j`: for `Γ ⊢ t : A`, `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. (⟦t⟧(γ, y) ∧ ∀y'. ⟦t⟧(γ, y') → y' = y) ∧ y ∈ ⟦A⟧(γ)`: exactly one
+`y` with `⟦t⟧(γ, y)`, and it is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly
+one value, and it is the same.
 
 The fragment: the structural rules (`var`, `wk`, `sub`), the equality rules, `Type` (`univ`,
 `el`, `elEq`), `0` (`empty`, `abort`), `1` (`unit`, `star`, `unitEta`) and `Π` (`pi`, `piEq`,
@@ -392,11 +394,13 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
     let e := lam_congr hX TA.ex eA et
     some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨l, rfl⟩,
       ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
-  | _, _, .app (A := A) (B := B) df da => do
-    let ⟨hX, TP, f⟩ ← translate df
+  | _, _, .app (A := A) (B := B) dA dB df da => do
+    let ⟨_, SA⟩ ← translate dA
+    let ⟨_, SB⟩ ← translate dB
+    let ⟨hX, _, f⟩ ← translate df
     let ⟨_, _, a⟩ ← translate da
-    let TA : Ty (obj _ hX) := ⟨den A, pi_dom TP.ex⟩
-    let TB : Ty (ext _ TA) := ⟨den B, pi_cod hX TA.ex TP.ex⟩
+    let TA : Ty (obj _ hX) := SA.over
+    let TB : Ty (ext _ TA) := SB.over
     let a₀ : CwF.Tm _ TA := ⟨_, a.ex, a.mem⟩
     let f₀ : CwF.Tm _ (Pi TA TB) := ⟨_, f.ex, f.mem⟩
     let e := instLemma (A := A) ⟨a.ex, a.mem⟩ B
@@ -412,9 +416,10 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
       ⟨(CwF.app l a₀).conv (FEq.symm (instLemma ha B)), rfl⟩,
       STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
       FEq.trans (pi_beta l.ex a₀.mem) (FEq.symm (instLemma ha t))⟩
-  | _, _, .eta (A := A) (f := f) df => do
+  | _, _, .eta (A := A) (f := f) dA _ df => do
+    let ⟨_, SA⟩ ← translate dA
     let ⟨hX, TP, b⟩ ← translate df
-    let hA := pi_dom TP.ex
+    let hA := SA.ex
     let e := pi_eta hX hA b.ex b.mem (weakLemma hX hA f)
     let e' := FEq.symm e
     some ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
@@ -535,11 +540,12 @@ inductive InFrag : {Γ : List Raw} → {j : J} → Der Γ j → Prop
       InFrag d → InFrag d' → InFrag (.lam d d')
   | lamEq {Γ A A' B t t'} {d : Der Γ (.eqty A A')} {d' : Der (A :: Γ) (.eqtm t t' B)} :
       InFrag d → InFrag d' → InFrag (.lamEq d d')
-  | app {Γ A B f a} {d : Der Γ (.tm f (.pi A B))} {d' : Der Γ (.tm a A)} :
-      InFrag d → InFrag d' → InFrag (.app d d')
+  | app {Γ A B f a} {dA : Der Γ (.ty A)} {dB : Der (A :: Γ) (.ty B)} {d : Der Γ (.tm f (.pi A B))}
+      {d' : Der Γ (.tm a A)} : InFrag dA → InFrag dB → InFrag d → InFrag d' → InFrag (.app dA dB d d')
   | beta {Γ A B t a} {d : Der (A :: Γ) (.tm t B)} {d' : Der Γ (.tm a A)} :
       InFrag d → InFrag d' → InFrag (.beta d d')
-  | eta {Γ A B f} {d : Der Γ (.tm f (.pi A B))} : InFrag d → InFrag (.eta d)
+  | eta {Γ A B f} {dA : Der Γ (.ty A)} {dB : Der (A :: Γ) (.ty B)} {d : Der Γ (.tm f (.pi A B))} :
+      InFrag dA → InFrag dB → InFrag d → InFrag (.eta dA dB d)
 
 /-- The translation is total on the fragment. -/
 theorem translate_total {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
@@ -547,16 +553,20 @@ theorem translate_total {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
   induction h with
   | univ | empty | unit | star => exact ⟨_, rfl⟩
   | var _ ih | rflTy _ ih | symTy _ ih | rfl _ ih | sym _ ih | el _ ih | elEq _ ih
-  | unitEta _ ih | eta _ ih =>
+  | unitEta _ ih =>
     obtain ⟨_, h⟩ := ih
     exact ⟨_, by simp only [translate, h]; rfl⟩
   | wk _ _ ih ih' | sub _ _ ih ih' | trTy _ _ ih ih' | tr _ _ ih ih' | conv _ _ ih ih'
   | convEq _ _ ih ih' | abort _ _ ih ih' | pi _ _ ih ih' | piEq _ _ ih ih' | lam _ _ ih ih'
-  | lamEq _ _ ih ih' | app _ _ ih ih' | beta _ _ ih ih' =>
+  | lamEq _ _ ih ih' | beta _ _ ih ih' =>
     obtain ⟨_, h⟩ := ih
     obtain ⟨_, h'⟩ := ih'
     exact ⟨_, by simp only [translate, h, h']; rfl⟩
-  | congTy _ _ _ _ i1 i2 i3 i4 | cong _ _ _ _ i1 i2 i3 i4 =>
+  | eta _ _ _ i1 _ i3 =>
+    obtain ⟨_, h1⟩ := i1
+    obtain ⟨_, h3⟩ := i3
+    exact ⟨_, by simp only [translate, h1, h3]; rfl⟩
+  | congTy _ _ _ _ i1 i2 i3 i4 | cong _ _ _ _ i1 i2 i3 i4 | app _ _ _ _ i1 i2 i3 i4 =>
     obtain ⟨_, h1⟩ := i1
     obtain ⟨_, h2⟩ := i2
     obtain ⟨_, h3⟩ := i3
