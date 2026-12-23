@@ -337,7 +337,12 @@ def named (t : Raw) (s : String) : Print.Tmpl := ⟨den t, 3, .defn 1 fun v => s
 def idLam : Raw := .lam .unit (.var 0)
 def abbrevs : List Print.Tmpl :=
   [named (.app idLam .star) "(λx:1. x) ⋆", named idLam "λx:1. x", named (.pi .unit .unit) "Π x:1. 1",
-    ⟨Cat.In (ctx [.unit]), 2, .prop fun v => s!"{v[0]!} ∈ ⟦x:1⟧"⟩]
+    ⟨Cat.In (ctx [.unit]), 2, .prop fun v => s!"{v[0]!} ∈ ⟦x:1⟧"⟩,
+    named (.lam .univ (.lam (.var 0) (.var 0))) "λA:Type. λx:A. x",
+    named (.pi .univ (.pi (.var 0) (.var 1))) "Π A:Type. Π x:A. A",
+    named (.lam (.var 0) (.var 0)) "λx:A. x", named (.pi (.var 0) (.var 1)) "Π x:A. A",
+    ⟨Cat.In (ctx [.univ]), 2, .prop fun v => s!"{v[0]!} ∈ ⟦A:Type⟧"⟩,
+    ⟨Cat.In (ctx [.var 0, .univ]), 2, .prop fun v => s!"{v[0]!} ∈ ⟦A:Type, x:A⟧"⟩]
 
 /-- Print the summary of the proof of a derivation. -/
 def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
@@ -353,6 +358,7 @@ def readable {Γ : List Raw} {j : J} (shown : List String) (d : Der Γ j) : IO U
 
 #eval readable ["lam.fun", "lam.into"] dLam
 #eval readable [] dStar
+#eval readable ["lam.fun", "lam.into"] dPolyId
 
 #print axioms Model.interpretation
 #print axioms Model.proof_check

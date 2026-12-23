@@ -8,10 +8,10 @@ is then a theorem of Lean about the elements of `ZFSet`, and it does not produce
 a proof in ZFC.
 
 This project carries the interpretation to the end. We define the
-[syntax of a type theory](TTinZFC/TT.lean#L11) and the
+[syntax of a type theory](TTinZFC/TT.lean#L15) and the
 [syntax of ZFC](TTinZFC/FOL.lean#L15) in Lean, and we use Lean as the
 metatheory of both. We then define a
-[computable function](TTinZFC/Model.lean#L494) that takes a derivation of
+[computable function](TTinZFC/Model.lean#L868) that takes a derivation of
 `Γ ⊢ t : A` and returns a proof in ZFC that `⟦t⟧` is an element of `⟦A⟧`. The CwF
 is the method. Each of its operations transforms ZFC proofs into ZFC proofs.
 
@@ -21,9 +21,9 @@ code and this documentation. The code has not been fully reviewed by a human.
 ## The construction
 
 We define the two theories, then the
-[category of sets of ZFC](TTinZFC/CwF.lean#L739), then
-[a CwF on this category](TTinZFC/CwF.lean#L754), and finally the
-[interpretation of derivations](TTinZFC/Model.lean#L278) in the CwF.
+[category of sets of ZFC](TTinZFC/CwF.lean#L804), then
+[a CwF on this category](TTinZFC/CwF.lean#L819), and finally the
+[interpretation of derivations](TTinZFC/Model.lean#L390) in the CwF.
 
 **ZFC.** A formula is an element of an inductive type
 [`Fml`](TTinZFC/FOL.lean#L15), built from `∈`, `=`, the connectives and the
@@ -36,10 +36,13 @@ of an inductive type [`Pf`](TTinZFC/Proof.lean#L112), and a computable function
 formula. We prove that `check` is
 [sound for `Prf`](TTinZFC/Proof.lean#L454).
 
-**The type theory.** The type theory has one universe `Type`, the types `0` and
-`1`, and dependent products `Π` with β and η. The universe contains `0` and `1`.
-The [raw terms](TTinZFC/TT.lean#L11) form an inductive type, and
-[`Der Γ j`](TTinZFC/TT.lean#L59) is the inductive type of derivations of the
+**The type theory.** The type theory has the types `0`, `1` and `2`, dependent
+products `Π` and sums `Σ`, W-types, identity types `Id` with equality reflection,
+an impredicative universe `Prop` of proof-irrelevant propositions, and one
+universe `Type`. The type `PLift p` is the type of proofs of a proposition `p`.
+The universe `Type` contains `Prop` and is closed under all of these types.
+The [raw terms](TTinZFC/TT.lean#L15) form an inductive type, and
+[`Der Γ j`](TTinZFC/TT.lean#L104) is the inductive type of derivations of the
 judgement `j` in the context `Γ`.
 
 **The universe.** We interpret `Type` by a Grothendieck universe `U` with an
@@ -70,7 +73,7 @@ and a morphism would be a Lean function. Here both consist of syntax.
 
 The [operations of a CwF](TTinZFC/Struct.lean#L40) and those for the types are
 computable functions on these data. For example,
-[application](TTinZFC/Pi.lean#L782) takes a term `f` of `Π x:A. B` and a term `a`
+[application](TTinZFC/Pi.lean#L861) takes a term `f` of `Π x:A. B` and a term `a`
 of `A`. It returns the formula that defines `f(γ)(a(γ))` and a ZFC proof that this
 set is an element of `B(γ, a(γ))`. It builds this proof from the ZFC proofs
 contained in `f` and `a`. The laws of the CwF hold up to equality provable in ZFC.
@@ -83,11 +86,11 @@ proof of membership.
 ## The theorem
 
 The interpretation proves the
-[following theorem](TTinZFC/Model.lean#L502).
+[following theorem](TTinZFC/Model.lean#L876).
 
     theorem Model.interpretation (d : Der Γ j) : Prf ZFC [] (judg Γ j)
 
-The formula [`judg Γ j`](TTinZFC/Model.lean#L430) expresses the judgement `j` in
+The formula [`judg Γ j`](TTinZFC/Model.lean#L804) expresses the judgement `j` in
 the language of ZFC. For `Γ ⊢ t : A` it is
 
     ∀U. GU(U) → ∀γ ∈ ⟦Γ⟧. ⟦t⟧(γ) ∈ ⟦A⟧(γ)
@@ -95,14 +98,14 @@ the language of ZFC. For `Γ ⊢ t : A` it is
 where `⟦t⟧(γ) ∈ ⟦A⟧(γ)` abbreviates that exactly one `y` satisfies the formula
 `⟦t⟧(γ, y)`, and that this `y` is an element of `⟦A⟧(γ)`. For an equality judgement,
 `judg Γ j` says that both sides define the same set. The function
-[`Model.proof`](TTinZFC/Model.lean#L494) computes the proof term, and the
-theorem [`Model.proof_check`](TTinZFC/Model.lean#L497) says that `check`
+[`Model.proof`](TTinZFC/Model.lean#L868) computes the proof term, and the
+theorem [`Model.proof_check`](TTinZFC/Model.lean#L871) says that `check`
 accepts it.
 
 The type `0` is interpreted by `∅`. A derivation of `⊢ t : 0` would therefore give a
 ZFC proof that no universe `U` with `GU(U)` exists. It follows that `0` has no
 derivable term in the empty context if ZFC is
-[consistent with the existence of such a universe](TTinZFC/Model.lean#L536).
+[consistent with the existence of such a universe](TTinZFC/Model.lean#L910).
 
 ## An example
 
@@ -124,12 +127,11 @@ of the empty context is also `{∅}`. The function `Model.proof` maps the
 
 The variable `x0` is `U` and the variable `x1` is `γ`. Line 5 is the formula
 `judg Γ j` of this judgement. [DETAILS.md](DETAILS.md) explains the notation and
-contains the proof for `⊢ λx:1. x : Π x:1. 1`.
+contains the proof for `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`.
 
-## Further types
-
-The universe is not yet closed under `Π`. We plan to add this rule and further
-types one at a time, each with its rules and its operations on the CwF.
+The file [ModelExamples.lean](TTinZFC/ModelExamples.lean) contains further
+derivations with their ZFC proofs, such as transport along an identity and the
+natural numbers as a W-type.
 
 ## Related work
 
