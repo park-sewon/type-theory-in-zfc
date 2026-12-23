@@ -7,12 +7,12 @@ Formulas are printed with abbreviations: `x = ∅`, `x = {a, b}`, `x = ⟨a, b�
 `∀z∈a`, `∃z∈a`, `∧`, `∨`, `↔`, `∃`, `¬`. An abbreviation is found by matching a template against
 the formula, so it is printed only where it is exact.
 
-Variables are named by the level at which they are bound, counting the variables fixed by `∀I` in
-the proof: `x0, x1, …`. Free variables of a lemma (its parameters) are `p0, p1, …`.
+Variables are `x0, x1, …`. A free variable keeps its number; a variable bound in a formula is
+numbered after the variables in use, as the checker numbers the variable it fixes: so `∀I` on
+`∀x3. φ` fixes `x3`.
 
-Proofs are printed in Fitch style, one numbered line per step, with the lines they use. Lemmas are
-printed once, before the proof that uses them. A closed, purely logical subproof (such as the
-tautologies behind the derived rules) is printed as one line, unless `expand` is set.
+Proofs are printed in Fitch style, one numbered line per step, with the lines they use. A cut and
+a hypothesis take no line. Lemmas are printed once, before the main proof.
 -/
 
 namespace TTinZFC.Print
@@ -47,9 +47,9 @@ def matchT (t : Fml) (n : Nat) (φ : Fml) : Option (List Nat) := do
 
 /-! ### Formulas -/
 
-/-- The name of variable `i` under `b` binders of the formula, with `e` variables fixed. -/
+/-- The name of the variable `i` under `b` binders, the bound ones numbered from `e`. -/
 def name (e b i : Nat) : String :=
-  if i < b + e then s!"x{e + b - 1 - i}" else s!"p{i - b - e}"
+  if i < b then s!"x{e + b - 1 - i}" else s!"x{i - b}"
 
 /-- Templates with a fixed meaning; `{}` is replaced by the names of their free variables. -/
 def templates : List (Fml × Nat × (List String → String)) :=
@@ -63,17 +63,6 @@ def templates : List (Fml × Nat × (List String → String)) :=
     (fFun, 2, fun v => s!"{v[0]!} fun on {v[1]!}"),
     (fSuc, 2, fun v => s!"{v[0]!} = {v[1]!} ∪ \{{v[1]!}}") ]
 
-/-! Decoding the defined connectives. -/
-
-def asAnd : Fml → Option (Fml × Fml)
-  | .imp (.imp φ (.imp ψ .bot)) .bot => some (φ, ψ)
-  | _ => none
-def asIff (φ : Fml) : Option (Fml × Fml) := do
-  let (.imp φ ψ, .imp ψ' φ') ← asAnd φ | none
-  if φ = φ' ∧ ψ = ψ' then some (φ, ψ) else none
-def asEx : Fml → Option Fml
-  | .imp (.all (.imp φ .bot)) .bot => some φ
-  | _ => none
 /-- `φ` is printed with a connective of its own, though it is a negation. -/
 def defined (φ : Fml) : Bool := (asAnd φ).isSome || (asEx φ).isSome
 def atomic : Fml → Bool
@@ -117,27 +106,24 @@ partial def fmtGo (e : Nat) (b : Nat) (φ : Fml) : String :=
     | _, _ => s!"(∀{x}. {fmt e (b + 1) φ})"
 end
 
-def fml (φ : Fml) (e : Nat := 0) : String := fmt e 0 φ
+/-- The first variable not in use in `Γ` and `φ`. -/
+def base (Γ : List Fml) (φ : Fml) : Nat := Γ.foldr (fun ψ m => max ψ.bd m) φ.bd
+
+/-- A formula in the context `Γ`. -/
+def fml (Γ : List Fml) (φ : Fml) : String := fmt (base Γ φ) 0 φ
 
 /-! ### Proofs -/
 
-def axName : Ax → Nat → String
-  | .ext, _ => "Ext" | .pair, _ => "Pair" | .union, _ => "Union" | .power, _ => "Power"
-  | .inf, _ => "Inf" | .found, _ => "Found" | .choice, _ => "Choice"
-  | .sep φ, e => s!"Sep[{fmt e 1 φ}]" | .repl φ, e => s!"Repl[{fmt e 2 φ}]"
-
-/-- `p` uses no hypothesis beyond the first `k`, and no axiom or lemma. -/
-def logical (k : Nat) : Pf → Bool
-  | .hyp i => i < k
-  | .impI _ p | .raa _ p => logical (k + 1) p
-  | .allI p | .allE _ p => logical k p
-  | .impE p q | .eqE _ p q => logical k p && logical k q
-  | .eqI _ => true
-  | .ax .. | .use .. | .lem .. => false
+def axName (Γ : List Fml) : Ax → String
+  | .ext => "Ext" | .pair => "Pair" | .union => "Union" | .power => "Power"
+  | .inf => "Inf" | .found => "Found" | .choice => "Choice"
+  | .sep φ => s!"Sep[{fmt (base Γ φ) 1 φ}]" | .repl φ => s!"Repl[{fmt (base Γ φ) 2 φ}]"
 
 structure St where
   line : Nat := 0
   out : Array String := #[]
+  /-- the lemmas, with their printed names -/
+  lems : List ((String × Fml) × String) := []
 
 abbrev M := StateM St
 
@@ -148,70 +134,143 @@ def emit (ind : Nat) (s just : String) : M Nat := do
   set { st with line := n, out := st.out.push s!"{n}\t{pad}{s}\t\t{just}" }
   pure n
 
-def args (e : Nat) (l : List Nat) : String :=
-  if l.isEmpty then "" else "(" ++ ", ".intercalate (l.map (name e 0)) ++ ")"
+def vars (l : List Nat) : String :=
+  if l.isEmpty then "" else "(" ++ ", ".intercalate (l.map (s!"x{·}")) ++ ")"
 
-/-- Print `p` with lemmas `L`, hypotheses `Γ` at lines `hs`, `e` variables fixed, indent `ind`.
-Returns the conclusion and its line. -/
-def proof (expand : Bool) : Pf → Lib → List Fml → List Nat → Nat → Nat → M (Option (Fml × Nat))
-  | p, L, Γ, hs, e, ind => do
-    if !expand && logical 0 p then
-      match infer L Γ p with
-      | some φ => pure (some (φ, ← emit ind (fml φ e) s!"logic ({p.steps} step{if p.steps = 1 then "" else "s"})"))
-      | none => pure none
-    else match p with
-    | .ax a l =>
-      let φ := a.fml.put l
-      pure (some (φ, ← emit ind (fml φ e) s!"{axName a e}{args e l}"))
-    | .hyp i => pure (do pure ((← Γ[i]?), (← hs[i]?)))
+/-- Print `p` with the hypotheses `Γ`, at the lines `hs`; return the conclusion and its line. -/
+partial def proof : Pf → List Fml → List (Fml × Nat) → Nat → M (Option (Fml × Nat))
+  | p, Γ, hs, ind => do
+    let line (φ : Fml) (just : String) : M (Option (Fml × Nat)) := do
+      pure (some (φ, ← emit ind (fml Γ φ) just))
+    match p with
+    | .ax a l => line (a.fml.put l) s!"{axName Γ a}{vars l}"
+    | .hyp φ =>
+      match hs.lookup φ with
+      | some k => pure (some (φ, k))
+      | none => line φ "hypothesis"
     | .impI φ p => do
-      let h ← emit (ind + 1) (fml φ e) "assume"
-      let some (ψ, k) ← proof expand p L (φ :: Γ) (h :: hs) e (ind + 1) | pure none
-      pure (some (.imp φ ψ, ← emit ind (fml (.imp φ ψ) e) s!"→I {h}–{k}"))
+      let h ← emit (ind + 1) (fml Γ φ) "assume"
+      let some (ψ, k) ← proof p (φ :: Γ) ((φ, h) :: hs) (ind + 1) | pure none
+      line (.imp φ ψ) s!"→I {h}–{k}"
     | .impE p q => do
-      let some (f, a) ← proof expand p L Γ hs e ind | pure none
-      let some (_, c) ← proof expand q L Γ hs e ind | pure none
-      match f with
-      | .imp _ ψ => pure (some (ψ, ← emit ind (fml ψ e) s!"→E {a}, {c}"))
-      | _ => pure none
+      let some (f, a) ← proof p Γ hs ind | pure none
+      let some (_, c) ← proof q Γ hs ind | pure none
+      let .imp _ ψ := f | pure none
+      line ψ s!"→E {a}, {c}"
     | .raa φ p => do
-      let h ← emit (ind + 1) (fml (neg φ) e) "assume"
-      let some (_, k) ← proof expand p L (neg φ :: Γ) (h :: hs) e (ind + 1) | pure none
-      pure (some (φ, ← emit ind (fml φ e) s!"RAA {h}–{k}"))
-    | .allI p => do
-      let h ← emit (ind + 1) s!"fix {name (e + 1) 0 0}" ""
-      let some (φ, _) ← proof expand p L (Γ.map (ren Nat.succ)) hs (e + 1) (ind + 1) | pure none
-      pure (some (.all φ, ← emit ind (fml (.all φ) e) s!"∀I {h}"))
+      let h ← emit (ind + 1) (fml Γ (neg φ)) "assume"
+      let some (_, k) ← proof p (neg φ :: Γ) ((neg φ, h) :: hs) (ind + 1) | pure none
+      line φ s!"RAA {h}–{k}"
+    | .efq φ p => do
+      let some (_, a) ← proof p Γ hs ind | pure none
+      line φ s!"⊥E {a}"
+    | .allI φ p => do
+      let c := fresh Γ φ
+      let h ← emit (ind + 1) s!"fix x{c}" ""
+      let some (_, k) ← proof p Γ hs (ind + 1) | pure none
+      line (.all φ) s!"∀I {h}–{k}"
     | .allE j p => do
-      let some (f, a) ← proof expand p L Γ hs e ind | pure none
-      match f with
-      | .all φ => pure (some (φ.inst j, ← emit ind (fml (φ.inst j) e) s!"∀E {a} [{name e 0 j}]"))
-      | _ => pure none
-    | .eqI i => pure (some (.eq i i, ← emit ind (fml (.eq i i) e) "=I"))
+      let some (.all φ, a) ← proof p Γ hs ind | pure none
+      line (φ.inst j) s!"∀E {a} [x{j}]"
+    | .eqI i => line (.eq i i) "=I"
     | .eqE φ p q => do
-      let some (f, a) ← proof expand p L Γ hs e ind | pure none
-      let some (_, c) ← proof expand q L Γ hs e ind | pure none
-      match f with
-      | .eq _ j => pure (some (φ.inst j, ← emit ind (fml (φ.inst j) e) s!"=E {a}, {c}"))
-      | _ => pure none
-    | .use n l =>
-      match L.lookup n with
-      | some φ => pure (some (φ.put l, ← emit ind (fml (φ.put l) e) s!"{n}{args e l}"))
-      | none => pure none
-    | .lem n φ p q => do
-      modify fun st => { st with out := st.out.push s!"\nlemma {n} : {fml φ}" }
-      let _ ← proof expand p L [] [] 0 1
-      modify fun st => { st with out := st.out.push "" }
-      proof expand q ((n, φ) :: L) Γ hs e ind
+      let some (.eq _ j, a) ← proof p Γ hs ind | pure none
+      let some (_, c) ← proof q Γ hs ind | pure none
+      line (φ.inst j) s!"=E {a}, {c}"
+    | .andI p q => do
+      let some (φ, a) ← proof p Γ hs ind | pure none
+      let some (ψ, c) ← proof q Γ hs ind | pure none
+      line (.and φ ψ) s!"∧I {a}, {c}"
+    | .andL p => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some (φ, _) := asAnd χ | pure none
+      line φ s!"∧E {a}"
+    | .andR p => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some (_, ψ) := asAnd χ | pure none
+      line ψ s!"∧E {a}"
+    | .orL ψ p => do
+      let some (φ, a) ← proof p Γ hs ind | pure none
+      line (.or φ ψ) s!"∨I {a}"
+    | .orR φ p => do
+      let some (ψ, a) ← proof p Γ hs ind | pure none
+      line (.or φ ψ) s!"∨I {a}"
+    | .orE p q r => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some (φ, ψ) := asOr χ | pure none
+      let h1 ← emit (ind + 1) (fml Γ φ) "case"
+      let some (θ, k1) ← proof q (φ :: Γ) ((φ, h1) :: hs) (ind + 1) | pure none
+      let h2 ← emit (ind + 1) (fml Γ ψ) "case"
+      let some (_, k2) ← proof r (ψ :: Γ) ((ψ, h2) :: hs) (ind + 1) | pure none
+      line θ s!"∨E {a}, {h1}–{k1}, {h2}–{k2}"
+    | .iffI p q => do
+      let some (.imp φ ψ, a) ← proof p Γ hs ind | pure none
+      let some (_, c) ← proof q Γ hs ind | pure none
+      line (.iff φ ψ) s!"↔I {a}, {c}"
+    | .iffMp p q => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some (_, c) ← proof q Γ hs ind | pure none
+      let some (_, ψ) := asIff χ | pure none
+      line ψ s!"↔E {a}, {c}"
+    | .iffMpr p q => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some (_, c) ← proof q Γ hs ind | pure none
+      let some (φ, _) := asIff χ | pure none
+      line φ s!"↔E {a}, {c}"
+    | .exI φ j p => do
+      let some (_, a) ← proof p Γ hs ind | pure none
+      line (.ex φ) s!"∃I {a} [x{j}]"
+    | .exE ψ p q => do
+      let some (χ, a) ← proof p Γ hs ind | pure none
+      let some φ := asEx χ | pure none
+      let c := fresh (ψ :: Γ) φ
+      let φc := φ.inst c
+      let h ← emit (ind + 1) s!"fix x{c} with {fml Γ φc}" "assume"
+      let some (_, k) ← proof q (φc :: Γ) ((φc, h) :: hs) (ind + 1) | pure none
+      line ψ s!"∃E {a}, {h}–{k}"
+    | .cut φ p q => do
+      let some (_, a) ← proof p Γ hs ind | pure none
+      proof q (φ :: Γ) ((φ, a) :: hs) ind
+    | .wk Δ p => proof p Δ hs ind
+    | .ren l k Δ p => do
+      let some (φ, a) ← proof p Δ (Δ.filterMap fun ψ => (hs.lookup (ψ.at_ l k)).map (ψ, ·)) ind
+        | pure none
+      line (φ.at_ l k) s!"renaming {a}{vars l}"
+    | .lem n φ _ => do
+      let lems := (← get).lems
+      line φ ((lems.lookup (n, φ)).getD n)
 
-/-- The printed proof. -/
-def pf (p : Pf) (expand : Bool := false) : String :=
-  let (_, st) := (proof expand p [] [] [] 0 0).run {}
-  "\n".intercalate st.out.toList
+/-- Print a lemma. -/
+def lemma (n : String) (φ : Fml) (p : Pf) : M Unit := do
+  modify fun st => { st with out := st.out.push s!"\nlemma {n} : {fml [] φ}" }
+  let _ ← proof p [] [] 1
 
-/-- Steps of each lemma, and of the main proof. -/
-def stepsByLemma : Pf → List (String × Nat)
-  | .lem n _ p q => (n, p.steps) :: stepsByLemma q
-  | p => [("main", p.steps)]
+/-- The printed proof, with its lemmas first. -/
+def pf (p : Pf) : String :=
+  let lems := (collect p #[]).toList
+  -- a name used for several formulas gets a number
+  let names := lems.foldl (fun acc (n, φ, _) =>
+    let k := (acc.filter fun ((m, _), _) => m == n).length
+    acc ++ [((n, φ), if k = 0 then n else s!"{n}#{k + 1}")]) []
+  let m : M Unit := do
+    modify fun st => { st with lems := names }
+    for (n, φ, q) in lems do
+      lemma ((names.lookup (n, φ)).getD n) φ q
+    modify fun st => { st with out := st.out.push "\nproof" }
+    let _ ← proof p [] [] 1
+  "\n".intercalate (m.run {}).2.out.toList
+
+/-- The steps of a proof, without those of the lemmas it uses. -/
+def own : Pf → Nat
+  | .impI _ p | .raa _ p | .efq _ p | .allI _ p | .allE _ p | .andL p | .andR p | .orL _ p
+  | .orR _ p | .exI _ _ p | .wk _ p | .ren _ _ _ p => own p + 1
+  | .impE p q | .eqE _ p q | .andI p q | .iffI p q | .iffMp p q | .iffMpr p q | .exE _ p q
+  | .cut _ p q => own p + own q + 1
+  | .orE p q r => own p + own q + own r + 1
+  | .ax .. | .hyp _ | .eqI _ | .lem .. => 1
+
+/-- Steps of each lemma, and of the main proof, each without the lemmas it uses. -/
+def stepsByLemma (p : Pf) : List (String × Nat) :=
+  ((collect p #[]).toList.map fun (n, _, q) => (n, own q)) ++ [("main", own p)]
 
 end TTinZFC.Print

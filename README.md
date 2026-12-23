@@ -35,8 +35,9 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Main.lean` | `stmt`, `interpretation`, `consistency` |
 | `Examples.lean` | `Id₂(tt,ff) → 0`, `∀p. p → p`, `PLift ⊥ → 0`, `ℕ` as a W-type, `isZero 0 ≡ tt`; printed formulas; axioms used |
 | `Proof.lean` | ZFC proofs as data: proof terms `Pf` with named lemmas, the checker `check`, and `check_sound` |
-| `Thm.lean` | checked proof terms `Thm`, and derived rules for `∧, ∨, ↔, ∃` |
-| `Build.lean` | a builder for concrete proofs, which computes their conclusions |
+| `SimpAttr.lean` | the simp set `zsimp` |
+| `Thm.lean` | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
+| `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
 | `Explicit.lean` | the fragment `InFrag`, explicit ZFC proofs for it, and `translate` (for now only `⊢ ⋆ : 1`) |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
 | `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked |

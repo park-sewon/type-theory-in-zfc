@@ -1,85 +1,100 @@
 import TTinZFC.Main
-import TTinZFC.Build
+import TTinZFC.Tactic
 /-!
 # Explicit ZFC proofs from derivations
 
-`translate` turns a derivation of the fragment `InFrag` into a ZFC proof term of `stmt Γ j`,
-without completeness and without models. For now the fragment is `⊢ ⋆ : 1` only.
+`translate` turns a derivation of the fragment `InFrag` into a ZFC proof of `stmt Γ j`, without
+completeness and without models. For now the fragment is `⊢ ⋆ : 1` only.
 
-The proof is made of named lemmas:
-* for each term `t`, `t.ex : ∃y. ⟦t⟧(y)` and `t.uniq : ∀y y'. ⟦t⟧(y) → ⟦t⟧(y') → y = y'`; the
-  universe is variable `0`, and the context starts at `1`;
-* for each rule, a lemma whose statement is the rule's `stmt`.
+The proof is made of named lemmas: for `⋆` and `1`, that `tr` defines exactly one set, and for the
+rule, its `stmt`.
 -/
 
 namespace TTinZFC
-open Fml B
+open Fml
 
-/-- `∃y. ⟦t⟧(y)`. -/
-def fEx (t : Tm) : Fml := .ex (tr t)
-/-- `∀y y'. ⟦t⟧(y) → ⟦t⟧(y') → y = y'`. -/
-def fUniq (t : Tm) : Fml :=
-  .all (.all (.imp ((tr t).at_ [1, 2] 3) (.imp ((tr t).at_ [0, 2] 3) (.eq 1 0))))
+/-- `GU(u)`, as a formula with a parameter. -/
+def GUf : F 1 := ⟨fGU, by
+  simp [fGU, fUp, fEmp, fSuc, fPair, bd, Fml.and, Fml.ex, Fml.iff, Fml.or, Fml.ren, pl, up, cons]⟩
 
-/-- `z = ∅`. -/
-private abbrev isEmp (z : Nat) : Fml := .all (.neg (.mem 0 (z + 1)))
+@[zsimp] theorem fGU_at (i k : Nat) : fGU.ren (pl [i] k) = GUf.ap [i] := by
+  unfold F.ap; apply ren_congr; intro n h
+  have : n = 0 := by have := GUf.bd; simp only [GUf] at this; omega
+  subst this; rfl
+
+namespace Explicit
+open Tac
 
 /-- `⋆ = {z | ⊥}` exists: separation with `⊥`, from any set. -/
-def starEx : B :=
-  -- `e`: `∀z. z ∈ e ↔ z ∈ x ∧ ⊥`
-  exE (ax (.sep .bot) [0]) <|
-  exI (tr .star) 0 <| allI <| iffI
-    (impI (.mem 0 1) (andR (iffMp (allE 0 (hy 1)) (hy 0))))
-    (impI .bot (efq (.mem 0 1) (hy 0)))
+def starEx : Thm [] (fml% ∃ e, ∀ z, z ∈ e ↔ ⊥) := by
+  zobtain ⟨e, he⟩ := Thm.ax (.sep .bot) [0]
+  zexists e
+  zintro z
+  zsplit
+  · zintro h; zobtain ⟨_, h'⟩ := he z h; zexact h'
+  · zintro h; zexfalso; zexact h
 
 /-- `⋆` is unique: extensionality. -/
-def starUniq : B :=
-  allI <| allI <| impI ((tr .star).at_ [1, 2] 3) <| impI ((tr .star).at_ [0, 2] 3) <|
-  impE (ax .ext [1, 0]) <| allI <| iffI
-    (impI (.mem 0 2) (efq (.mem 0 1) (iffMp (allE 0 (hy 2)) (hy 0))))
-    (impI (.mem 0 1) (efq (.mem 0 2) (iffMp (allE 0 (hy 1)) (hy 0))))
+def starUniq : Thm [] (fml% ∀ a, ∀ b, (∀ z, z ∈ a ↔ ⊥) → (∀ z, z ∈ b ↔ ⊥) → a = b) := by
+  zintro a b ha hb
+  zapply Thm.ax .ext [a, b]
+  zintro z; zsplit
+  · zintro h; zexfalso; zexact ha z h
+  · zintro h; zexfalso; zexact hb z h
 
 /-- `1 = {z | z = ∅}` exists: it is `{e, e}` for the empty set `e`. -/
-def unitEx : B :=
-  -- `e`: `∀z. z ∈ e ↔ ⊥`
-  exE (use "star.ex" [0]) <|
-  -- `o`: `∀z. z ∈ o ↔ z = e ∨ z = e`
-  exE (ax .pair [0, 0]) <|
-  exI (tr .unit) 0 <| allI <| iffI
-    -- `z ∈ o → z = ∅`: `z = e`, and `e = ∅`
-    (impI (.mem 0 1) <|
-      have zEmp := impI (.eq 0 2) (eqE (isEmp 0) (eqSymm (hy 0))
-        (allI (impI (.mem 0 3) (iffMp (allE 0 (hy 4)) (hy 0)))))
-      orE (iffMp (allE 0 (hy 1)) (hy 0)) zEmp zEmp)
-    -- `z = ∅ → z ∈ o`: `z = e` by extensionality
-    (impI (isEmp 0) <| iffMpr (allE 0 (hy 1)) <| orL (.eq 0 2) <| impE (ax .ext [0, 2]) <|
-      allI <| iffI
-        (impI (.mem 0 1) (efq (.mem 0 3) (impE (allE 0 (hy 1)) (hy 0))))
-        (impI (.mem 0 3) (efq (.mem 0 1) (iffMp (allE 0 (hy 3)) (hy 0)))))
+def unitEx : Thm [] (fml% ∃ o, ∀ z, z ∈ o ↔ ∀ w, w ∉ z) := by
+  zobtain ⟨e, he⟩ := Thm.lem "star.ex" starEx
+  zobtain ⟨o, ho⟩ := Thm.ax .pair [e, e]
+  zexists o
+  zintro z; zsplit
+  · -- `z ∈ o`, so `z = e`, which is empty
+    zintro hz w hw
+    zcases ho z hz with h1 h2
+    · zhave hwe : fml% w ∈ e
+      · zrw h1 using fml%[v] w ∈ v
+        zexact hw
+      zexact he w hwe
+    · zhave hwe : fml% w ∈ e
+      · zrw h2 using fml%[v] w ∈ v
+        zexact hw
+      zexact he w hwe
+  · -- `z` is empty, so `z = e` by extensionality
+    zintro hz
+    zapply ho z
+    zleft
+    zapply Thm.ax .ext [z, e]
+    zintro v; zsplit
+    · zintro h; zexfalso; zexact hz v h
+    · zintro h; zexfalso; zexact he v h
 
 /-- `1` is unique: extensionality. -/
-def unitUniq : B :=
-  allI <| allI <| impI ((tr .unit).at_ [1, 2] 3) <| impI ((tr .unit).at_ [0, 2] 3) <|
-  impE (ax .ext [1, 0]) <| allI <| iffI
-    (impI (.mem 0 2) (iffMpr (allE 0 (hy 1)) (iffMp (allE 0 (hy 2)) (hy 0))))
-    (impI (.mem 0 1) (iffMpr (allE 0 (hy 2)) (iffMp (allE 0 (hy 1)) (hy 0))))
+def unitUniq : Thm [] (fml% ∀ a, ∀ b, (∀ z, z ∈ a ↔ ∀ w, w ∉ z) →
+    (∀ z, z ∈ b ↔ ∀ w, w ∉ z) → a = b) := by
+  zintro a b ha hb
+  zapply Thm.ax .ext [a, b]
+  zintro z; zsplit
+  · zintro h; zapply hb z; zexact ha z h
+  · zintro h; zapply ha z; zexact hb z h
+
+/-- The rule `⊢ ⋆ : 1`, in normal form. -/
+def ruleStar' : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∃ y, (∀ z, z ∈ y ↔ ⊥) ∧
+    ∃ o, (∀ z, z ∈ o ↔ ∀ w, w ∉ z) ∧ y ∈ o) := by
+  zintro u hu
+  zobtain ⟨y, hy⟩ := Thm.lem "star.ex" starEx
+  zobtain ⟨o, ho⟩ := Thm.lem "unit.ex" unitEx
+  zexists y; zsplit
+  · zexact hy
+  · zexists o; zsplit
+    · zexact ho
+    · zapply ho y; zintro w hw; zexact hy w hw
 
 /-- The rule `⊢ ⋆ : 1`. -/
-def ruleStar : B :=
-  -- `U` and `GU(U)`
-  allI <| impI (fGU.at_ [0] 0) <|
-  -- `y = ⋆` and `o = 1`
-  exE (use "star.ex" [0]) <| exE (use "unit.ex" [0]) <|
-  exI (.and (tr .star) (inT (tr .unit) 0 [1] 1)) 1 <| andI (hy 1) <|
-  exI (.and (tr .unit) (.mem 2 0)) 0 <| andI (hy 0) <|
-  -- `y ∈ o`, since `y = ∅`
-  iffMpr (allE 1 (hy 0)) <| allI <| impI (.mem 0 2) <| iffMp (allE 0 (hy 2)) (hy 0)
+def ruleStar : Thm [] (stmt [] (.tm .star .unit)) :=
+  .cast (by simp only [stmt, close, body, tr, inT, setOf, fEmp, List.length_nil, zsimp])
+    (Thm.lem "rule.star" ruleStar')
 
-/-- The library, then `k`. -/
-def withLib (k : B) : B :=
-  lem "star.ex" (fEx .star) starEx <| lem "star.uniq" (fUniq .star) starUniq <|
-  lem "unit.ex" (fEx .unit) unitEx <| lem "unit.uniq" (fUniq .unit) unitUniq <|
-  lem "rule.star" (stmt [] (.tm .star .unit)) ruleStar k
+end Explicit
 
 /-! ### The fragment, and the translation -/
 
@@ -87,37 +102,20 @@ def withLib (k : B) : B :=
 inductive InFrag : {Γ : List Tm} → {j : J} → Der Γ j → Prop
   | star : InFrag .star
 
-/-- The proof of a derivation, as a builder. -/
-def proof {Γ : List Tm} {j : J} : Der Γ j → B
-  | .star => use "rule.star" []
-  | _ => fun _ _ => throw "not in the fragment"
-
 /-- **The translation of derivations into ZFC proofs.** It is `none` outside the fragment. -/
-def translate {Γ : List Tm} {j : J} (d : Der Γ j) : Option Pf :=
-  match (withLib (proof d)).run with
-  | .ok ⟨_, t⟩ => some t.pf
-  | .error _ => none
+def translate {Γ : List Tm} {j : J} : Der Γ j → Option (Thm [] (stmt Γ j))
+  | .star => some Explicit.ruleStar
+  | _ => none
 
-/-- The builder succeeds on `d`, with conclusion `stmt Γ j`. -/
-def translateOk {Γ : List Tm} {j : J} (d : Der Γ j) : Bool :=
-  match (withLib (proof d)).run with
-  | .ok ⟨φ, _⟩ => decide (φ = stmt Γ j)
-  | .error _ => false
-
-theorem translate_of_ok {Γ : List Tm} {j : J} {d : Der Γ j} (h : translateOk d = true) :
-    ∃ p, translate d = some p ∧ check p [] (stmt Γ j) = true := by
-  unfold translateOk at h
-  unfold translate
-  split at h
-  · rename_i φ t e
-    exact ⟨t.pf, rfl, decide_eq_true (of_decide_eq_true h ▸ t.ok)⟩
-  · cases h
+/-- A proof that is a `Thm` checks. -/
+theorem Thm.check_ok {φ : Fml} (t : Thm [] φ) : check t.pf [] φ = true :=
+  decide_eq_true (t.ok _)
 
 /-- **The translation of a derivation of the fragment checks.** -/
 theorem translate_check {Γ : List Tm} {j : J} {d : Der Γ j} (h : InFrag d) :
-    ∃ p, translate d = some p ∧ check p [] (stmt Γ j) = true := by
+    ∃ t, translate d = some t ∧ check t.pf [] (stmt Γ j) = true := by
   cases h
-  exact translate_of_ok (by decide +kernel)
+  exact ⟨_, rfl, Thm.check_ok _⟩
 
 /-- So a derivation of the fragment gives a ZFC proof, explicitly. -/
 theorem interpretation_explicit {Γ : List Tm} {j : J} {d : Der Γ j} (h : InFrag d) :
