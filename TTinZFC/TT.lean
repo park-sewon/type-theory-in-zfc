@@ -4,9 +4,10 @@ import TTinZFC.FOL
 
 Raw terms, and one inductive family of derivations. Types are Russell style: `A : Type` is a type.
 Types: `0`, `1`, the booleans `2` with `ite`, dependent products `Π` and sums `Σ` with β and η,
-identity types `Id` with equality reflection, an impredicative universe `Prop` of proof-irrelevant
-propositions with `PLift : Prop → Type`, and one universe `Type`, which contains `0`, `1`, `2` and
-`Prop` and is closed under `Π`, `Σ` and `Id`.
+W-types with `sup` and recursion `wrec`, identity types `Id` with equality reflection, an
+impredicative universe `Prop` of proof-irrelevant propositions with `PLift : Prop → Type`, and one
+universe `Type`, which contains `0`, `1`, `2` and `Prop` and is closed under `Π`, `Σ`, `W` and
+`Id`.
 -/
 
 namespace TTinZFC
@@ -22,6 +23,9 @@ inductive Tm where
   | plift (p : Tm) | all (A P : Tm)
   /-- proofs: `allI t : PLift (∀x:A.P)`, `allE h a : PLift P[a]`, `exf h : 0` for `h : PLift ⊥` -/
   | allI (t : Tm) | allE (h a : Tm) | exf (h : Tm)
+  /-- `W x:A. B`; `sup a f`; `wrec A B d w`, where the step `d` binds `x`, `f`, and the induction
+  hypothesis `h`, which is variable `0` -/
+  | W (A B : Tm) | sup (a f : Tm) | wrec (A B d w : Tm)
   deriving DecidableEq, Repr
 
 namespace Tm
@@ -39,6 +43,9 @@ def ren : (Nat → Nat) → Tm → Tm
   | _, tt => tt | _, ff => ff | r, ite c t e => ite (ren r c) (ren r t) (ren r e)
   | r, plift p => plift (ren r p) | r, all A P => all (ren r A) (ren (Fml.up r) P)
   | r, allI t => allI (ren r t) | r, allE h a => allE (ren r h) (ren r a) | r, exf h => exf (ren r h)
+  | r, W A B => W (ren r A) (ren (Fml.up r) B) | r, sup a f => sup (ren r a) (ren r f)
+  | r, wrec A B d w =>
+    wrec (ren r A) (ren (Fml.up r) B) (ren (Fml.up (Fml.up (Fml.up r))) d) (ren r w)
 
 /-- Weakening. -/
 abbrev wk (t : Tm) : Tm := t.ren Nat.succ
@@ -58,12 +65,26 @@ def sub : (Nat → Tm) → Tm → Tm
   | _, tt => tt | _, ff => ff | s, ite c t e => ite (sub s c) (sub s t) (sub s e)
   | s, plift p => plift (sub s p) | s, all A P => all (sub s A) (sub (ups s) P)
   | s, allI t => allI (sub s t) | s, allE h a => allE (sub s h) (sub s a) | s, exf h => exf (sub s h)
+  | s, W A B => W (sub s A) (sub (ups s) B) | s, sup a f => sup (sub s a) (sub s f)
+  | s, wrec A B d w => wrec (sub s A) (sub (ups s) B) (sub (ups (ups (ups s))) d) (sub s w)
 
 /-- `B[a]`. -/
 abbrev inst (B a : Tm) : Tm := B.sub (cons a var)
 
 /-- `⊥ := ∀ p : Prop. p`. -/
 abbrev bot : Tm := all prop (var 0)
+
+/-- `C`, over `Γ, w : W A B`, at `f b` in the context `Γ, x, f, b`. -/
+abbrev atSub (C : Tm) : Tm := C.sub (cons (app (var 1) (var 0)) fun n => var (n + 3))
+/-- `C` at `sup x f` in the context `Γ, x, f, h`. -/
+abbrev atSup (C : Tm) : Tm := C.sub (cons (sup (var 2) (var 1)) fun n => var (n + 3))
+/-- The context `Γ, x : A, f : B(x) → W A B, h : Π b : B(x). C(f b)` of the step. -/
+abbrev stepCtx (A B C : Tm) (Γ : List Tm) : List Tm :=
+  pi B.wk (atSub C) :: pi B (W A B).wk.wk :: A :: Γ
+/-- `λ b : B(a). wrec A B d (f b)`. -/
+abbrev recs (A B d a f : Tm) : Tm :=
+  lam (B.inst a) (wrec A.wk (B.ren (Fml.up .succ)) (d.ren (Fml.up (Fml.up (Fml.up .succ))))
+    (app f.wk (var 0)))
 
 end Tm
 open Tm
@@ -175,5 +196,24 @@ inductive Der : List Tm → J → Type where
   | irr {Γ p s t} : Der Γ (.tm p prop) → Der Γ (.tm s (plift p)) → Der Γ (.tm t (plift p)) →
       Der Γ (.eqtm s t (plift p))
   | exf {Γ h} : Der Γ (.tm h (plift bot)) → Der Γ (.tm (exf h) empty)
+  -- W
+  | W {Γ A B} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.ty (W A B))
+  | WU {Γ A B} : Der Γ (.tm A univ) → Der (A :: Γ) (.tm B univ) → Der Γ (.tm (W A B) univ)
+  | WEq {Γ A A' B B'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqty B B') →
+      Der Γ (.eqty (W A B) (W A' B'))
+  | sup {Γ A B a f} : Der (A :: Γ) (.ty B) → Der Γ (.tm a A) →
+      Der Γ (.tm f (pi (B.inst a) (W A B).wk)) → Der Γ (.tm (sup a f) (W A B))
+  | wrec {Γ A B C d w} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der (W A B :: Γ) (.ty C) →
+      Der (stepCtx A B C Γ) (.tm d (atSup C)) → Der Γ (.tm w (W A B)) →
+      Der Γ (.tm (wrec A B d w) (C.inst w))
+  | wrecEq {Γ A A' B B' C d d' w} : Der (W A B :: Γ) (.ty C) → Der Γ (.eqty A A') →
+      Der (A :: Γ) (.eqty B B') → Der (stepCtx A B C Γ) (.tm d (atSup C)) →
+      Der (stepCtx A B C Γ) (.eqtm d d' (atSup C)) → Der Γ (.tm w (W A B)) →
+      Der Γ (.eqtm (wrec A B d w) (wrec A' B' d' w) (C.inst w))
+  | wrecB {Γ A B C d a f} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der (W A B :: Γ) (.ty C) →
+      Der (stepCtx A B C Γ) (.tm d (atSup C)) → Der Γ (.tm a A) →
+      Der Γ (.tm f (pi (B.inst a) (W A B).wk)) →
+      Der Γ (.eqtm (wrec A B d (sup a f))
+        (d.sub (cons (recs A B d a f) (cons f (cons a var)))) (C.inst (sup a f)))
 
 end TTinZFC

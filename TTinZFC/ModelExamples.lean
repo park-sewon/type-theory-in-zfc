@@ -218,6 +218,65 @@ end
 #eval report dIdPTrue
 #eval report dBotEmpty
 
+/-! ## W-types -/
+
+section
+open TTinZFC.Tm
+
+/-- (g) The natural numbers, `ℕ = W b:2. if b then 1 else 0`, with zero and successor. -/
+abbrev Br : Raw := ite (var 0) unit empty
+abbrev N : Raw := W bool Br
+abbrev zero : Raw := sup ff (lam (ite ff unit empty) (abort (var 0)))
+abbrev succ (n : Raw) : Raw := sup tt (lam (ite tt unit empty) n.wk)
+
+def bool_ty : Der [] (.ty bool) := .el .bool
+def br : Der [bool] (.tm Br univ) :=
+  .ite (C := univ) (.wk (.wk bool_ty bool_ty) (.wk bool_ty .univ)) (.var bool_ty)
+    (.wk bool_ty .unit) (.wk bool_ty .empty)
+/-- (g) `⊢ ℕ : Type`. -/
+def dN : Der [] (.tm N univ) := .WU .bool br
+def N_ty : Der [] (.ty N) := .el dN
+
+def brF : Der [] (.ty (ite ff unit empty)) := .el (.sub br .ff)
+def brF_eq : Der [] (.eqty (ite ff unit empty) empty) :=
+  .elEq (.iteF (C := univ) (.wk bool_ty .univ) .unit .empty)
+def zero_f : Der [] (.tm (lam (ite ff unit empty) (abort (var 0))) (pi (ite ff unit empty) N)) :=
+  .lam brF (.abort (.wk brF N_ty) (.conv (.var brF) (.wk brF brF_eq)))
+/-- (g) `⊢ 0 : ℕ`. -/
+def dZero : Der [] (.tm zero N) := .sup (.el br) .ff zero_f
+
+/-- (g) `⊢ λn. succ n : ℕ → ℕ`. -/
+def dSucc : Der [] (.tm (lam N (succ (var 0))) (pi N N)) :=
+  have b : Der [N] (.ty bool) := .wk N_ty bool_ty
+  have br' : Der [bool, N] (.tm Br univ) :=
+    .ite (C := univ) (.wk (.wk b b) (.wk b (.wk N_ty .univ))) (.var b) (.wk b (.wk N_ty .unit))
+      (.wk b (.wk N_ty .empty))
+  have brT : Der [N] (.ty (ite tt unit empty)) := .el (.sub br' (.wk N_ty .tt))
+  .lam N_ty (.sup (.el br') (.wk N_ty .tt) (.lam brT (.wk brT (.var N_ty))))
+
+/-- `isZero n`, by recursion on `n`: the step is `if x then ff else tt`. -/
+abbrev isZero (n : Raw) : Raw := wrec bool Br (ite (var 2) ff tt) n
+
+def isZero_step : Der (stepCtx bool Br bool []) (.tm (ite (var 2) ff tt) bool) :=
+  have h1 : Der [bool] (.ty (pi Br N.wk.wk)) := .pi (.el br) (.wk (.el br) (.wk bool_ty N_ty))
+  have b2 : Der [pi Br N.wk.wk, bool] (.ty bool) := .wk h1 (.wk bool_ty bool_ty)
+  have br2 : Der [pi Br N.wk.wk, bool] (.ty Br.wk) := .wk h1 (.el br)
+  have h2 : Der [pi Br N.wk.wk, bool] (.ty (pi Br.wk bool)) := .pi br2 (.wk br2 b2)
+  have b3 : Der (stepCtx bool Br bool []) (.ty bool) := .wk h2 (.wk h1 (.wk bool_ty bool_ty))
+  .ite (C := bool) (.wk b3 b3) (.wk h2 (.wk h1 (.var bool_ty)))
+    (.wk h2 (.wk h1 (.wk bool_ty .ff))) (.wk h2 (.wk h1 (.wk bool_ty .tt)))
+
+/-- (g) `⊢ isZero 0 ≡ tt : 2`, by the computation rule of `wrec` and of `ite`. -/
+def dIsZero : Der [] (.eqtm (isZero zero) tt bool) :=
+  .tr (.wrecB (C := bool) bool_ty (.el br) (.wk N_ty bool_ty) isZero_step .ff zero_f)
+    (.iteF (C := bool) (.wk bool_ty bool_ty) .ff .tt)
+end
+
+#eval report dN
+#eval report dZero
+#eval report dSucc
+#eval report dIsZero
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))

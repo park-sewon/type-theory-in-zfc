@@ -1,4 +1,4 @@
-import TTinZFC.Prop
+import TTinZFC.W
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -62,6 +62,9 @@ def den : Raw → Fml
   | .allI _ => EmpF
   | .allE _ _ => EmpF
   | .exf _ => BotF
+  | .W A B => wF (den A) (den B)
+  | .sup a f => supF (den a) (den f)
+  | .wrec A B d w => recF (den A) (den B) (den d) (den w)
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
 def ctx : List Raw → Fml
@@ -116,6 +119,15 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
   | .plift p => renLemma P σ r hσ hr p
   | .all A Q => op_sub AllOp (lam_sub hσ (renLemma P σ r hσ hr A)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) Q))
+  | .W A B => op_sub WOp (lam_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) B))
+  | .sup a f => op_sub SupOp (pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr f))
+  | .wrec A B d w => rec_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) B)
+      (renLemma (upC (upC (upC P))) (upS (upS (upS σ))) (Fml.up (Fml.up (Fml.up r)))
+        (upS_fun (upS_fun (upS_fun hσ)))
+        (liftRen (upS_fun (upS_fun hσ)) (liftRen (upS_fun hσ) (liftRen hσ hr))) d)
+      (renLemma P σ r hσ hr w)
   | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff | .prop | .allI _
   | .allE _ _ | .exf _ => FEq.symm (const_sub _ hσ)
 
@@ -148,6 +160,15 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
   | .plift p => subLemma P σ s hσ hs p
   | .all A Q => op_sub AllOp (lam_sub hσ (subLemma P σ s hσ hs A)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) Q))
+  | .W A B => op_sub WOp (lam_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) B))
+  | .sup a f => op_sub SupOp (pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs f))
+  | .wrec A B d w => rec_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) B)
+      (subLemma (upC (upC (upC P))) (upS (upS (upS σ)))
+        (TTinZFC.Tm.ups (TTinZFC.Tm.ups (TTinZFC.Tm.ups s))) (upS_fun (upS_fun (upS_fun hσ)))
+        (liftSub (upS_fun (upS_fun hσ)) (liftSub (upS_fun hσ) (liftSub hσ hs))) d)
+      (subLemma P σ s hσ hs w)
   | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff | .prop | .allI _
   | .allE _ _ | .exf _ => FEq.symm (const_sub _ hσ)
 
@@ -310,6 +331,59 @@ def instCongr (ha : IsTm (ctx Γ) (den a) (den A)) (ha' : IsTm (ctx Γ) (den a')
     FEq (ctx Γ) (den (B.inst a)) (den (B.inst a')) :=
   FEq.trans (instLemma ha B) (FEq.trans (comp_congrR _ (pair_congr (FEq.refl _ _) e))
     (FEq.symm (instLemma ha' B)))
+end
+
+/-! ### The context of the step of `wrec`
+
+Its types are equal to the formulas of `W.lean`: `B → W` is `Π B W[p][p]` (`weakLemma`), and
+`Π b : B. C(f b)` is `Π B[p] C[subF]` (`subLemma`, at `⟨p³, app(var 1, var 0)⟩`). The type of the
+step is `C[supH]` (`subLemma`, at `⟨p³, sup(var 2, var 1)⟩`). -/
+
+section
+variable {Γ : List Raw} {A B C : Raw}
+
+/-- `Γ, x : A, f : B → W`. -/
+def wfCtx (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (hB : Fun (ctx (A :: Γ)) (den B)) :
+    WF (ctx Γ) (den A) (den B) (den (.pi B (TTinZFC.Tm.W A B).wk.wk)) :=
+  ⟨hX, hA, hB, CwF.pi_congr (ext_def hX hA) hB (FEq.refl _ _)
+    (FEq.trans (weakLemma (Γ := A :: Γ) (ext_def hX hA) hB (TTinZFC.Tm.W A B).wk)
+      (comp_congrL (weakLemma hX hA (.W A B)) (p_into (ext_def hX hA) hB)))⟩
+
+/-- `B[p]` over `Γ, x : A, f : B → W`. -/
+def wfB (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (hB : Fun (ctx (A :: Γ)) (den B)) :
+    FEq (ctx (.pi B (TTinZFC.Tm.W A B).wk.wk :: A :: Γ)) (den B.wk) (compF (den B) pF) :=
+  weakLemma (Γ := A :: Γ) (wfCtx hX hA hB).hX1 (wfCtx hX hA hB).hFW B
+def wfBfun (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (hB : Fun (ctx (A :: Γ)) (den B)) :
+    Fun (ctx (.pi B (TTinZFC.Tm.W A B).wk.wk :: A :: Γ)) (den B.wk) :=
+  Fun.congr (FEq.symm (wfB hX hA hB))
+    (comp_fun (p_fun (wfCtx hX hA hB).hX1 (wfCtx hX hA hB).hFW)
+      (p_into (wfCtx hX hA hB).hX1 (wfCtx hX hA hB).hFW) hB)
+
+/-- `Γ, x : A, f : B → W, h : Π b : B. C(f b)`. -/
+def whCtx (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (hB : Fun (ctx (A :: Γ)) (den B))
+    (hC : Fun (ctx (.W A B :: Γ)) (den C)) :
+    WH (ctx Γ) (den A) (den B) (den C) (den (.pi B (TTinZFC.Tm.W A B).wk.wk))
+      (den (.pi B.wk C.atSub)) :=
+  let S := wfCtx hX hA hB
+  let hBw := wfBfun hX hA hB
+  let eBw := wfB hX hA hB
+  let happ := S.app_fun2 hBw eBw
+  { S with
+    hC := hC
+    eFH := CwF.pi_congr S.hX2 hBw eBw (subLemma _ subF
+      (cons (.app (.var 1) (.var 0)) fun n => .var (n + 3)) (S.subF_fun hBw eBw) (fun
+      | 0 => FEq.symm (q_pair (S.rho3_fun2 hBw eBw))
+      | i + 1 => var3_sub (t := varF i) happ (p_into S.hX2 hBw)) C) }
+
+/-- The type of the step is `C[supH]`. -/
+def whSup (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (hB : Fun (ctx (A :: Γ)) (den B))
+    (hC : Fun (ctx (.W A B :: Γ)) (den C)) :
+    FEq (ctx (TTinZFC.Tm.stepCtx A B C Γ)) (den C.atSup) (compF (den C) supH) :=
+  let S := whCtx hX hA hB hC
+  subLemma _ supH (cons (.sup (.var 2) (.var 1)) fun n => .var (n + 3))
+    (pair_fun S.rho3_fun3 S.supc_fun3) (fun
+    | 0 => FEq.symm (q_pair S.rho3_fun3)
+    | i + 1 => var3_sub (t := varF i) S.supc_fun3 (p_into S.hX2 S.hFH)) C
 end
 
 /-- **The translation of derivations**, into the CwF. -/
@@ -609,6 +683,118 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
   | _, _, .exf dh =>
     let ⟨hX, _, k⟩ := translate dh
     ⟨hX, ⟨Empty _, rfl⟩, ⟨abort (Empty _) ⟨_, k.ex, bot_empty k.mem⟩, rfl⟩⟩
+  | _, _, .W dA dB =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, TB⟩ := translate dB
+    ⟨hX, ⟨WT TA.cty TB.over, rfl⟩⟩
+  | _, _, .WU dA dB =>
+    let ⟨hX, _, a⟩ := translate dA
+    let ⟨_, _, b⟩ := translate dB
+    ⟨hX, ⟨U _, rfl⟩, ⟨⟨_, W_fun hX a.ex b.ex, W_intoU hX a.ex a.mem b.ex b.mem⟩, rfl⟩⟩
+  | _, _, .WEq dA dB =>
+    let ⟨hX, TA, TA', eA⟩ := translate dA
+    let ⟨_, TB, TB', eB⟩ := translate dB
+    let eA := STy.eqv TA TA' eA
+    let eB := STy.eqv TB TB' eB
+    let T := WT TA.cty TB.over
+    let e : FEq _ T.fml (wF (den _) (den _)) := comp_congrR WOp (lam_congr hX TA.ex eA eB)
+    ⟨hX, ⟨T, rfl⟩, .of T e, e⟩
+  | _, _, .sup (A := A) (B := B) dB da df =>
+    let ⟨_, SB⟩ := translate dB
+    let ⟨hX, TA, a⟩ := translate da
+    let ⟨_, _, f⟩ := translate df
+    let a₀ : CwF.Tm (obj _ hX) TA.cty := ⟨_, a.ex, a.mem⟩
+    let TB : Ty (ext _ TA.cty) := SB.over
+    let eBa := instLemma (A := A) ⟨a.ex, a.mem⟩ B
+    let hBa := Fun.congr (FEq.symm eBa) (TB.sub (inst a₀)).ex
+    let e := CwF.pi_congr hX hBa eBa (weakLemma hX hBa (.W A B))
+    ⟨hX, ⟨WT TA.cty TB, rfl⟩, ⟨⟨_, sup_fun hX TA.ex SB.ex a.ex a.mem f.ex (f.mem.congrTy e),
+      sup_into hX TA.ex SB.ex a.ex a.mem (f.mem.congrTy e)⟩, rfl⟩⟩
+  | _, _, .wrec (A := A) (B := B) (C := C) dA dB dC dd dw =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨_, SB⟩ := translate dB
+    let ⟨_, SC⟩ := translate dC
+    let ⟨_, _, sd⟩ := translate dd
+    let ⟨hX, _, sw⟩ := translate dw
+    let S := whCtx hX SA.ex SB.ex SC.ex
+    let hdm := sd.mem.congrTy (whSup hX SA.ex SB.ex SC.ex)
+    let TW : Ty (obj _ hX) := ⟨wF (den A) (den B), W_fun hX SA.ex SB.ex⟩
+    let TC : Ty (ext _ TW) := SC.over
+    let w₀ : CwF.Tm _ TW := ⟨_, sw.ex, sw.mem⟩
+    let ew := instLemma (A := .W A B) ⟨sw.ex, sw.mem⟩ C
+    ⟨hX, .of (TC.sub (inst w₀)) (FEq.symm ew), ⟨⟨_, S.rec_fun sd.ex hdm sw.ex sw.mem,
+      (S.rec_into sd.ex hdm sw.mem).congrTy (FEq.symm ew)⟩, rfl⟩⟩
+  | _, _, .wrecEq (C := C) (w := w) dC dA dB dd de dw =>
+    let ⟨_, SC⟩ := translate dC
+    let ⟨_, TA, TA', eA⟩ := translate dA
+    let ⟨_, TB, TB', eB⟩ := translate dB
+    let ⟨_, _, sd⟩ := translate dd
+    let ⟨_, _, e₁, e₂, ed⟩ := translate de
+    let ⟨hX, _, sw⟩ := translate dw
+    let eA := STy.eqv TA TA' eA
+    let eB := STy.eqv TB TB' eB
+    let ed := STm.eqv e₁ e₂ ed
+    let S := whCtx hX TA.ex TB.ex SC.ex
+    let hdm := sd.mem.congrTy (whSup hX TA.ex TB.ex SC.ex)
+    let TW : Ty (obj _ hX) := ⟨wF (den _) (den _), W_fun hX TA.ex TB.ex⟩
+    let TC : Ty (ext _ TW) := SC.over
+    let w₀ : CwF.Tm _ TW := ⟨_, sw.ex, sw.mem⟩
+    let ew := instLemma (A := .W _ _) ⟨sw.ex, sw.mem⟩ C
+    let T : STy (obj _ hX) (C.inst w) := .of (TC.sub (inst w₀)) (FEq.symm ew)
+    let l : CwF.Tm (obj _ hX) T.ty := ⟨_, S.rec_fun sd.ex hdm sw.ex sw.mem,
+      (S.rec_into sd.ex hdm sw.mem).congrTy (FEq.symm ew)⟩
+    let e := S.rec_eq sd.ex hdm ed eA eB sw.mem
+    ⟨hX, T, ⟨l, rfl⟩, ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
+  | _, _, .wrecB (Γ := Γ) (A := A) (B := B) (C := C) (d := d) (a := a) (f := f)
+      dA dB dC dd da df =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨_, SB⟩ := translate dB
+    let ⟨_, SC⟩ := translate dC
+    let ⟨_, _, sd⟩ := translate dd
+    let ⟨hX, _, sa⟩ := translate da
+    let ⟨_, _, sf⟩ := translate df
+    let S := whCtx hX SA.ex SB.ex SC.ex
+    let hdm := sd.mem.congrTy (whSup hX SA.ex SB.ex SC.ex)
+    -- `B[a]`, the type of `f`, and `sup a f`
+    let TA : Ty (obj _ hX) := ⟨den A, SA.ex⟩
+    let TB : Ty (ext _ TA) := SB.over
+    let a₀ : CwF.Tm _ TA := ⟨_, sa.ex, sa.mem⟩
+    let eBa := instLemma (A := A) ⟨sa.ex, sa.mem⟩ B
+    let hBa := Fun.congr (FEq.symm eBa) (TB.sub (inst a₀)).ex
+    let hfm := sf.mem.congrTy (CwF.pi_congr hX hBa eBa (weakLemma hX hBa (.W A B)))
+    let hs := sup_fun hX SA.ex SB.ex sa.ex sa.mem sf.ex hfm
+    let hsm := sup_into hX SA.ex SB.ex sa.ex sa.mem hfm
+    let TW : Ty (obj _ hX) := ⟨wF (den A) (den B), W_fun hX SA.ex SB.ex⟩
+    let TC : Ty (ext _ TW) := SC.over
+    let s₀ : CwF.Tm _ TW := ⟨_, hs, hsm⟩
+    let es := instLemma (A := .W A B) ⟨hs, hsm⟩ C
+    let T : STy (obj _ hX) (C.inst (.sup a f)) := .of (TC.sub (inst s₀)) (FEq.symm es)
+    let l : CwF.Tm (obj _ hX) T.ty := ⟨_, S.rec_fun sd.ex hdm hs hsm,
+      (S.rec_into sd.ex hdm hsm).congrTy (FEq.symm es)⟩
+    -- `A`, `B`, `d` and `f`, weakened along `p : Γ.B[a] → Γ`
+    let P' := In (ctx (B.inst a :: Γ))
+    let hp := p_fun hX hBa
+    let hr : (i : Nat) → FEqC P' (varF (Nat.succ i)) (compF (varF i) pF) := fun _ => FEq.refl _ _
+    let eA' := renLemma P' pF Nat.succ hp hr A
+    let eB' := renLemma (upC P') (upS pF) (Fml.up Nat.succ) (upS_fun hp) (liftRen hp hr) B
+    let ed' := renLemma (upC (upC (upC P'))) (upS (upS (upS pF)))
+      (Fml.up (Fml.up (Fml.up Nat.succ))) (upS_fun (upS_fun (upS_fun hp)))
+      (liftRen (upS_fun (upS_fun hp)) (liftRen (upS_fun hp) (liftRen hp hr))) d
+    let ef' := renLemma P' pF Nat.succ hp hr f
+    let eβ := S.rec_betaR sd.ex hdm sa.ex sa.mem sf.ex hfm hBa eBa eA' eB' ed' ef'
+    -- the right side is `d` reindexed along `⟨⟨⟨id, a⟩, f⟩, recs⟩`
+    let hR := lam_fun hX hBa (S.body_fun sd.ex hdm sa.ex sa.mem sf.ex hfm hBa eBa eA' eB' ed' ef')
+    let h1 := pair_fun (id_fun _) sa.ex
+    let h2 := pair_fun h1 sf.ex
+    let eR := subLemma (In (ctx Γ)) _ (cons (TTinZFC.Tm.recs A B d a f) (cons f (cons a .var)))
+      (pair_fun h2 hR) (fun
+      | 0 => FEq.symm (q_pair h2)
+      | 1 => FEq.symm (FEq.trans (peel hR) (q_pair h1))
+      | 2 => FEq.symm (FEq.trans (peel hR) (FEq.trans (peel sf.ex) (q_pair (id_fun _))))
+      | i + 3 => FEq.symm (FEq.trans (peel (t := compF (compF (varF i) pF) pF) hR)
+          (FEq.trans (peel sf.ex) (FEq.trans (peel sa.ex) (comp_id _ _))))) d
+    let e := FEq.trans eβ (FEq.symm eR)
+    ⟨hX, T, ⟨l, rfl⟩, ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
 
 /-! ### The theorem of a judgement -/
 
