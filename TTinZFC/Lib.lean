@@ -464,4 +464,15 @@ def guOne : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ o ∈ u, One⟨o⟩) := .lem 
     · zintro hz
       zapply ho z; zleft; zexact empUniq z e hz he)
 
+/-- `u` is closed under subsets of its elements: a subset of `x ∈ u` is in `𝒫 x ∈ u`. -/
+def guSub : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ x ∈ u, ∀ z, Sub⟨z, x⟩ → z ∈ u) := .lem "gu.sub" (by
+  zintro u hu x hx z hz
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨ht, _, hpow, _, _⟩ := hu
+  zobtain ⟨q, hqu, hq⟩ := hpow x hx
+  zapply ht q hqu z
+  zapply hq z
+  zunfold Sub_def at hz
+  zexact hz)
+
 end TTinZFC.Lib

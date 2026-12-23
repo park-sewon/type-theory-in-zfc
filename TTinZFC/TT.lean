@@ -3,7 +3,8 @@ import TTinZFC.FOL
 # The type theory
 
 Raw terms, and one inductive family of derivations. Types are Russell style: `A : Type` is a type.
-Types: one universe `Type`, which contains `0` and `1`, and dependent products `Π` with β and η.
+Types: one universe `Type`, which contains `0`, `1` and `Id`, dependent products `Π` with β and η,
+and identity types `Id` with equality reflection.
 -/
 
 namespace TTinZFC
@@ -11,8 +12,9 @@ namespace TTinZFC
 inductive Tm where
   | var (i : Nat)
   | univ | empty | unit
-  | pi (A B : Tm) | lam (A t : Tm) | app (f a : Tm)
-  | star | abort (t : Tm)
+  | pi (A B : Tm) | id (A a b : Tm)
+  | lam (A t : Tm) | app (f a : Tm)
+  | star | refl | abort (t : Tm)
   deriving DecidableEq, Repr
 
 namespace Tm
@@ -21,9 +23,10 @@ def ren : (Nat → Nat) → Tm → Tm
   | r, var i => var (r i)
   | _, univ => univ | _, empty => empty | _, unit => unit
   | r, pi A B => pi (ren r A) (ren (Fml.up r) B)
+  | r, id A a b => id (ren r A) (ren r a) (ren r b)
   | r, lam A t => lam (ren r A) (ren (Fml.up r) t)
   | r, app f a => app (ren r f) (ren r a)
-  | _, star => star | r, abort t => abort (ren r t)
+  | _, star => star | _, refl => refl | r, abort t => abort (ren r t)
 
 /-- Weakening. -/
 abbrev wk (t : Tm) : Tm := t.ren Nat.succ
@@ -34,9 +37,10 @@ def sub : (Nat → Tm) → Tm → Tm
   | s, var i => s i
   | _, univ => univ | _, empty => empty | _, unit => unit
   | s, pi A B => pi (sub s A) (sub (ups s) B)
+  | s, id A a b => id (sub s A) (sub s a) (sub s b)
   | s, lam A t => lam (sub s A) (sub (ups s) t)
   | s, app f a => app (sub s f) (sub s a)
-  | _, star => star | s, abort t => abort (sub s t)
+  | _, star => star | _, refl => refl | s, abort t => abort (sub s t)
 
 /-- `B[a]`. -/
 abbrev inst (B a : Tm) : Tm := B.sub (cons a var)
@@ -98,5 +102,15 @@ inductive Der : List Tm → J → Type where
       Der Γ (.eqtm (app (lam A t) a) (t.inst a) (B.inst a))
   | eta {Γ A B f} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm f (pi A B)) →
       Der Γ (.eqtm (lam A (app f.wk (var 0))) f (pi A B))
+  -- Id
+  | id {Γ A a b} : Der Γ (.ty A) → Der Γ (.tm a A) → Der Γ (.tm b A) → Der Γ (.ty (id A a b))
+  | idU {Γ A a b} : Der Γ (.tm A univ) → Der Γ (.tm a A) → Der Γ (.tm b A) →
+      Der Γ (.tm (id A a b) univ)
+  | idEq {Γ A A' a a' b b'} : Der Γ (.eqty A A') → Der Γ (.eqtm a a' A) → Der Γ (.eqtm b b' A) →
+      Der Γ (.eqty (id A a b) (id A' a' b'))
+  | refl {Γ A a} : Der Γ (.tm a A) → Der Γ (.tm refl (id A a a))
+  | reflect {Γ A a b p} : Der Γ (.tm p (id A a b)) → Der Γ (.tm a A) → Der Γ (.tm b A) →
+      Der Γ (.eqtm a b A)
+  | uip {Γ A a b p} : Der Γ (.tm p (id A a b)) → Der Γ (.eqtm p refl (id A a b))
 
 end TTinZFC

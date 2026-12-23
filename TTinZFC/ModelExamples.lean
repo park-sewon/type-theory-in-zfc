@@ -40,6 +40,78 @@ def report {Γ : List Raw} {j : J} (d : Der Γ j) : Bool × Nat × Nat :=
 
 #eval Print.stepsByLemma (proof dStar).pf
 
+/-! ### Polymorphism and identity types
+
+In the contexts below the head is variable `0`; `A : Type` is the last entry. -/
+
+section
+open TTinZFC.Tm
+
+/-- Contexts `[univ]`, `[A, univ]`, `[A, A, univ]`, `[Id A x y, A, A, univ]`. -/
+def tyA1 : Der [univ] (.ty (var 0)) := .el (.var .univ)
+def tyA2 : Der [var 0, univ] (.ty (var 1)) := .wk tyA1 tyA1
+def tyA3 : Der [var 1, var 0, univ] (.ty (var 2)) := .wk tyA2 tyA2
+def x3 : Der [var 1, var 0, univ] (.tm (var 1) (var 2)) := .wk tyA2 (.var tyA1)
+def y3 : Der [var 1, var 0, univ] (.tm (var 0) (var 2)) := .var tyA2
+def tyI3 : Der [var 1, var 0, univ] (.ty (id (var 2) (var 1) (var 0))) := .id tyA3 x3 y3
+
+/-- (a) `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`. -/
+def dPolyId : Der [] (.tm (lam univ (lam (var 0) (var 0))) (pi univ (pi (var 0) (var 1)))) :=
+  .lam .univ (.lam tyA1 (.var tyA1))
+
+/-- (b) Symmetry: `⊢ λA. λx. λy. λp. refl : Π A:Type. Π x y:A. Id A x y → Id A y x`, by reflection
+of `p` and congruence of `Id`. -/
+def dSymm : Der [] (.tm (lam univ (lam (var 0) (lam (var 1) (lam (id (var 2) (var 1) (var 0)) refl))))
+    (pi univ (pi (var 0) (pi (var 1) (pi (id (var 2) (var 1) (var 0))
+      (id (var 3) (var 1) (var 2))))))) :=
+  have tyA4 : Der [id (var 2) (var 1) (var 0), var 1, var 0, univ] (.ty (var 3)) := .wk tyI3 tyA3
+  have x4 := Der.wk tyI3 x3
+  have y4 := Der.wk tyI3 y3
+  have e : Der [id (var 2) (var 1) (var 0), var 1, var 0, univ] (.eqtm (var 2) (var 1) (var 3)) :=
+    .reflect (.var tyI3) x4 y4
+  have body : Der [id (var 2) (var 1) (var 0), var 1, var 0, univ]
+      (.tm refl (id (var 3) (var 1) (var 2))) :=
+    .conv (.refl y4) (.idEq (.rflTy tyA4) (.rfl y4) (.sym e))
+  .lam .univ (.lam tyA1 (.lam tyA2 (.lam tyI3 body)))
+
+/-- The context `[Id A x y, A, A, A → Type, Type]` of transport, and `B x : Type` in it. -/
+abbrev Γt : List Raw := [id (var 3) (var 1) (var 0), var 2, var 1, pi (var 0) univ, univ]
+
+/-- (c) Transport: `⊢ λA. λB. λx. λy. λp. λb. b : Π A:Type. Π B:A → Type. Π x y:A. Id A x y →
+B x → B y`, by reflection of `p` and congruence of `B`. -/
+def dTransport : Der [] (.tm
+    (lam univ (lam (pi (var 0) univ) (lam (var 1) (lam (var 2) (lam (id (var 3) (var 1) (var 0))
+      (lam (app (var 3) (var 2)) (var 0)))))))
+    (pi univ (pi (pi (var 0) univ) (pi (var 1) (pi (var 2) (pi (id (var 3) (var 1) (var 0))
+      (pi (app (var 3) (var 2)) (app (var 4) (var 2))))))))) :=
+  have u1 : Der [univ] (.ty univ) := .wk .univ .univ
+  have tyF : Der [univ] (.ty (pi (var 0) univ)) := .pi tyA1 (.wk tyA1 u1)
+  have tA2 : Der [pi (var 0) univ, univ] (.ty (var 1)) := .wk tyF tyA1
+  have tA3 : Der [var 1, pi (var 0) univ, univ] (.ty (var 2)) := .wk tA2 tA2
+  have tA4 : Der [var 2, var 1, pi (var 0) univ, univ] (.ty (var 3)) := .wk tA3 tA3
+  have x4 : Der [var 2, var 1, pi (var 0) univ, univ] (.tm (var 1) (var 3)) := .wk tA3 (.var tA2)
+  have y4 : Der [var 2, var 1, pi (var 0) univ, univ] (.tm (var 0) (var 3)) := .var tA3
+  have tI4 := Der.id tA4 x4 y4
+  have tA5 : Der Γt (.ty (var 4)) := .wk tI4 tA4
+  have x5 : Der Γt (.tm (var 2) (var 4)) := .wk tI4 x4
+  have y5 : Der Γt (.tm (var 1) (var 4)) := .wk tI4 y4
+  have B5 : Der Γt (.tm (var 3) (pi (var 4) univ)) := .wk tI4 (.wk tA3 (.wk tA2 (.var tyF)))
+  have u5 : Der Γt (.ty univ) := .wk tI4 (.wk tA3 (.wk tA2 (.wk tyF u1)))
+  have tA6 : Der (var 4 :: Γt) (.ty (var 5)) := .wk tA5 tA5
+  have u6 : Der (var 4 :: Γt) (.ty univ) := .wk tA5 u5
+  have Bx : Der Γt (.tm (app (var 3) (var 2)) univ) := .app tA5 u6 B5 x5
+  have Bz : Der (var 4 :: Γt) (.tm (app (var 4) (var 0)) univ) :=
+    .app tA6 (.wk tA6 u6) (.wk tA5 B5) (.var tA5)
+  have e : Der Γt (.eqty (app (var 3) (var 2)) (app (var 3) (var 1))) :=
+    .elEq (.cong Bz x5 y5 (.reflect (.var tI4) x5 y5))
+  .lam .univ (.lam tyF (.lam tA2 (.lam tA3 (.lam tI4 (.lam (.el Bx)
+    (.conv (.var (.el Bx)) (.wk (.el Bx) e)))))))
+end
+
+#eval report dPolyId
+#eval report dSymm
+#eval report dTransport
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))

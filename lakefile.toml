@@ -8,3 +8,4 @@ weak.linter.unusedSimpArgs = false
 
 [[lean_lib]]
 name = "TTinZFC"
+precompileModules = true

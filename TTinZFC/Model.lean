@@ -1,4 +1,4 @@
-import TTinZFC.Pi
+import TTinZFC.Id
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -45,6 +45,8 @@ def den : Raw → Fml
   | .pi A B => piF (den A) (den B)
   | .lam A t => lamF (den A) (den t)
   | .app f a => appF (den f) (den a)
+  | .id _ a b => compF IdOp (pairF (den a) (den b))
+  | .refl => EmpF
   | .abort _ => BotF
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
@@ -89,7 +91,8 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (renLemma P σ r hσ hr A)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
   | .app f a => app_sub hσ (renLemma P σ r hσ hr f) (renLemma P σ r hσ hr a)
-  | .univ | .empty | .unit | .star | .abort _ =>
+  | .id _ a b => op_sub IdOp (pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr b))
+  | .univ | .empty | .unit | .star | .refl | .abort _ =>
     FEq.symm (const_sub _ hσ)
 
 /-- The hypotheses of a substitution, under a binder: `s i` weakened is reindexing along `p`. -/
@@ -110,7 +113,8 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (subLemma P σ s hσ hs A)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
   | .app f a => app_sub hσ (subLemma P σ s hσ hs f) (subLemma P σ s hσ hs a)
-  | .univ | .empty | .unit | .star | .abort _ =>
+  | .id _ a b => op_sub IdOp (pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs b))
+  | .univ | .empty | .unit | .star | .refl | .abort _ =>
     FEq.symm (const_sub _ hσ)
 
 /-- `t` is a term of `A` over `X`. -/
@@ -421,6 +425,33 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
     let e := pi_eta hX hA b.ex b.mem (weakLemma hX hA f)
     let e' := FEq.symm e
     ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
+  | _, _, .id _ da db =>
+    let ⟨hX, _, a⟩ := translate da
+    let ⟨_, _, b⟩ := translate db
+    ⟨hX, ⟨⟨_, op_fun IdOp_op (pair_fun a.ex b.ex)⟩, rfl⟩⟩
+  | _, _, .idU _ da db =>
+    let ⟨hX, _, a⟩ := translate da
+    let ⟨_, _, b⟩ := translate db
+    ⟨hX, ⟨U _, rfl⟩, ⟨⟨_, op_fun IdOp_op (pair_fun a.ex b.ex), id_intoU _⟩, rfl⟩⟩
+  | _, _, .idEq _ da db =>
+    let ⟨hX, _, a, a', ea⟩ := translate da
+    let ⟨_, _, b, b', eb⟩ := translate db
+    let ea := STm.eqv a a' ea
+    let eb := STm.eqv b b' eb
+    ⟨hX, ⟨⟨_, op_fun IdOp_op (pair_fun a.ex b.ex)⟩, rfl⟩,
+      ⟨⟨_, op_fun IdOp_op (pair_fun a'.ex b'.ex)⟩, rfl⟩, comp_congrR IdOp (pair_congr ea eb)⟩
+  | _, _, .refl da =>
+    let ⟨hX, _, a⟩ := translate da
+    ⟨hX, ⟨⟨_, op_fun IdOp_op (pair_fun a.ex a.ex)⟩, rfl⟩, ⟨⟨_, Emp_fun _, refl_into a.ex⟩, rfl⟩⟩
+  | _, _, .reflect dp da db =>
+    let ⟨_, _, q⟩ := translate dp
+    let ⟨hX, T, a⟩ := translate da
+    let ⟨_, _, b⟩ := translate db
+    ⟨hX, T.canon, a.canon T, b.canon T, id_reflect a.ex b.ex q.ex q.mem⟩
+  | _, _, .uip dp =>
+    let ⟨hX, T, q⟩ := translate dp
+    let e := id_uip q.ex q.mem
+    ⟨hX, T.canon, q.canon T, ⟨⟨_, Fun.congr e q.ex, q.mem.congr e⟩, rfl⟩, e⟩
 
 /-! ### The theorem of a judgement -/
 

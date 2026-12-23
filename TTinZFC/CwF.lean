@@ -390,6 +390,40 @@ def pair_congr (eσ : FEqC P σ σ') (ea : FEqC P a a') : FEqC P (pairF σ a) (p
       · zapply hea u hu d hd y; zexact hy
       · zexact hc)
 
+/-! ### Operations on sets
+
+An operation is a formula `O⟨c, y, u⟩` that defines a function on all sets. A type former without
+binders is interpreted by an operation composed with the tuple of its arguments (`pairF`), so that
+reindexing needs no proof of its own. -/
+
+/-- `O` defines a function on all sets. -/
+abbrev Op (O : Fml) : Type := Thm [] (fml% ∀ u, ∀ c, ∃! y, {O}⟨c, y, u⟩)
+
+/-- An operation composed with a function. -/
+def op_fun {O : Fml} (hO : Op O) (ha : FunC P a) : FunC P (compF O a) := .lem "op.fun" (by
+  zintro u hu x hx
+  zobtain ⟨c, hc, hcu⟩ := ha u hu x hx
+  zobtain ⟨y, hy, hyu⟩ := hO u c
+  zexists y; zsplit
+  · zexists c; zsplit
+    · zexact hc
+    · zexact hy
+  · zintro y' k
+    zobtain ⟨c', hc', hy'⟩ := k
+    zhave e := hcu c' hc'
+    zapply hyu y'
+    zrw e using fml%[w] {O}⟨w, y', u⟩
+    zexact hy')
+
+/-- **Reindexing** an operation composed with `a`. -/
+def op_sub (O : Fml) (e : FEqC P a' (compF a σ)) : FEqC P (compF O a') (compF (compF O a) σ) :=
+  FEq.trans (comp_congrR O e) (assoc P O a σ)
+
+/-- **Reindexing** a pair. -/
+def pair_sub {b b' : Fml} (hσ : FunC P σ) (ea : FEqC P a' (compF a σ))
+    (eb : FEqC P b' (compF b σ)) : FEqC P (pairF a' b') (compF (pairF a b) σ) :=
+  FEq.trans (pair_congr ea eb) (FEq.symm (pair_comp hσ))
+
 /-! ### Under a binder
 
 The class `upC P` of pairs `⟨x, a⟩` with `P x` and `a` any set, and `σ↑ = ⟨σ ∘ p, q⟩` on it. Laws
