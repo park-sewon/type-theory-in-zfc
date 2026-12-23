@@ -43,6 +43,18 @@ def elPi {a : M.Tm Y (S.U Y)} {b : M.Tm (M.ext Y (S.El a)) (S.U _)} (e : M.TyEq 
     M.TyEq (S.El (M.conv e (S.pi a b))) (S.Pi (S.El a) (S.El b)) :=
   M.tyTrans (S.El_congr (TmH.toEq (TmH.conv e _))) (S.El_pi a b)
 
+/-- A type with a code: `D` directly and `El k`. Its interpretations are equal along `σ` if
+`D[σ] = D'`, `k[σ] = k'`, `El k = D` and `El k' = D'`. -/
+def cohCode (σ : C.Hom Y X) {D : M.Ty X} {D' : M.Ty Y} {k : M.Tm X (S.U X)} {k' : M.Tm Y (S.U Y)}
+    (eD : M.TyEq (M.subTy D σ) D') (ek : TmH M (M.subTm k σ) k') (el : M.TyEq (S.El k) D)
+    (el' : M.TyEq (S.El k') D') :
+    CTm σ (cstTm (S.U X) k) (cstTm (S.U Y) k') ×
+      CTy σ ((cstTy D).sum ((cstTm (S.U X) k).el S)) ((cstTy D').sum ((cstTm (S.U Y) k').el S)) :=
+  let c : CTm σ (cstTm (S.U X) k) (cstTm (S.U Y) k') := fun _ _ => TmH.symm ek
+  (c, CTy.full S σ c (fun _ _ => M.tySymm eD)
+    (fun _ y => M.tyTrans (elConv S y.2) (M.tyTrans el' (M.tySymm eD)))
+    (fun x _ => M.tyTrans (M.tySymm eD) (tySub (M.tySymm (M.tyTrans (elConv S x.2) el)) σ)))
+
 end
 
 /-- **Coherence**, by recursion on the raw term. -/
@@ -84,10 +96,17 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
         (TmH.convSub y.ef x.ef ((coh f σ ρ ρ' R).1 x.f y.f))
         (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
-  | .prop, _, _, σ, _, _, _ | .empty, _, _, σ, _, _, _ | .unit, _, _, σ, _, _, _
+  | .empty, X, Y, σ, _, _, _ =>
+    cohCode S σ (S.Empty_sub σ) (S.emptyU_sub σ) (S.El_empty X) (S.El_empty Y)
+  | .abort C t, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.abort C t) X ρ) (ITm S (.abort C t) Y ρ') := fun x y =>
+      abortStep S σ ((coh C σ ρ ρ' R).2 x.C y.C)
+        (TmH.convSub y.et x.et ((coh t σ ρ ρ' R).1 x.t y.t))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .prop, _, _, σ, _, _, _ | .unit, _, _, σ, _, _, _
   | .bool, _, _, σ, _, _, _ | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
   | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
-  | .star, _, _, σ, _, _, _ | .refl _ _, _, _, σ, _, _, _ | .abort _ _, _, _, σ, _, _, _
+  | .star, _, _, σ, _, _, _ | .refl _ _, _, _, σ, _, _, _
   | .tt, _, _, σ, _, _, _ | .ff, _, _, σ, _, _, _ | .ite _ _ _ _, _, _, σ, _, _, _
   | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
   | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _

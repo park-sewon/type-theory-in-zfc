@@ -139,6 +139,29 @@ def appFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ex
   ty c := M.subTy ((FB c.A).ty c.B) (sec M (M.conv c.ea (Fa.tm c.a)))
   tm c := S.app (M.conv c.ef (Ff.tm c.f)) (M.conv c.ea (Fa.tm c.a))
 
+/-- One interpretation as a term: `t : A`. -/
+def cstTm {X : C.Obj} (A : M.Ty X) (t : M.Tm X A) : TmFam M X where
+  Carrier := PUnit
+  ty _ := A
+  tm _ := t
+
+/-- One interpretation as a type. -/
+def cstTy {X : C.Obj} (A : M.Ty X) : TyFam M X where
+  Carrier := PUnit
+  ty _ := A
+
+/-- An interpretation of `abort C t`: `C` as a type, and `t` with an equality of its type with
+`0`. -/
+structure AbortC {X : C.Obj} (FC : TyFam M X) (Ft : TmFam M X) : Type w' where
+  C : FC.Carrier
+  t : Ft.Carrier
+  et : M.TyEq (Ft.ty t) (S.Empty X)
+
+def abortFam {X : C.Obj} (FC : TyFam M X) (Ft : TmFam M X) : TmFam M X where
+  Carrier := AbortC S FC Ft
+  ty c := FC.ty c.C
+  tm c := S.abort (FC.ty c.C) (M.conv c.et (Ft.tm c.t))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
@@ -157,9 +180,11 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
     (appFam S (full S (interp A X ρ))
       (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA))))
       (interp f X ρ).1 (interp a X ρ).1, emptyTy X)
-  | .prop, X, _ | .empty, X, _ | .unit, X, _ | .bool, X, _ | .sig _ _, X, _
+  | .empty, X, _ => (cstTm (S.U X) (S.emptyU X), cstTy (S.Empty X))
+  | .abort C t, X, ρ => (abortFam S (full S (interp C X ρ)) (interp t X ρ).1, emptyTy X)
+  | .prop, X, _ | .unit, X, _ | .bool, X, _ | .sig _ _, X, _
   | .id _ _ _, X, _ | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
-  | .star, X, _ | .refl _ _, X, _ | .abort _ _, X, _ | .tt, X, _ | .ff, X, _
+  | .star, X, _ | .refl _ _, X, _ | .tt, X, _ | .ff, X, _
   | .ite _ _ _ _, X, _ | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
   | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
@@ -210,6 +235,11 @@ variable {X Y : C.Obj}
 def elSub (S : TTModel M) {a : M.Tm Y (S.U Y)} {b : M.Tm X (S.U X)} (σ : C.Hom Y X)
     (h : TmH M a (M.subTm b σ)) : M.TyEq (S.El a) (M.subTy (S.El b) σ) :=
   M.tyTrans (S.El_congr (TmH.toEq (TmH.convR (S.U_sub σ) h))) (M.tySymm (S.El_sub b σ))
+
+/-- `El` of a converted code. -/
+def elConv (S : TTModel M) {a : M.Tm X (S.U X)} (e : M.TyEq (S.U X) (S.U X)) :
+    M.TyEq (S.El (M.conv e a)) (S.El a) :=
+  S.El_congr (TmH.toEq (TmH.conv e a))
 
 end
 

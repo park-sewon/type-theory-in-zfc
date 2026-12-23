@@ -44,6 +44,12 @@ def univTy {X : C.Obj} {ρ : Env M X} :
   | .inl _ => M.tyRefl _
   | .inr y => y.1.elim
 
+/-- The interpretations of `0` as a type are `0`. -/
+def emptyView {X : C.Obj} {ρ : Env M X} :
+    (y : (ITy S .empty X ρ).Carrier) → M.TyEq ((ITy S .empty X ρ).ty y) (S.Empty X)
+  | .inl _ => M.tyRefl _
+  | .inr y => M.tyTrans (elConv S y.2) (S.El_empty X)
+
 /-- The section of an interpretation of `a` interprets the substitution `a, 0, 1, …`. -/
 def Interprets.single {X : C.Obj} {ρ : Env M X} {a : Raw} (xa : (ITm S a X ρ).Carrier)
     {A : M.Ty X} (E : M.TyEq ((ITm S a X ρ).ty xa) A) :
@@ -325,6 +331,27 @@ def eta {Γ A B f} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B))
       M.tyRefl _,
       TmH.trans (S.eta _ _ (TmH.convL eL (S.app_congr wa.2 (codStep _ wa.2 wb.2)
         (TmH.convR _ (TmH.convSub efw ef' wf.2)) (TmH.conv ev _)))) (TmH.conv ef' _)⟩)
+
+/-! ### 0 -/
+
+def empty : SoundG S [] (.tm .empty .univ) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def abort {Γ C t} (rC : SoundG S Γ (.ty C)) (rt : SoundG S Γ (.tm t .empty)) :
+    SoundG S Γ (.tm (.abort C t) C) :=
+  (rC.1, fun c =>
+    let yC := rC.2 c
+    let ⟨xt, yt, et⟩ := rt.2 c
+    ⟨⟨yC, xt, M.tyTrans et (emptyView S yt)⟩, yC, M.tyRefl _⟩)
+
+def abortEq {Γ C C' t t'} (rC : SoundG S Γ (.eqty C C')) (rt : SoundG S Γ (.eqtm t t' .empty)) :
+    SoundG S Γ (.eqtm (.abort C t) (.abort C' t') C) :=
+  (rC.1, fun c =>
+    let ⟨yC, yC', eC⟩ := rC.2 c
+    let ⟨xt, xt', zt, et, ht⟩ := rt.2 c
+    let e1 := M.tyTrans et (emptyView S zt)
+    let e2 := M.tyTrans (M.tySymm ht.1) e1
+    ⟨⟨yC, xt, e1⟩, ⟨yC', xt', e2⟩, yC, M.tyRefl _,
+      S.abort_congr eC (TmH.toEq (TmH.convL e1 (TmH.convR e2 ht)))⟩)
 
 end Sound
 
