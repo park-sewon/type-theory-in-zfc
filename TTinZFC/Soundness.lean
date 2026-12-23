@@ -1,4 +1,4 @@
-import Coherence.Coherent
+import TTinZFC.Coherence
 /-!
 # (e) Soundness
 
@@ -14,7 +14,7 @@ premises interpret the same raw term: the interpretations of `A` in `t : A` and 
 equal.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -934,4 +934,4 @@ def supEq {Γ A A' B B' a a' f f'} (rA : SoundG S Γ (.eqty A A'))
 
 end Sound
 
-end TTinZFC.Coherence
+end TTinZFC

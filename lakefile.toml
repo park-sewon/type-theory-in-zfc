@@ -10,12 +10,7 @@ weak.linter.unusedSimpArgs = false
 name = "TTinZFC"
 precompileModules = true
 
-# The two largest examples; not built by default. Run `lake build LargeExamples`.
+# The largest example; not built by default. Run `lake build LargeExamples`.
 [[lean_lib]]
 name = "LargeExamples"
 precompileModules = true
-
-# The coherence test; not built by default. Run `lake build Coherence`.
-[[lean_lib]]
-name = "Coherence"
-globs = ["Coherence.+"]

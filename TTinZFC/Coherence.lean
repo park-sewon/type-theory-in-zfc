@@ -1,4 +1,4 @@
-import Coherence.Reindex
+import TTinZFC.Reindexing
 /-!
 # (d) Coherence
 
@@ -12,7 +12,7 @@ The proof is by recursion on `t`. The cases of the formers are the lemmas of rei
 interpretations, directly by `Π` and by `El` of the code `π`; they are equal by `El_pi`.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -279,4 +279,4 @@ def cohTy {X : C.Obj} {ρ : Env M X} (t : Raw) (x y : (ITy S t X ρ).Carrier) :
     M.TyEq ((ITy S t X ρ).ty y) ((ITy S t X ρ).ty x) :=
   M.tyTrans ((coh S t (C.id X) ρ ρ (Respects.id ρ)).2 x y) (M.subTy_id _)
 
-end TTinZFC.Coherence
+end TTinZFC

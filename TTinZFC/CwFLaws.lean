@@ -14,7 +14,7 @@ types), and `⟨p, q⟩ : X.A → X.A'` for equal types (`extEq`), with their co
 equalities between them.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -482,4 +482,4 @@ def liftSquareTy {X Y Z Z' : C.Obj} {σ : C.Hom Y X} {ρ : C.Hom Z X} {ρ' : C.H
 
 end
 
-end TTinZFC.Coherence
+end TTinZFC

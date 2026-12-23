@@ -1,4 +1,4 @@
-import Coherence.Soundness
+import TTinZFC.Soundness
 /-!
 # (e) Soundness of the recursion on W
 
@@ -10,7 +10,7 @@ of `stepObj` (`stepFI`, `stepHI`), and a morphism that respects the variables (`
 The type `C[sup x f]` of `d` is then `C[supH]` (`stepSup`).
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -806,4 +806,4 @@ def soundness (S : TTModel M) : SoundnessStatement S := fun d =>
   let r := sound S d
   ⟨r.1, r.2 r.1⟩
 
-end TTinZFC.Coherence
+end TTinZFC

@@ -1,4 +1,4 @@
-import Coherence.Laws
+import TTinZFC.CwFLaws
 /-!
 # The type formers in a category with families
 
@@ -17,7 +17,7 @@ arguments (`pair`, `ite`, `sup`, `exf`, the recursion), it is stated for all arg
 equal to the reindexed ones, so that no conversion of the arguments has to be written.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -294,4 +294,4 @@ structure Formers where
       (wU (M.conv (U_sub σ) (M.subTm a σ))
         (M.conv (U_sub _) (M.subTm b (C.comp (lift M σ (El a)) (extEq M (M.tySymm (El_sub a σ)))))))
 
-end TTinZFC.Coherence
+end TTinZFC

@@ -1,4 +1,4 @@
-import Coherence.Formers
+import TTinZFC.Formers
 /-!
 # The recursion on W-types
 
@@ -8,7 +8,7 @@ term over the context `Γ, x : A, f : B(x) → W A B, h : Π b : B(x). C(f b)` (
 formers (`stepF`, `subF`, `stepH`, `supH`).
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -316,4 +316,4 @@ structure TTModel (M : ECwF.{u, v, w, u', v', w'} C) extends Formers M where
     TmH M f₁ f → TmH M r (lam (wrec T₁ d₁ w₁)) →
     TmH M (wrec T d (sup a f)) (M.subTm d (M.pair (M.pair (sec M a) f₁) r))
 
-end TTinZFC.Coherence
+end TTinZFC

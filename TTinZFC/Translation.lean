@@ -1,5 +1,5 @@
-import Coherence.SoundW
-import TTinZFC.Model
+import TTinZFC.SoundnessW
+import TTinZFC.W
 /-!
 # The structure in `sets`, and the translation into ZFC
 
@@ -8,7 +8,7 @@ import TTinZFC.Model
   `W.lean`. In `sets` equality of types and of terms is equality of formulas, and conversion keeps
   the formula. Congruence along `extEq` is congruence on `Γ.A`, since `⟨p, q⟩ = id`. A congruence
   of a formula operation that has no lemma of its own is its reindexing along the identity. The
-  equalities of types are derived from the laws of the CwF (`Laws.lean`).
+  equalities of types are derived from the laws of the CwF (`CwFLaws.lean`).
 * `den` and `ctx`: the formulas of the annotated raw terms and contexts, which ignore the
   annotations. The formula of every interpretation of `t` in `sets` is `den t` (`fml_interp`), and
   that of every interpretation of a context `Γ` is `ctx Γ` (`ctx_fml`).
@@ -17,7 +17,7 @@ import TTinZFC.Model
   `consistency` follow.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 open TTinZFC.Cat (Obj Hom FEq FEqC FunC)
 
@@ -289,9 +289,14 @@ def setsModel : TTModel CwF.sets where
 
 /-! ## The formulas of terms and contexts -/
 
+/-- Variable `i`: `q[p]…[p]`. -/
+def varF : Nat → Fml
+  | 0 => CwF.qF
+  | i + 1 => Cat.compF (varF i) CwF.pF
+
 /-- The formula `⟦t⟧⟨γ, y, u⟩` of an annotated raw term. The annotations are ignored. -/
 def den : Raw → Fml
-  | .var i => Model.varF i
+  | .var i => varF i
   | .univ => CwF.UF
   | .prop => CwF.BoolF
   | .empty => CwF.EmpF
@@ -342,7 +347,7 @@ theorem cong₄ {α β γ δ ε : Type} (f : α → β → γ → δ → ε) {a 
 
 /-- The variables of `ρ` have the formulas of the variables of the type theory. -/
 def EnvOK {X : Obj} (ρ : Env CwF.sets X) : Prop :=
-  ∀ i (h : i < ρ.length), (ρ[i]'h).2.fml = Model.varF i
+  ∀ i (h : i < ρ.length), (ρ[i]'h).2.fml = varF i
 
 theorem EnvOK.ext {X : Obj} {ρ : Env CwF.sets X} (hρ : EnvOK ρ) (A : CwF.Ty X) :
     EnvOK (ρ.ext A)
@@ -459,6 +464,59 @@ theorem ctx_fml : ∀ (Γ : List Raw) (c : (ctxI setsModel Γ).1),
 
 /-! ## The translation into ZFC -/
 
+/-- `t` is a term of `A` over `X`. -/
+structure IsTm (X t A : Fml) where
+  ex : Cat.Fun X t
+  mem : CwF.IntoT X t A
+
+/-! The ZFC theorems of the judgements `t : A`, `A ≡ B` and `t ≡ s : A` over a context `X`. -/
+
+section
+open Fml Tac Lib Cat CwF
+variable {X t s A B : Fml}
+
+def tmThm (ht : IsTm X t A) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
+    ∃ y, ({t}⟨γ, y, u⟩ ∧ ∀ y', {t}⟨γ, y', u⟩ → y' = y) ∧ {InT A}⟨γ, y, u⟩) :=
+  .lem "judg.tm" (by
+  zintro u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := ht.ex u hu γ hγ
+  zexists y; zsplit
+  · zsplit
+    · zexact hy
+    · zexact hyu
+  · zexact ht.mem u hu γ hγ y hy)
+
+def eqtyThm (hA : Fun X A) (e : FEq X A B) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
+    ∃ y, ({A}⟨γ, y, u⟩ ∧ ∀ y', {A}⟨γ, y', u⟩ → y' = y) ∧
+      ({B}⟨γ, y, u⟩ ∧ ∀ y', {B}⟨γ, y', u⟩ → y' = y)) := .lem "judg.eqty" (by
+  zhave he := e
+  zintro u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := hA u hu γ hγ
+  zexists y; zsplit
+  · zsplit
+    · zexact hy
+    · zexact hyu
+  · zsplit
+    · zapply he u hu γ hγ y; zexact hy
+    · zintro y' k; zapply hyu y'; zapply he u hu γ hγ y'; zexact k)
+
+def eqtmThm (ht : IsTm X t A) (e : FEq X t s) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
+    ∃ y, ({t}⟨γ, y, u⟩ ∧ ∀ y', {t}⟨γ, y', u⟩ → y' = y) ∧
+      ({s}⟨γ, y, u⟩ ∧ ∀ y', {s}⟨γ, y', u⟩ → y' = y) ∧ {InT A}⟨γ, y, u⟩) := .lem "judg.eqtm" (by
+  zhave he := e
+  zintro u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := ht.ex u hu γ hγ
+  zexists y; zsplit
+  · zsplit
+    · zexact hy
+    · zexact hyu
+  · zsplit
+    · zsplit
+      · zapply he u hu γ hγ y; zexact hy
+      · zintro y' k; zapply hyu y'; zapply he u hu γ hγ y'; zexact k
+    · zexact ht.mem u hu γ hγ y hy)
+end
+
 section
 open Fml
 
@@ -480,8 +538,8 @@ variable {X X' t t' A A' : Fml}
 
 def funCast {f f' : Fml} (hX : X = X') (hf : f = f') (h : Cat.Fun X f) : Cat.Fun X' f' :=
   hX ▸ hf ▸ h
-def isTmCast (hX : X = X') (ht : t = t') (hA : A = A') (h : Model.IsTm X t A) :
-    Model.IsTm X' t' A' :=
+def isTmCast (hX : X = X') (ht : t = t') (hA : A = A') (h : IsTm X t A) :
+    IsTm X' t' A' :=
   hX ▸ ht ▸ hA ▸ h
 def feqCast {f f' g g' : Fml} (hX : X = X') (hf : f = f') (hg : g = g') (h : FEq X f g) :
     FEq X' f' g' :=
@@ -495,16 +553,16 @@ def thmOf {Γ : List Raw} (c : (ctxI setsModel Γ).1) :
   | .ty A, x =>
     funCast (ctx_fml Γ c).1 ((fml_interp A (ctx_fml Γ c).2).2 x) ((ITy setsModel A _ _).ty x).ex
   | .tm t A, ⟨x, y, e⟩ =>
-    Model.tmThm (isTmCast (ctx_fml Γ c).1 ((fml_interp t (ctx_fml Γ c).2).1 x)
+    tmThm (isTmCast (ctx_fml Γ c).1 ((fml_interp t (ctx_fml Γ c).2).1 x)
       ((fml_interp A (ctx_fml Γ c).2).2 y)
       ⟨((ITm setsModel t _ _).tm x).ex, (((ITm setsModel t _ _).tm x).conv e).mem⟩)
   | .eqty A B, ⟨x, y, e⟩ =>
-    Model.eqtyThm
+    eqtyThm
       (funCast (ctx_fml Γ c).1 ((fml_interp A (ctx_fml Γ c).2).2 x) ((ITy setsModel A _ _).ty x).ex)
       (feqCast (ctx_fml Γ c).1 ((fml_interp A (ctx_fml Γ c).2).2 x)
         ((fml_interp B (ctx_fml Γ c).2).2 y) e)
   | .eqtm t s A, ⟨x, y, z, e, h⟩ =>
-    Model.eqtmThm (isTmCast (ctx_fml Γ c).1 ((fml_interp t (ctx_fml Γ c).2).1 x)
+    eqtmThm (isTmCast (ctx_fml Γ c).1 ((fml_interp t (ctx_fml Γ c).2).1 x)
       ((fml_interp A (ctx_fml Γ c).2).2 z)
       ⟨((ITm setsModel t _ _).tm x).ex, (((ITm setsModel t _ _).tm x).conv e).mem⟩)
       (feqCast (ctx_fml Γ c).1 ((fml_interp t (ctx_fml Γ c).2).1 x)
@@ -564,16 +622,19 @@ def noUniverse {t : Raw} (d : Der [] (.tm t .empty)) : Thm [] (fml% ¬ ∃ u, GU
   zunfold Emp_def at hs
   zexact hs y hys)
 
+/-- ZFC with the axiom `∃U. GU(U)`: there is a Grothendieck universe with an infinite element. -/
+def ZFCU (φ : Fml) : Prop := ZFC φ ∨ φ = fml% ∃ u, GUf⟨u⟩
+
 /-- **Consistency.** If ZFC with a universe is consistent, then `0` has no closed term. -/
-theorem consistency : ¬ Prf Model.ZFCU [] .bot → ¬ ∃ t, Nonempty (Der [] (.tm t .empty)) := by
+theorem consistency : ¬ Prf ZFCU [] .bot → ¬ ∃ t, Nonempty (Der [] (.tm t .empty)) := by
   rintro hc ⟨t, ⟨d⟩⟩
-  have hn : Prf Model.ZFCU [] (fml% ¬ ∃ u, GUf⟨u⟩) :=
+  have hn : Prf ZFCU [] (fml% ¬ ∃ u, GUf⟨u⟩) :=
     Prf.mono (fun _ h => Or.inl h) (check_sound (decide_eq_true ((noUniverse d).ok _)))
-  have hu : Prf Model.ZFCU [] (fml% ∃ u, GUf⟨u⟩) := by
-    have := Prf.ax (T := Model.ZFCU) (Γ := []) id (Or.inr rfl)
+  have hu : Prf ZFCU [] (fml% ∃ u, GUf⟨u⟩) := by
+    have := Prf.ax (T := ZFCU) (Γ := []) id (Or.inr rfl)
     simpa [Fml.ren_id] using this
   exact hc (.impE hn hu)
 
 end
 
-end TTinZFC.Coherence
+end TTinZFC

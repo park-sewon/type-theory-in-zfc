@@ -1,5 +1,5 @@
-import Coherence.Syntax
-import Coherence.Structure
+import TTinZFC.TypeTheory
+import TTinZFC.TTModel
 /-!
 # Interpretation of the annotated syntax in a CwF with a universe and Π
 
@@ -17,10 +17,10 @@ For an arbitrary `M : ECwF C` with `S : TTModel M`.
 * Laws derived from those of the CwF, used in (c)–(e): reindexing preserves `TmH`, morphisms into
   `X.A` are equal if their components are, and the components of `liftE`, `extEq` and `sec`.
 * The statements of (c) reindexing, (d) coherence and (e) soundness, as types. They are proved in
-  `Reindex.lean`, `Coherent.lean` and `Soundness.lean`.
+  `Reindexing.lean`, `Coherence.lean` and `Soundness.lean`.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -610,4 +610,4 @@ def CoherenceStatement : Type (max u v u' v' w') :=
 def SoundnessStatement : Type w' :=
   ∀ {Γ : List Raw} {j : J}, Der Γ j → (c : (ctxI S Γ).1) × JI S ((ctxI S Γ).2 c).1 ((ctxI S Γ).2 c).2 j
 
-end TTinZFC.Coherence
+end TTinZFC

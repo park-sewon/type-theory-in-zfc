@@ -666,58 +666,6 @@ def pt2 (hBw : Fun (extF (extF X A) FW) Bw) (eBw : FEq (extF (extF X A) FW) Bw (
   · zexact hbd
   · zexact hgf)
 
-/-- `p³` is a function on `Γ.A.FW.Bw`. -/
-def rho3_fun2 (hBw : Fun (extF (extF X A) FW) Bw)
-    (eBw : FEq (extF (extF X A) FW) Bw (compF B pF)) :
-    Fun (extF (extF (extF X A) FW) Bw) rho3 := .lem "rho3.fun2" (by
-  zintro u hu c hc
-  zobtain ⟨x, _, a0, _, c1, hc1, g, c2, hc2, b, hcb, _⟩ := S.pt2 hBw eBw u hu c hc
-  zexists x; zsplit
-  · zapply rho3_at u c1 x a0 c2 g c b hc1 hc2 hcb x; zrfl
-  · zintro x' k; zexact rho3_at u c1 x a0 c2 g c b hc1 hc2 hcb x' k)
-
-/-- `app(var 1, var 0)` has exactly one value on `Γ.A.FW.Bw`: `g(b)`. -/
-def app_fun2 (hBw : Fun (extF (extF X A) FW) Bw)
-    (eBw : FEq (extF (extF X A) FW) Bw (compF B pF)) :
-    Fun (extF (extF (extF X A) FW) Bw) (appF (compF qF pF) qF) := .lem "app.fun2" (by
-  zintro u hu c hc
-  zobtain ⟨x, _, a0, _, c1, hc1, g, c2, hc2, b, hcb, K, _, y, _, dd, _, hbd, hgf⟩ :=
-    S.pt2 hBw eBw u hu c hc
-  zunfold FnTo_def at hgf
-  zobtain ⟨hfn, _⟩ := hgf
-  zhave hfn2 := hfn
-  zunfold Fn_def at hfn2
-  zobtain ⟨_, hfv⟩ := hfn2
-  zobtain ⟨t, ht, _⟩ := hfv b hbd
-  zhave hval : fml% ∀ t', {appF (compF qF pF) qF}⟨c, t', u⟩ ↔ Ap⟨g, b, t'⟩
-  · zintro t'
-    zunfold appF
-    zsplit
-    · zintro k
-      zobtain ⟨g', ⟨y1, hy1, hg'⟩, z', hz', ht'⟩ := k
-      zhave ey := fstPair c c2 b hcb y1 hy1
-      zhave hg2 : fml% Snd⟨c2, g'⟩
-      · zrw ey using fml%[v] Snd⟨v, g'⟩
-        zexact hg'
-      zhave eg := sndPair c2 c1 g hc2 g' hg2
-      zhave ez := sndPair c c2 b hcb z' hz'
-      zrw eg using fml%[v] Ap⟨v, b, t'⟩
-      zrw ez using fml%[v] Ap⟨g', v, t'⟩
-      zexact ht'
-    · zintro k
-      zexists g; zsplit
-      · zexists c2; zsplit
-        · zapply fstPair c c2 b hcb c2; zrfl
-        · zapply sndPair c2 c1 g hc2 g; zrfl
-      · zexists b; zsplit
-        · zapply sndPair c c2 b hcb b; zrfl
-        · zexact k
-  zexists t; zsplit
-  · zapply hval t; zexact ht
-  · zintro t' k
-    zhave ht' := hval t' k
-    zexact apUniq g dd b t t' hfn ht ht')
-
 /-- `subF` is a function from `Γ.A.FW.Bw` to `Γ.W`. -/
 def subF_fun (hBw : Fun (extF (extF X A) FW) Bw)
     (eBw : FEq (extF (extF X A) FW) Bw (compF B pF)) :
@@ -770,54 +718,6 @@ def subF_into (hBw : Fun (extF (extF X A) FW) Bw)
 
 end WF
 
-/-- `sup(var 2, var 1)(⟨⟨⟨x, a⟩, g⟩, h⟩) = sup a g`. -/
-def supc_at : Thm [] (fml% ∀ u, ∀ c1, ∀ x, ∀ a, ∀ c2, ∀ g, ∀ c3, ∀ h, Pair⟨c1, x, a⟩ →
-    Pair⟨c2, c1, g⟩ → Pair⟨c3, c2, h⟩ → ∀ s,
-    {supF (compF (compF qF pF) pF) (compF qF pF)}⟨c3, s, u⟩ ↔ Sup⟨s, a, g⟩) :=
-  .lem "supc.at" (by
-  zintro u c1 x a c2 g c3 h h1 h2 h3 s
-  zunfold supF pairF SupOp
-  zsplit
-  · zintro k
-    zobtain ⟨cc, ⟨a', ⟨y1, hy1, y2, hy2, ha'⟩, g', ⟨y3, hy3, hg'⟩, hcc⟩, a2, g2, hcc2, hz⟩ := k
-    zhave e1 := fstPair c3 c2 h h3 y1 hy1
-    zhave hy2' : fml% Fst⟨c2, y2⟩
-    · zrw e1 using fml%[v] Fst⟨v, y2⟩
-      zexact hy2
-    zhave e2 := fstPair c2 c1 g h2 y2 hy2'
-    zhave ha'' : fml% Snd⟨c1, a'⟩
-    · zrw e2 using fml%[v] Snd⟨v, a'⟩
-      zexact ha'
-    zhave ea := sndPair c1 x a h1 a' ha''
-    zhave e3 := fstPair c3 c2 h h3 y3 hy3
-    zhave hg'' : fml% Snd⟨c2, g'⟩
-    · zrw e3 using fml%[v] Snd⟨v, g'⟩
-      zexact hg'
-    zhave eg := sndPair c2 c1 g h2 g' hg''
-    zobtain ⟨ea2, eg2⟩ := pairInj a' g' a2 g2 cc hcc hcc2
-    zrw ea using fml%[v] Sup⟨s, v, g⟩
-    zrw eg using fml%[v] Sup⟨s, a', v⟩
-    zrw ← ea2 using fml%[v] Sup⟨s, v, g'⟩
-    zrw ← eg2 using fml%[v] Sup⟨s, a2, v⟩
-    zexact hz
-  · zintro k
-    zobtain ⟨cc, hcc⟩ := pairEx a g
-    zexists cc; zsplit
-    · zexists a; zsplit
-      · zexists c2; zsplit
-        · zapply fstPair c3 c2 h h3 c2; zrfl
-        · zexists c1; zsplit
-          · zapply fstPair c2 c1 g h2 c1; zrfl
-          · zapply sndPair c1 x a h1 a; zrfl
-      · zexists g; zsplit
-        · zexists c2; zsplit
-          · zapply fstPair c3 c2 h h3 c2; zrfl
-          · zapply sndPair c2 c1 g h2 g; zrfl
-        · zexact hcc
-    · zexists a; zexists g; zsplit
-      · zexact hcc
-      · zexact k)
-
 /-- The recursion has at most one value at a tree. -/
 def recAt_uniq (hX : Def X) (hA : Fun X A) (hB : Fun (extF X A) B) (d : Fml) :
     Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ w, ∀ v, ∀ v',
@@ -848,7 +748,6 @@ def hBp : Fun (extF (extF X A) FW) (compF B pF) :=
 def hFH : Fun (extF (extF X A) FW) FH :=
   Fun.congr (FEq.symm S.eFH) (pi_fun S.hX2 S.hBp
     (comp_fun (S.subF_fun S.hBp (FEq.refl _ _)) (S.subF_into S.hBp (FEq.refl _ _)) S.hC))
-def hX3 : Def (extF (extF (extF X A) FW) FH) := ext_def S.hX2 S.hFH
 
 /-- `h ∈ FH(⟨⟨x, a⟩, g⟩)` iff `h` is a function on `B(⟨x, a⟩)` with `h(b) ∈ C(⟨x, g(b)⟩)`. -/
 def fh_mem : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ a0, {InT A}⟨x, a0, u⟩ → ∀ c1,
@@ -928,59 +827,6 @@ def fh_mem : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ 
               · zexact hc'
             · zexact hCs
           · zexact hvs)
-
-/-- The points `⟨⟨⟨x, a⟩, g⟩, h⟩` of the context of the step. -/
-def pt3 : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ c3, {In (extF (extF (extF X A) FW) FH)}⟨c3, u⟩ →
-    ∃ x, {In X}⟨x, u⟩ ∧ ∃ a0, ∃ c1, Pair⟨c1, x, a0⟩ ∧ ∃ g, ∃ c2, Pair⟨c2, c1, g⟩ ∧ ∃ h,
-    Pair⟨c3, c2, h⟩ ∧ ∃ K, {lamF A B}⟨x, K, u⟩ ∧ ∃ y, Wt⟨y, K⟩ ∧ ∃ dd, Ap⟨K, a0, dd⟩ ∧
-    FnTo⟨g, dd, y⟩) := .lem "pt3" (by
-  zintro u hu c3 hc3
-  zobtain ⟨c2, hc2X, h, _, hc3'⟩ := ext_mem S.hX2 S.hFH u hu c3 hc3
-  zobtain ⟨c1, hc1X, g, hg, hc2⟩ := ext_mem S.hX1 S.hFW u hu c2 hc2X
-  zobtain ⟨x, hx, a0, ha0, hc1⟩ := ext_mem S.hX S.hA u hu c1 hc1X
-  zobtain ⟨K, hK, _⟩ := lam_fun S.hX S.hA S.hB u hu x hx
-  zobtain ⟨y, hy⟩ := wEx K
-  zobtain ⟨dd, hdd, _⟩ := S.hB u hu c1 hc1X
-  zexists x; zsplit
-  · zexact hx
-  zexists a0; zexists c1; zsplit
-  · zexact hc1
-  zexists g; zexists c2; zsplit
-  · zexact hc2
-  zexists h; zsplit
-  · zexact hc3'
-  zexists K; zsplit
-  · zexact hK
-  zexists y; zsplit
-  · zexact hy
-  zexists dd; zsplit
-  · zapply lam_ap A B u x K hK a0 dd; zsplit
-    · zexact ha0
-    · zexists c1; zsplit
-      · zexact hc1
-      · zexact hdd
-  · zapply S.fw_mem u hu x hx a0 ha0 c1 hc1 K hK y hy dd hdd g; zexact hg)
-
-/-- `p³` is a function on the context of the step. -/
-def rho3_fun3 : Fun (extF (extF (extF X A) FW) FH) rho3 := .lem "rho3.fun3" (by
-  zintro u hu c hc
-  zobtain ⟨x, _, a0, c1, hc1, g, c2, hc2, h, hc3, _⟩ := S.pt3 u hu c hc
-  zexists x; zsplit
-  · zapply rho3_at u c1 x a0 c2 g c h hc1 hc2 hc3 x; zrfl
-  · zintro x' k; zexact rho3_at u c1 x a0 c2 g c h hc1 hc2 hc3 x' k)
-
-/-- `sup(var 2, var 1)` has exactly one value on the context of the step. -/
-def supc_fun3 :
-    Fun (extF (extF (extF X A) FW) FH) (supF (compF (compF qF pF) pF) (compF qF pF)) :=
-  .lem "supc.fun3" (by
-  zintro u hu c hc
-  zobtain ⟨x, _, a0, c1, hc1, g, c2, hc2, h, hc3, K, _, y, hy, dd, had, hgf⟩ := S.pt3 u hu c hc
-  zobtain ⟨s, hs⟩ := supEx K y hy a0 dd had g hgf
-  zexists s; zsplit
-  · zapply supc_at u c1 x a0 c2 g c h hc1 hc2 hc3 s; zexact hs
-  · zintro s' k
-    zhave hs' := supc_at u c1 x a0 c2 g c h hc1 hc2 hc3 s' k
-    zexact supUniq s s' a0 g hs hs')
 
 section core
 variable {d d' : Fml} (hd : Fun (extF (extF (extF X A) FW) FH) d)
@@ -1479,16 +1325,11 @@ end WH
 /-! ### Variables of the context of the step
 
 The substitutions `atSub`, `atSup` and `recs` of the type theory send the variable `i + 3` to `i`;
-reindexing along `⟨…, a⟩` peels one `p` (`peel`, `var3_sub`). -/
+reindexing along `⟨…, a⟩` peels one `p` (`peel`). -/
 
 /-- `t[p][⟨σ, a⟩] = t[σ]`. -/
 def peel {Q t σ a : Fml} (ha : FunC Q a) : FEqC Q (compF (compF t pF) (pairF σ a)) (compF t σ) :=
   FEq.trans (FEq.symm (assoc _ _ _ _)) (comp_congrR t (p_pair ha))
-
-/-- `t[p][p][p] = t[p][⟨p³, a⟩]`. -/
-def var3_sub {Q Q' t a : Fml} (ha : FunC Q a) (hp : IntoC Q pF Q') :
-    FEqC Q (compF (compF (compF t pF) pF) pF) (compF (compF t pF) (pairF rho3 a)) :=
-  FEq.symm (FEq.trans (peel ha) (FEq.trans (assoc _ _ _ _) (comp_congrL (assoc _ _ _ _) hp)))
 
 /-! ### W-types in the CwF -/
 

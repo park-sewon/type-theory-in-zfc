@@ -20,7 +20,7 @@ The rules are those of a dependent type theory with these types. Each annotated 
 congruence rule, in which its annotations may be replaced by equal ones.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 /-- Annotated raw terms. -/
 inductive Raw where
@@ -359,14 +359,4 @@ theorem Der.ctx {Γ j} (d : Der Γ j) : Nonempty (Ctx Γ) := by
     | assumption
     | (rename_i ih; exact ih.elim fun c => ⟨c.tail⟩)
 
-/-! A derivation of `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`, with annotations. -/
-
-/-- `Type ⊢ A type`, for the variable `A : Type`. -/
-def dVarTy : Der [univ] (.ty (var 0)) := .el (.var .univ)
-
-/-- `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`. -/
-def dPolyId : Der [] (.tm (lam univ (pi (var 0) (var 1)) (lam (var 0) (var 1) (var 0)))
-    (pi univ (pi (var 0) (var 1)))) :=
-  .lam .univ (.lam dVarTy (.var dVarTy))
-
-end TTinZFC.Coherence
+end TTinZFC

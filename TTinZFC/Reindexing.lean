@@ -1,4 +1,4 @@
-import Coherence.Interp
+import TTinZFC.Interpretation
 /-!
 # (c) Reindexing
 
@@ -16,7 +16,7 @@ The cases of the formers are lemmas about the CwF (`piCodeStep`, `piTyStep`, `la
 `appStep`): they are also used for coherence.
 -/
 
-namespace TTinZFC.Coherence
+namespace TTinZFC
 
 universe u v w u' v' w'
 
@@ -610,4 +610,4 @@ def subKit : Kit S where
 def reindexing : ReindexingStatement S := fun {_ _} σ s {ρ ρ'} I t =>
   ((reindexK S (subKit S) t σ s ρ ρ' I).1, reindexTy S (subKit S) t σ s ρ ρ' I)
 
-end TTinZFC.Coherence
+end TTinZFC
