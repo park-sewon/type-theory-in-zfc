@@ -633,7 +633,8 @@ def readable (ex : List Tmpl) (shown : List String) (p : Pf) : String :=
     let _ ← cproof main [] [] 0
   let body := "\n".intercalate (m.run {}).2.out.toList
   let used := (ex.zip legend).filter fun (tm, _) => (pieces tm).all fun q => (body.splitOn q).length > 1
-  "\n".intercalate ("abbreviations" :: used.map (·.2)) ++ "\n" ++ body
+  if used.isEmpty then String.ofList (body.toList.drop 1)
+  else "\n".intercalate ("abbreviations" :: used.map (·.2)) ++ "\n" ++ body
 
 /-- The steps of a proof, without those of the lemmas it uses. -/
 def own : Pf → Nat

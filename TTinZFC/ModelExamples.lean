@@ -72,6 +72,7 @@ def readable {Γ : List Raw} {j : J} (shown : List String) (d : Der Γ j) : IO U
   | none => IO.println "outside the fragment"
 
 #eval readable ["lam.fun", "lam.into"] dLam
+#eval readable [] dStar
 
 #print axioms proof_check
 #print axioms Model.interpretation
