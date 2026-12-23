@@ -1,4 +1,4 @@
-import TTinZFC.CwF
+import TTinZFC.Pi
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -14,7 +14,8 @@ with formula `⟦Γ⟧`, and types and terms of the CwF whose formulas are `⟦A
 the closed formula `judg Γ j`: for `Γ ⊢ t : A`, `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. ⟦t⟧(γ, y) ∧ y ∈ ⟦A⟧(γ)`.
 
 The fragment: the structural rules (`var`, `wk`, `sub`), the equality rules, `Type` (`univ`,
-`el`, `elEq`), `0` (`empty`, `abort`) and `1` (`unit`, `star`, `unitEta`). The substitution lemma
+`el`, `elEq`), `0` (`empty`, `abort`), `1` (`unit`, `star`, `unitEta`) and `Π` (`pi`, `piEq`,
+`lam`, `lamEq`, `app`, `beta`, `eta`; not `piU`). The substitution lemma
 (`instLemma`) and the weakening lemma (`weakLemma`) say that the formula of `t[a]` (of `t` weakened)
 and the reindexing of the formula of `t` along `⟨id, a⟩` (along `p`) have the same values.
 -/
@@ -37,7 +38,9 @@ def den : Raw → Fml
   | .empty => EmpF
   | .unit => OneF
   | .star => EmpF
+  | .pi A B => piF (den A) (den B)
   | .lam A t => lamF (den A) (den t)
+  | .app f a => appF (den f) (den a)
   | _ => BotF
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
@@ -77,10 +80,13 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
     (hr : (i : Nat) → FEqC P (varF (r i)) (compF (varF i) σ)) :
     (t : Raw) → FEqC P (den (t.ren r)) (compF (den t) σ)
   | .var i => hr i
+  | .pi A B => pi_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) B)
   | .lam A t => lam_sub hσ (renLemma P σ r hσ hr A)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
-  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _
-  | .app _ _ | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
+  | .app f a => app_sub hσ (renLemma P σ r hσ hr f) (renLemma P σ r hσ hr a)
+  | .univ | .empty | .unit | .star | .prop | .bool | .sig _ _ | .id _ _ _
+  | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
   | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
     FEq.symm (const_sub _ hσ)
 
@@ -97,10 +103,13 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
     (hs : (i : Nat) → FEqC P (den (s i)) (compF (varF i) σ)) :
     (t : Raw) → FEqC P (den (t.sub s)) (compF (den t) σ)
   | .var i => hs i
+  | .pi A B => pi_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) B)
   | .lam A t => lam_sub hσ (subLemma P σ s hσ hs A)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
-  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _
-  | .app _ _ | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
+  | .app f a => app_sub hσ (subLemma P σ s hσ hs f) (subLemma P σ s hσ hs a)
+  | .univ | .empty | .unit | .star | .prop | .bool | .sig _ _ | .id _ _ _
+  | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
   | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
     FEq.symm (const_sub _ hσ)
 
@@ -205,6 +214,11 @@ def STy.canon (T : STy ⟨φ, h⟩ A) : STy ⟨φ, h'⟩ A := ⟨⟨den A, T.ex�
 def STm.canon {T : STy ⟨φ, h⟩ A} (a : STm T t) (T' : STy ⟨φ, h'⟩ A) :
     STm (T'.canon (h' := h')) t :=
   ⟨⟨den t, a.ex, a.mem⟩, rfl⟩
+/-- The type `T`, over another object with the same formula. -/
+def STy.over (T : STy ⟨φ, h⟩ A) : Ty ⟨φ, h'⟩ := ⟨den A, T.ex⟩
+/-- The term `a`, over another object with the same formula. -/
+def STm.over {T : STy ⟨φ, h⟩ A} (a : STm T t) : CwF.Tm ⟨φ, h'⟩ (T.over (h' := h')) :=
+  ⟨den t, a.ex, a.mem⟩
 end
 
 /-! ### Reindexing -/
@@ -250,7 +264,7 @@ variable {Γ : List Raw} {hX : Def (ctx Γ)} {A a a' : Raw}
 /-- `⟨id, a⟩ : Γ → Γ.A`, a morphism of the CwF. Its formula is `instF a`. -/
 def instH (T : STy (obj Γ hX) A) (ha : IsTm (ctx Γ) (den a) (den A)) :
     Hom (obj Γ hX) (ext (obj Γ hX) T.cty) :=
-  pair (Cat.id _) ((⟨den a, ha.ex, ha.mem⟩ : CwF.Tm (obj Γ hX) T.cty).conv (FEq.symm (Ty.sub_id _)))
+  inst (⟨den a, ha.ex, ha.mem⟩ : CwF.Tm (obj Γ hX) T.cty)
 
 /-- `⟦B[a]⟧ = ⟦B[a']⟧` if `⟦a⟧ = ⟦a'⟧`. -/
 def instCongr (ha : IsTm (ctx Γ) (den a) (den A)) (ha' : IsTm (ctx Γ) (den a') (den A))
@@ -353,6 +367,57 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
   | _, _, .unitEta d => do
     let ⟨hX, T, a⟩ ← translate d
     some ⟨hX, T.canon, a.canon T, ⟨⟨_, (star _).ex, (star _).mem⟩, rfl⟩, unit_eta a.ex a.mem⟩
+  | _, _, .pi dA dB => do
+    let ⟨hX, TA⟩ ← translate dA
+    let ⟨_, TB⟩ ← translate dB
+    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩⟩
+  | _, _, .piEq dA dB => do
+    let ⟨hX, TA, TA', eA⟩ ← translate dA
+    let ⟨_, TB, TB', eB⟩ ← translate dB
+    let eA := STy.eqv TA TA' eA
+    let eB := STy.eqv TB TB' eB
+    let T := Pi TA.cty TB.over
+    let e := pi_congr hX TA.ex eA eB
+    some ⟨hX, ⟨T, rfl⟩, .of T e, e⟩
+  | _, _, .lam dA dt => do
+    let ⟨hX, TA⟩ ← translate dA
+    let ⟨_, TB, t⟩ ← translate dt
+    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨CwF.lam t.over, rfl⟩⟩
+  | _, _, .lamEq dA dt => do
+    let ⟨hX, TA, TA', eA⟩ ← translate dA
+    let ⟨_, TB, t, t', et⟩ ← translate dt
+    let eA := STy.eqv TA TA' eA
+    let et := STm.eqv t t' et
+    let l := CwF.lam (A := TA.cty) (B := TB.over) t.over
+    let e := lam_congr hX TA.ex eA et
+    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨l, rfl⟩,
+      ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
+  | _, _, .app (A := A) (B := B) df da => do
+    let ⟨hX, TP, f⟩ ← translate df
+    let ⟨_, _, a⟩ ← translate da
+    let TA : Ty (obj _ hX) := ⟨den A, pi_dom TP.ex⟩
+    let TB : Ty (ext _ TA) := ⟨den B, pi_cod hX TA.ex TP.ex⟩
+    let a₀ : CwF.Tm _ TA := ⟨_, a.ex, a.mem⟩
+    let f₀ : CwF.Tm _ (Pi TA TB) := ⟨_, f.ex, f.mem⟩
+    let e := instLemma (A := A) ⟨a.ex, a.mem⟩ B
+    some ⟨hX, .of (TB.sub (inst a₀)) (FEq.symm e), ⟨(CwF.app f₀ a₀).conv (FEq.symm e), rfl⟩⟩
+  | _, _, .beta (B := B) (t := t) dt da => do
+    let ⟨_, TB, b⟩ ← translate dt
+    let ⟨hX, TA, a⟩ ← translate da
+    let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
+    let σ := instH TA ha
+    let l := CwF.lam (A := TA.cty) (B := TB.over) b.over
+    let a₀ : CwF.Tm (obj _ hX) TA.cty := ⟨_, a.ex, a.mem⟩
+    some ⟨hX, TB.sub σ (instLemma ha B),
+      ⟨(CwF.app l a₀).conv (FEq.symm (instLemma ha B)), rfl⟩,
+      STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
+      FEq.trans (pi_beta l.ex a₀.mem) (FEq.symm (instLemma ha t))⟩
+  | _, _, .eta (A := A) (f := f) df => do
+    let ⟨hX, TP, b⟩ ← translate df
+    let hA := pi_dom TP.ex
+    let e := pi_eta hX hA b.ex b.mem (weakLemma hX hA f)
+    let e' := FEq.symm e
+    some ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
   | _, _, _ => none
 
 /-! ### The theorem of a judgement -/
@@ -462,6 +527,19 @@ inductive InFrag : {Γ : List Raw} → {j : J} → Der Γ j → Prop
   | unit : InFrag .unit
   | star : InFrag .star
   | unitEta {Γ t} {d : Der Γ (.tm t .unit)} : InFrag d → InFrag (.unitEta d)
+  | pi {Γ A B} {d : Der Γ (.ty A)} {d' : Der (A :: Γ) (.ty B)} :
+      InFrag d → InFrag d' → InFrag (.pi d d')
+  | piEq {Γ A A' B B'} {d : Der Γ (.eqty A A')} {d' : Der (A :: Γ) (.eqty B B')} :
+      InFrag d → InFrag d' → InFrag (.piEq d d')
+  | lam {Γ A B t} {d : Der Γ (.ty A)} {d' : Der (A :: Γ) (.tm t B)} :
+      InFrag d → InFrag d' → InFrag (.lam d d')
+  | lamEq {Γ A A' B t t'} {d : Der Γ (.eqty A A')} {d' : Der (A :: Γ) (.eqtm t t' B)} :
+      InFrag d → InFrag d' → InFrag (.lamEq d d')
+  | app {Γ A B f a} {d : Der Γ (.tm f (.pi A B))} {d' : Der Γ (.tm a A)} :
+      InFrag d → InFrag d' → InFrag (.app d d')
+  | beta {Γ A B t a} {d : Der (A :: Γ) (.tm t B)} {d' : Der Γ (.tm a A)} :
+      InFrag d → InFrag d' → InFrag (.beta d d')
+  | eta {Γ A B f} {d : Der Γ (.tm f (.pi A B))} : InFrag d → InFrag (.eta d)
 
 /-- The translation is total on the fragment. -/
 theorem translate_total {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
@@ -469,11 +547,12 @@ theorem translate_total {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
   induction h with
   | univ | empty | unit | star => exact ⟨_, rfl⟩
   | var _ ih | rflTy _ ih | symTy _ ih | rfl _ ih | sym _ ih | el _ ih | elEq _ ih
-  | unitEta _ ih =>
+  | unitEta _ ih | eta _ ih =>
     obtain ⟨_, h⟩ := ih
     exact ⟨_, by simp only [translate, h]; rfl⟩
   | wk _ _ ih ih' | sub _ _ ih ih' | trTy _ _ ih ih' | tr _ _ ih ih' | conv _ _ ih ih'
-  | convEq _ _ ih ih' | abort _ _ ih ih' =>
+  | convEq _ _ ih ih' | abort _ _ ih ih' | pi _ _ ih ih' | piEq _ _ ih ih' | lam _ _ ih ih'
+  | lamEq _ _ ih ih' | app _ _ ih ih' | beta _ _ ih ih' =>
     obtain ⟨_, h⟩ := ih
     obtain ⟨_, h'⟩ := ih'
     exact ⟨_, by simp only [translate, h, h']; rfl⟩

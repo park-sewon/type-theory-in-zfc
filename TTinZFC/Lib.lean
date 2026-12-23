@@ -65,6 +65,11 @@ def Prod : F 3 := ⟨fml%[c, a, b] ∀ p, p ∈ c ↔ ∃ x ∈ a, ∃ y ∈ b, 
 def Fst : F 2 := ⟨fml%[p, x] ∃ y, Pair⟨p, x, y⟩, by fbd⟩
 /-- `y` is the second component of `p`. -/
 def Snd : F 2 := ⟨fml%[p, y] ∃ x, Pair⟨p, x, y⟩, by fbd⟩
+/-- `⟨x, y⟩ ∈ f`. -/
+def Ap : F 3 := ⟨fml%[f, x, y] ∃ p, p ∈ f ∧ Pair⟨p, x, y⟩, by fbd⟩
+/-- `f` is a function on `a`: a set of pairs `⟨x, y⟩` with `x ∈ a`, one for each `x ∈ a`. -/
+def Fn : F 2 := ⟨fml%[f, a] (∀ p, p ∈ f → ∃ x ∈ a, ∃ y, Pair⟨p, x, y⟩) ∧
+  ∀ x ∈ a, ∃ y, Ap⟨f, x, y⟩ ∧ ∀ y', Ap⟨f, x, y'⟩ → y' = y, by fbd⟩
 
 theorem Emp_def (e : Nat) : Emp.ap [e] = fml% ∀ z, z ∉ e := by
   rw [F.ap_def _ _ (by simp)]; simp only [Emp, zsimp]
@@ -88,6 +93,11 @@ theorem Fst_def (p x : Nat) : Fst.ap [p, x] = fml% ∃ y, Pair⟨p, x, y⟩ := b
   rw [F.ap_def _ _ (by simp)]; simp only [Fst, zsimp]
 theorem Snd_def (p y : Nat) : Snd.ap [p, y] = fml% ∃ x, Pair⟨p, x, y⟩ := by
   rw [F.ap_def _ _ (by simp)]; simp only [Snd, zsimp]
+theorem Ap_def (f x y : Nat) : Ap.ap [f, x, y] = fml% ∃ p, p ∈ f ∧ Pair⟨p, x, y⟩ := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Ap, zsimp]
+theorem Fn_def (f a : Nat) : Fn.ap [f, a] = fml% (∀ p, p ∈ f → ∃ x ∈ a, ∃ y, Pair⟨p, x, y⟩) ∧
+    ∀ x ∈ a, ∃ y, Ap⟨f, x, y⟩ ∧ ∀ y', Ap⟨f, x, y'⟩ → y' = y := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Fn, zsimp]
 
 /-! ### Sets given by their elements -/
 
@@ -384,6 +394,46 @@ def graph (φ : Fml) : Thm Γ (fml% ∀ a, (∀ x ∈ a, ∃! y, {φ}⟨x, y⟩)
     zapply pairUniq x y q p
     · zrw e using fml%[v] Pair⟨q, x, v⟩; zexact hq'
     · zexact hp)
+
+/-! ### Sets of functions -/
+
+/-- The set of functions `f` on `a` with `φ⟨x, f(x)⟩` for `x ∈ a`, if `φ⟨x, y⟩` bounds `y` by a set
+`w`: a subset of `𝒫(a × w)`, by Separation. -/
+def funSet (φ : Fml) : Thm Γ (fml% ∀ a, ∀ w, (∀ x ∈ a, ∀ y, {φ}⟨x, y⟩ → y ∈ w) →
+    ∃ s, ∀ f, f ∈ s ↔ Fn⟨f, a⟩ ∧ ∀ x ∈ a, ∀ y, Ap⟨f, x, y⟩ → {φ}⟨x, y⟩) := .lem "fun.set" (by
+  zintro a w hw
+  zobtain ⟨c, hc⟩ := prodEx a w
+  zobtain ⟨q, hq⟩ := powEx c
+  zobtain ⟨s, hs⟩ :=
+    Thm.ax (.sep (fml%[f] Fn⟨f, a⟩ ∧ ∀ x ∈ a, ∀ y, Ap⟨f, x, y⟩ → {φ}⟨x, y⟩)) [q]
+  zexists s
+  zintro f; zsplit
+  · zintro k
+    zobtain ⟨_, k'⟩ := hs f k
+    zexact k'
+  · zintro k
+    zapply hs f; zsplit
+    · zunfold Pow_def at hq
+      zapply hq f
+      zunfold Sub_def
+      zintro p hp
+      zunfold Prod_def at hc
+      zapply hc p
+      zobtain ⟨hfn, hv⟩ := k
+      zunfold Fn_def at hfn
+      zobtain ⟨h1, _⟩ := hfn
+      zobtain ⟨x, hx, y, hpxy⟩ := h1 p hp
+      zexists x; zsplit
+      · zexact hx
+      · zexists y; zsplit
+        · zapply hw x hx y
+          zapply hv x hx y
+          zunfold Ap_def
+          zexists p; zsplit
+          · zexact hp
+          · zexact hpxy
+        · zexact hpxy
+    · zexact k)
 
 /-! ### The universe -/
 

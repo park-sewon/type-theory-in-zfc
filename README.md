@@ -21,7 +21,8 @@ by a computable function, to an explicit ZFC proof (`Model.lean`):
 For `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃!y. ⟦t⟧(γ,y)`, and this `y`
 is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly one value, and it is the same.
 `check` is a computable proof checker, sound for `Prf ZFC` (`check_sound`). For now this route
-covers the fragment `InFrag`: the structural and equality rules, `Type`, `0` and `1`.
+covers the fragment `InFrag`: the structural and equality rules, `Type`, `0`, `1` and `Π`. It does
+not cover `piU` (`Π` in the universe), which needs the universe to be closed under `Π`.
 
 **The semantic proof (older).** For the full theory, by soundness in every model and completeness:
 
@@ -56,12 +57,13 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `SimpAttr.lean` | the simp set `zsimp` |
 | `Thm.lean` | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
 | `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
-| `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, and the image and the graph of a definable function |
+| `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, the image and the graph of a definable function, and sets of functions |
 | `Struct.lean` | categories with families, abstractly (no ZFC): a category whose homs carry an equivalence (`ECat`), and a CwF over it (`ECwF`), with all laws and congruences up to the equivalences |
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
 | `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1`; the instances `setsCat : ECat` and `sets : ECwF setsCat` |
+| `Pi.lean` | `Π` in the CwF: `Π(γ)` is the set of functions `f` on `A(γ)` with `f(x) ∈ B(⟨γ, x⟩)`, `λ` is a graph, `app` is application; β, η, congruence, stability under reindexing |
 | `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate` (into objects, types and terms of `sets`), `proof`, the fragment `InFrag`, and `proof_check` |
-| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, and a derivation by `sub` and `wk`: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked |
+| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked |
 | `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
 | `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked; the library, checked |
