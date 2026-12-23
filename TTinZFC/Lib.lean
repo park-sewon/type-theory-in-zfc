@@ -53,6 +53,8 @@ def Up : F 3 := ⟨fml%[p, a, b] ∀ z, z ∈ p ↔ z = a ∨ z = b, by fbd⟩
 def Pair : F 3 := ⟨fml%[p, a, b] ∀ z, z ∈ p ↔ Up⟨z, a, a⟩ ∨ Up⟨z, a, b⟩, by fbd⟩
 /-- `o = {∅}`. -/
 def One : F 1 := ⟨fml%[o] ∀ z, z ∈ o ↔ Emp⟨z⟩, by fbd⟩
+/-- `t = {∅, {∅}}`. -/
+def Two : F 1 := ⟨fml%[t] ∀ z, z ∈ t ↔ Emp⟨z⟩ ∨ One⟨z⟩, by fbd⟩
 /-- `a ⊆ b`. -/
 def Sub : F 2 := ⟨fml%[a, b] ∀ z, z ∈ a → z ∈ b, by fbd⟩
 /-- `c = a ∪ b`. -/
@@ -80,6 +82,8 @@ theorem Pair_def (p a b : Nat) :
   rw [F.ap_def _ _ (by simp)]; simp only [Pair, zsimp]
 theorem One_def (o : Nat) : One.ap [o] = fml% ∀ z, z ∈ o ↔ Emp⟨z⟩ := by
   rw [F.ap_def _ _ (by simp)]; simp only [One, zsimp]
+theorem Two_def (t : Nat) : Two.ap [t] = fml% ∀ z, z ∈ t ↔ Emp⟨z⟩ ∨ One⟨z⟩ := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Two, zsimp]
 theorem Sub_def (a b : Nat) : Sub.ap [a, b] = fml% ∀ z, z ∈ a → z ∈ b := by
   rw [F.ap_def _ _ (by simp)]; simp only [Sub, zsimp]
 theorem Un2_def (c a b : Nat) : Un2.ap [c, a, b] = fml% ∀ z, z ∈ c ↔ z ∈ a ∨ z ∈ b := by
@@ -179,6 +183,51 @@ def oneUniq : Thm Γ (fml% ∀ a, ∀ b, One⟨a⟩ → One⟨b⟩ → a = b) :=
   zunfold One_def at ha
   zunfold One_def at hb
   zexact setUniq (fml%[z] Emp⟨z⟩) a b ha hb)
+
+/-- `∅ ≠ {∅}`. -/
+def empNotOne : Thm Γ (fml% ∀ v, Emp⟨v⟩ → One⟨v⟩ → ⊥) := .lem "emp.not.one" (by
+  zintro v he ho
+  zunfold One_def at ho
+  zhave m : fml% v ∈ v
+  · zapply ho v; zexact he
+  zunfold Emp_def at he
+  zexact he v m)
+
+/-- Excluded middle. -/
+def em (φ : Fml) : Thm Γ (fml% {φ} ∨ ¬ {φ}) := by
+  zbycontra h
+  zapply h; zright
+  zintro k
+  zapply h; zleft
+  zexact k
+
+/-! ### `{∅, {∅}}` -/
+
+def twoEx : Thm Γ (fml% ∃ t, Two⟨t⟩) := .lem "two.ex" (by
+  zobtain ⟨e, he⟩ := empEx
+  zobtain ⟨o, ho⟩ := oneEx
+  zobtain ⟨t, ht⟩ := upEx e o
+  zexists t
+  zunfold Two_def
+  zintro z; zsplit
+  · zintro hz
+    zcases upCases e o t z ht hz with k k
+    · zleft; zrw ← k using fml%[w] Emp⟨w⟩; zexact he
+    · zright; zrw ← k using fml%[w] One⟨w⟩; zexact ho
+  · zintro hz
+    zcases hz with k k
+    · zhave m := empUniq z e k he
+      zrw ← m using fml%[w] w ∈ t
+      zexact upMemL e o t ht
+    · zhave m := oneUniq z o k ho
+      zrw ← m using fml%[w] w ∈ t
+      zexact upMemR e o t ht)
+
+def twoUniq : Thm Γ (fml% ∀ a, ∀ b, Two⟨a⟩ → Two⟨b⟩ → a = b) := .lem "two.uniq" (by
+  zintro a b ha hb
+  zunfold Two_def at ha
+  zunfold Two_def at hb
+  zexact setUniq (fml%[z] Emp⟨z⟩ ∨ One⟨z⟩) a b ha hb)
 
 /-! ### Ordered pairs -/
 
@@ -463,6 +512,28 @@ def guOne : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ o ∈ u, One⟨o⟩) := .lem 
       zcases ho z hz with k k <;> (zrw ← k using fml%[v] Emp⟨v⟩; zexact he)
     · zintro hz
       zapply ho z; zleft; zexact empUniq z e hz he)
+
+/-- `{∅, {∅}} ∈ u`: `u` is closed under pairs. -/
+def guTwo : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ t ∈ u, Two⟨t⟩) := .lem "gu.two" (by
+  zintro u hu
+  zobtain ⟨e, heu, he⟩ := guEmp u hu
+  zobtain ⟨o, hou, ho⟩ := guOne u hu
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, hp, _⟩ := hu
+  zobtain ⟨t, htu, ht⟩ := hp e heu o hou
+  zexists t; zsplit
+  · zexact htu
+  · zunfold Two_def
+    zintro z; zsplit
+    · zintro hz
+      zcases ht z hz with k k
+      · zright; zrw ← k using fml%[w] One⟨w⟩; zexact ho
+      · zleft; zrw ← k using fml%[w] Emp⟨w⟩; zexact he
+    · zintro hz
+      zapply ht z
+      zcases hz with k k
+      · zright; zexact empUniq z e k he
+      · zleft; zexact oneUniq z o k ho)
 
 /-- `u` is closed under subsets of its elements: a subset of `x ∈ u` is in `𝒫 x ∈ u`. -/
 def guSub : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ x ∈ u, ∀ z, Sub⟨z, x⟩ → z ∈ u) := .lem "gu.sub" (by

@@ -112,6 +112,34 @@ end
 #eval report dSymm
 #eval report dTransport
 
+/-! ## The type `2` -/
+
+section
+open TTinZFC.Tm
+
+/-- (d) `⊢ λp. ⋆ : Id 2 tt ff → 0`: under `p : Id 2 tt ff`, reflection gives `tt ≡ ff`, so
+`1 ≡ ite tt 1 0 ≡ ite ff 1 0 ≡ 0` by congruence of `ite x 1 0`, and `⋆ : 0`. -/
+def dTtNeFf : Der [] (.tm (lam (id bool tt ff) star) (pi (id bool tt ff) empty)) :=
+  have I : Der [] (.ty (id bool tt ff)) := .id (.el .bool) .tt .ff
+  have w : ∀ {j}, Der [] j → Der [id bool tt ff] (j.map .wk) := .wk I
+  have r : Der [id bool tt ff] (.eqtm tt ff bool) := .reflect (.var I) (w .tt) (w .ff)
+  have b : Der [id bool tt ff] (.ty bool) := .el (w .bool)
+  have bb : Der [bool, id bool tt ff] (.ty bool) := .wk b b
+  have U : Der [bool, bool, id bool tt ff] (.ty univ) := .wk bb (.wk b (w .univ))
+  have U' : Der [bool, id bool tt ff] (.ty univ) := .wk b (w .univ)
+  have C : Der [bool, id bool tt ff] (.tm (ite (var 0) unit empty) univ) :=
+    .ite (C := univ) U (.var b) (.wk b (w .unit)) (.wk b (w .empty))
+  have e1 : Der [id bool tt ff] (.eqtm (ite tt unit empty) unit univ) :=
+    .iteT (C := univ) U' (w .unit) (w .empty)
+  have e2 : Der [id bool tt ff] (.eqtm (ite ff unit empty) empty univ) :=
+    .iteF (C := univ) U' (w .unit) (w .empty)
+  have e : Der [id bool tt ff] (.eqtm unit empty univ) :=
+    .tr (.sym e1) (.tr (.cong C (w .tt) (w .ff) r) e2)
+  .lam I (.conv (w .star) (.elEq e))
+end
+
+#eval report dTtNeFf
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))

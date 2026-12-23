@@ -1,4 +1,4 @@
-import TTinZFC.Id
+import TTinZFC.Bool
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -48,6 +48,10 @@ def den : Raw → Fml
   | .id _ a b => compF IdOp (pairF (den a) (den b))
   | .refl => EmpF
   | .abort _ => BotF
+  | .bool => BoolF
+  | .tt => OneF
+  | .ff => EmpF
+  | .ite c t e => IteF (den c) (den t) (den e)
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
 def ctx : List Raw → Fml
@@ -92,7 +96,9 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
   | .app f a => app_sub hσ (renLemma P σ r hσ hr f) (renLemma P σ r hσ hr a)
   | .id _ a b => op_sub IdOp (pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr b))
-  | .univ | .empty | .unit | .star | .refl | .abort _ =>
+  | .ite c t e => ite_sub hσ (renLemma P σ r hσ hr c) (renLemma P σ r hσ hr t)
+      (renLemma P σ r hσ hr e)
+  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff =>
     FEq.symm (const_sub _ hσ)
 
 /-- The hypotheses of a substitution, under a binder: `s i` weakened is reindexing along `p`. -/
@@ -114,7 +120,9 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
   | .app f a => app_sub hσ (subLemma P σ s hσ hs f) (subLemma P σ s hσ hs a)
   | .id _ a b => op_sub IdOp (pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs b))
-  | .univ | .empty | .unit | .star | .refl | .abort _ =>
+  | .ite c t e => ite_sub hσ (subLemma P σ s hσ hs c) (subLemma P σ s hσ hs t)
+      (subLemma P σ s hσ hs e)
+  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff =>
     FEq.symm (const_sub _ hσ)
 
 /-- `t` is a term of `A` over `X`. -/
@@ -452,6 +460,34 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
     let ⟨hX, T, q⟩ := translate dp
     let e := id_uip q.ex q.mem
     ⟨hX, T.canon, q.canon T, ⟨⟨_, Fun.congr e q.ex, q.mem.congr e⟩, rfl⟩, e⟩
+  | _, _, .bool => ⟨unit.ex, ⟨U _, rfl⟩, ⟨BoolT.U _, rfl⟩⟩
+  | _, _, .tt => ⟨unit.ex, ⟨BoolT _, rfl⟩, ⟨BoolT.tt _, rfl⟩⟩
+  | _, _, .ff => ⟨unit.ex, ⟨BoolT _, rfl⟩, ⟨BoolT.ff _, rfl⟩⟩
+  | _, _, .ite (C := C) dC dc dt de =>
+    let ⟨_, SC⟩ := translate dC
+    let ⟨hX, _, c⟩ := translate dc
+    let ⟨_, _, t⟩ := translate dt
+    let ⟨_, _, e⟩ := translate de
+    let TC : Ty (ext (obj _ hX) (BoolT _)) := SC.over
+    let c₀ : CwF.Tm _ (BoolT _) := ⟨_, c.ex, c.mem⟩
+    let et := instLemma (a := .tt) (A := .bool) ⟨One_fun _, tt_into _⟩ C
+    let ee := instLemma (a := .ff) (A := .bool) ⟨Emp_fun _, ff_into _⟩ C
+    let ec := instLemma (A := .bool) ⟨c.ex, c.mem⟩ C
+    let t₀ : CwF.Tm _ (TC.sub (inst (BoolT.tt _))) := ⟨_, t.ex, t.mem.congrTy et⟩
+    let e₀ : CwF.Tm _ (TC.sub (inst (BoolT.ff _))) := ⟨_, e.ex, e.mem.congrTy ee⟩
+    ⟨hX, .of (TC.sub (inst c₀)) (FEq.symm ec), ⟨(BoolT.ite c₀ t₀ e₀).conv (FEq.symm ec), rfl⟩⟩
+  | _, _, .iteT _ dt de =>
+    let ⟨hX, T, t⟩ := translate dt
+    let ⟨_, _, e⟩ := translate de
+    let r := ite_tt (P := In (ctx _)) (den _) (den _)
+    ⟨hX, T.canon, ⟨⟨_, ite_fun (One_fun _) t.ex e.ex, t.mem.congr (FEq.symm r)⟩, rfl⟩,
+      t.canon T, r⟩
+  | _, _, .iteF _ dt de =>
+    let ⟨_, _, t⟩ := translate dt
+    let ⟨hX, T, e⟩ := translate de
+    let r := ite_ff (P := In (ctx _)) (den _) (den _)
+    ⟨hX, T.canon, ⟨⟨_, ite_fun (Emp_fun _) t.ex e.ex, e.mem.congr (FEq.symm r)⟩, rfl⟩,
+      e.canon T, r⟩
 
 /-! ### The theorem of a judgement -/
 

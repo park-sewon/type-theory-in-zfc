@@ -3,30 +3,32 @@ import TTinZFC.FOL
 # The type theory
 
 Raw terms, and one inductive family of derivations. Types are Russell style: `A : Type` is a type.
-Types: one universe `Type`, which contains `0`, `1` and `Id`, dependent products `Π` with β and η,
-and identity types `Id` with equality reflection.
+Types: one universe `Type`, which contains `0`, `1`, `2` and `Id`, dependent products `Π` with β and η,
+the booleans `2` with `ite`, and identity types `Id` with equality reflection.
 -/
 
 namespace TTinZFC
 
 inductive Tm where
   | var (i : Nat)
-  | univ | empty | unit
+  | univ | empty | unit | bool
   | pi (A B : Tm) | id (A a b : Tm)
   | lam (A t : Tm) | app (f a : Tm)
   | star | refl | abort (t : Tm)
+  | tt | ff | ite (c t e : Tm)
   deriving DecidableEq, Repr
 
 namespace Tm
 
 def ren : (Nat → Nat) → Tm → Tm
   | r, var i => var (r i)
-  | _, univ => univ | _, empty => empty | _, unit => unit
+  | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
   | r, pi A B => pi (ren r A) (ren (Fml.up r) B)
   | r, id A a b => id (ren r A) (ren r a) (ren r b)
   | r, lam A t => lam (ren r A) (ren (Fml.up r) t)
   | r, app f a => app (ren r f) (ren r a)
   | _, star => star | _, refl => refl | r, abort t => abort (ren r t)
+  | _, tt => tt | _, ff => ff | r, ite c t e => ite (ren r c) (ren r t) (ren r e)
 
 /-- Weakening. -/
 abbrev wk (t : Tm) : Tm := t.ren Nat.succ
@@ -35,12 +37,13 @@ def ups (s : Nat → Tm) : Nat → Tm := cons (var 0) fun n => (s n).wk
 
 def sub : (Nat → Tm) → Tm → Tm
   | s, var i => s i
-  | _, univ => univ | _, empty => empty | _, unit => unit
+  | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
   | s, pi A B => pi (sub s A) (sub (ups s) B)
   | s, id A a b => id (sub s A) (sub s a) (sub s b)
   | s, lam A t => lam (sub s A) (sub (ups s) t)
   | s, app f a => app (sub s f) (sub s a)
   | _, star => star | _, refl => refl | s, abort t => abort (sub s t)
+  | _, tt => tt | _, ff => ff | s, ite c t e => ite (sub s c) (sub s t) (sub s e)
 
 /-- `B[a]`. -/
 abbrev inst (B a : Tm) : Tm := B.sub (cons a var)
@@ -112,5 +115,17 @@ inductive Der : List Tm → J → Type where
   | reflect {Γ A a b p} : Der Γ (.tm p (id A a b)) → Der Γ (.tm a A) → Der Γ (.tm b A) →
       Der Γ (.eqtm a b A)
   | uip {Γ A a b p} : Der Γ (.tm p (id A a b)) → Der Γ (.eqtm p refl (id A a b))
+  -- 2
+  | bool : Der [] (.tm bool univ)
+  | tt : Der [] (.tm tt bool)
+  | ff : Der [] (.tm ff bool)
+  | ite {Γ C c t e} : Der (bool :: Γ) (.ty C) → Der Γ (.tm c bool) →
+      Der Γ (.tm t (C.inst tt)) → Der Γ (.tm e (C.inst ff)) → Der Γ (.tm (ite c t e) (C.inst c))
+  | iteT {Γ C t e} : Der (bool :: Γ) (.ty C) →
+      Der Γ (.tm t (C.inst tt)) → Der Γ (.tm e (C.inst ff)) →
+      Der Γ (.eqtm (ite tt t e) t (C.inst tt))
+  | iteF {Γ C t e} : Der (bool :: Γ) (.ty C) →
+      Der Γ (.tm t (C.inst tt)) → Der Γ (.tm e (C.inst ff)) →
+      Der Γ (.eqtm (ite ff t e) e (C.inst ff))
 
 end TTinZFC

@@ -415,6 +415,37 @@ def op_fun {O : Fml} (hO : Op O) (ha : FunC P a) : FunC P (compF O a) := .lem "o
     zrw e using fml%[w] {O}⟨w, y', u⟩
     zexact hy')
 
+/-- Reindexing at a point: if `a' = a ∘ σ` and `σ(x) = g`, then `a'(x) = a(g)`. -/
+def comp_pt (hσ : FunC P σ) (e : FEqC P a' (compF a σ)) : Thm [] (fml% ∀ u, GUf⟨u⟩ →
+    ∀ x, {P}⟨x, u⟩ → ∀ g, {σ}⟨x, g, u⟩ → ∀ v, {a'}⟨x, v, u⟩ ↔ {a}⟨g, v, u⟩) := .lem "comp.pt" (by
+  zintro u hu x hx g hg v
+  zsplit
+  · zintro k
+    zobtain ⟨g', hg', hv⟩ := e u hu x hx v k
+    zhave e1 := Fun.uniq hσ u hu x hx g hg g' hg'
+    zrw e1 using fml%[w] {a}⟨w, v, u⟩
+    zexact hv
+  · zintro k
+    zapply e u hu x hx v
+    zexists g; zsplit
+    · zexact hg
+    · zexact k)
+
+/-- **Reindexing, pointwise**: `F' = F ∘ σ` if `F'(x) = F(g)` whenever `σ(x) = g`. -/
+def pt_sub {F F' : Fml} (hσ : FunC P σ) (h : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ →
+    ∀ g, {σ}⟨x, g, u⟩ → ∀ y, {F'}⟨x, y, u⟩ ↔ {F}⟨g, y, u⟩)) : FEqC P F' (compF F σ) :=
+  .lem "pt.sub" (by
+  zintro u hu x hx y
+  zobtain ⟨g, hg, _⟩ := hσ u hu x hx
+  zsplit
+  · zintro k
+    zexists g; zsplit
+    · zexact hg
+    · zapply h u hu x hx g hg y; zexact k
+  · zintro k
+    zobtain ⟨g', hg', k'⟩ := k
+    zapply h u hu x hx g' hg' y; zexact k')
+
 /-- **Reindexing** an operation composed with `a`. -/
 def op_sub (O : Fml) (e : FEqC P a' (compF a σ)) : FEqC P (compF O a') (compF (compF O a) σ) :=
   FEq.trans (comp_congrR O e) (assoc P O a σ)
