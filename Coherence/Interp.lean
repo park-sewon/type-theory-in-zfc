@@ -334,6 +334,57 @@ def exfFam {X : C.Obj} (Fh : TmFam M X) : TmFam M X where
   ty _ := S.Empty X
   tm c := S.exf (M.conv c.eh (Fh.tm c.h))
 
+/-- An interpretation of `sup A B a f`: `A` as a type, `B` as a type over `X.A`, and `a` and `f`
+with equalities of their types with `A` and `B[a] → W A B`. -/
+structure SupC {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fa Ff : TmFam M X) : Type w' where
+  A : FA.Carrier
+  B : (FB A).Carrier
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (FA.ty A)
+  f : Ff.Carrier
+  ef : M.TyEq (Ff.ty f) (S.Pi (M.subTy ((FB A).ty B) (sec M (M.conv ea (Fa.tm a))))
+    (M.subTy (S.W (FA.ty A) ((FB A).ty B)) (M.p _)))
+
+def supFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fa Ff : TmFam M X) : TmFam M X where
+  Carrier := SupC S FA FB Fa Ff
+  ty c := S.W (FA.ty c.A) ((FB c.A).ty c.B)
+  tm c := S.sup (M.conv c.ea (Fa.tm c.a)) (M.conv c.ef (Ff.tm c.f))
+
+/-- The environment of the step of the recursion on `W`: `ρ` extended by `x : A`, `f : B → W A B`
+and `h : Π b : B. T(f b)`. -/
+abbrev stepEnv {X : C.Obj} (ρ : Env M X) (A : M.Ty X) (B : M.Ty (M.ext X A))
+    (T : M.Ty (M.ext X (S.W A B))) : Env M (S.stepObj A B T) :=
+  ((ρ.ext A).ext (S.stepF A B)).ext (S.stepH A B T)
+
+/-- An interpretation of `wrec A B C d w`: `A` as a type, `B` as a type over `X.A`, `C` as a type
+over `X.W A B`, the step `d` over the context of the step with an equality of its type with
+`C[sup x f]`, and `w` with an equality of its type with `W A B`. -/
+structure WrecC {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (FC : (a : FA.Carrier) → (b : (FB a).Carrier) →
+      TyFam M (M.ext X (S.W (FA.ty a) ((FB a).ty b))))
+    (Fd : (a : FA.Carrier) → (b : (FB a).Carrier) → (c : (FC a b).Carrier) →
+      TmFam M (S.stepObj (FA.ty a) ((FB a).ty b) ((FC a b).ty c)))
+    (Fw : TmFam M X) : Type w' where
+  A : FA.Carrier
+  B : (FB A).Carrier
+  C : (FC A B).Carrier
+  d : (Fd A B C).Carrier
+  ed : M.TyEq ((Fd A B C).ty d) (M.subTy ((FC A B).ty C) (S.supH (FA.ty A) ((FB A).ty B) ((FC A B).ty C)))
+  w : Fw.Carrier
+  ew : M.TyEq (Fw.ty w) (S.W (FA.ty A) ((FB A).ty B))
+
+def wrecFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (FC : (a : FA.Carrier) → (b : (FB a).Carrier) →
+      TyFam M (M.ext X (S.W (FA.ty a) ((FB a).ty b))))
+    (Fd : (a : FA.Carrier) → (b : (FB a).Carrier) → (c : (FC a b).Carrier) →
+      TmFam M (S.stepObj (FA.ty a) ((FB a).ty b) ((FC a b).ty c)))
+    (Fw : TmFam M X) : TmFam M X where
+  Carrier := WrecC S FA FB FC Fd Fw
+  ty c := M.subTy ((FC c.A c.B).ty c.C) (sec M (M.conv c.ew (Fw.tm c.w)))
+  tm c := S.wrec ((FC c.A c.B).ty c.C) (M.conv c.ed ((Fd c.A c.B c.C).tm c.d)) (M.conv c.ew (Fw.tm c.w))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
@@ -395,8 +446,24 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
     (allEFam S (full S (interp A X ρ)) (fun xA => (interp P _ (ρ.ext ((full S (interp A X ρ)).ty xA))).1)
       (interp h X ρ).1 (interp a X ρ).1, emptyTy X)
   | .exf h, X, ρ => (exfFam S (interp h X ρ).1, emptyTy X)
-  | .W _ _, X, _ | .sup _ _ _ _, X, _
-  | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
+  | .W A B, X, ρ =>
+    (bindCodeFam S S.wU (interp A X ρ).1
+      (fun a ea => (interp B _ (ρ.ext (S.El (M.conv ea ((interp A X ρ).1.tm a))))).1),
+     bindTyFam S.W (full S (interp A X ρ))
+      (fun a => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty a)))))
+  | .sup A B a f, X, ρ =>
+    (supFam S (full S (interp A X ρ))
+      (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA))))
+      (interp a X ρ).1 (interp f X ρ).1, emptyTy X)
+  | .wrec A B C d w, X, ρ =>
+    (wrecFam S (full S (interp A X ρ))
+      (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA))))
+      (fun xA xB => full S (interp C _ (ρ.ext (S.W ((full S (interp A X ρ)).ty xA)
+        ((full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA)))).ty xB)))))
+      (fun xA xB xC => (interp d _ (stepEnv S ρ _ _
+        ((full S (interp C _ (ρ.ext (S.W ((full S (interp A X ρ)).ty xA)
+          ((full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA)))).ty xB))))).ty xC))).1)
+      (interp w X ρ).1, emptyTy X)
 
 /-- The interpretations of `t` as a term. -/
 abbrev ITm (t : Raw) (X : C.Obj) (ρ : Env M X) : TmFam M X := (interp S t X ρ).1

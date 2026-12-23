@@ -124,6 +124,29 @@ def sigCodeStep (σ : C.Hom Y X) {a : M.Tm X (S.U X)} {b : M.Tm (M.ext X (S.El a
         (TmH.trans (TmH.subComp b _ _) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))))
     (TmH.symm (S.sig_sub a b σ))
 
+/-- The code `W` along `σ`. -/
+def wCodeStep (σ : C.Hom Y X) {a : M.Tm X (S.U X)} {b : M.Tm (M.ext X (S.El a)) (S.U _)}
+    {a' : M.Tm Y (S.U Y)} {b' : M.Tm (M.ext Y (S.El a')) (S.U _)} (ha : TmH M a' (M.subTm a σ))
+    (E : M.TyEq (S.El a') (M.subTy (S.El a) σ)) (hb : TmH M b' (M.subTm b (liftE σ E))) :
+    TmH M (S.wU a' b') (M.subTm (S.wU a b) σ) :=
+  let e := TmH.toEq (TmH.convR (S.U_sub σ) ha)
+  TmH.trans
+    (TmH.ofEq (S.wU_congr e (TmH.trans hb
+      (TmH.trans (TmH.subHom b (liftE_lift2 σ E (M.tySymm (S.El_sub a σ)) (S.El_congr e)))
+        (TmH.trans (TmH.subComp b _ _) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))))
+    (TmH.symm (S.wU_sub a b σ))
+
+/-- The type `B[a] → W A B` of `f` in `sup a f`, along `σ`. -/
+def supFunStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
+    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
+    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) {a : M.Tm X A} {a' : M.Tm Y A'}
+    (ha : TmH M a' (M.subTm a σ)) :
+    M.TyEq (S.Pi (M.subTy B' (sec M a')) (M.subTy (S.W A' B') (M.p _)))
+      (M.subTy (S.Pi (M.subTy B (sec M a)) (M.subTy (S.W A B) (M.p _))) σ) :=
+  let eD := M.tySymm (secStepTy σ eA eB ha)
+  S.Pi_subE σ eD (M.tyTrans (subSubR (S.W_subE σ eA eB) _)
+    (M.tyTrans (tyHom _ (C.symm (liftE_p σ eD))) (M.tySymm (subSub _ _ _))))
+
 /-- `abort` along `σ`. -/
 def abortStep (σ : C.Hom Y X) {T : M.Ty X} {T' : M.Ty Y} (eT : M.TyEq T' (M.subTy T σ))
     {t : M.Tm X (S.Empty X)} {t' : M.Tm Y (S.Empty Y)} (ht : TmH M t' (M.subTm t σ)) :
@@ -243,6 +266,45 @@ def RTy.full (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} {D : TyFam M X} {D
   | .inr x =>
     let p := elStep S σ x (r x.1).1 (r x.1).2
     ⟨.inr ⟨(r x.1).1, p.1⟩, p.2⟩
+
+/-- The recursion on `W` along `σ`, from the reindexing of its parts. -/
+def wrecR (σ : C.Hom Y X) {FA : TyFam M X} {FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a))}
+    {FC : (a : FA.Carrier) → (b : (FB a).Carrier) → TyFam M (M.ext X (S.W (FA.ty a) ((FB a).ty b)))}
+    {Fd : (a : FA.Carrier) → (b : (FB a).Carrier) → (c : (FC a b).Carrier) →
+      TmFam M (S.stepObj (FA.ty a) ((FB a).ty b) ((FC a b).ty c))}
+    {Fw : TmFam M X} {GA : TyFam M Y} {GB : (a : GA.Carrier) → TyFam M (M.ext Y (GA.ty a))}
+    {GC : (a : GA.Carrier) → (b : (GB a).Carrier) → TyFam M (M.ext Y (S.W (GA.ty a) ((GB a).ty b)))}
+    {Gd : (a : GA.Carrier) → (b : (GB a).Carrier) → (c : (GC a b).Carrier) →
+      TmFam M (S.stepObj (GA.ty a) ((GB a).ty b) ((GC a b).ty c))}
+    {Gw : TmFam M Y} (rA : RTy σ FA GA)
+    (rB : (a : FA.Carrier) → (a' : GA.Carrier) → (e : M.TyEq (GA.ty a') (M.subTy (FA.ty a) σ)) →
+      RTy (liftE σ e) (FB a) (GB a'))
+    (rC : (a : FA.Carrier) → (b : (FB a).Carrier) → (a' : GA.Carrier) → (b' : (GB a').Carrier) →
+      (e : M.TyEq (S.W (GA.ty a') ((GB a').ty b')) (M.subTy (S.W (FA.ty a) ((FB a).ty b)) σ)) →
+      RTy (liftE σ e) (FC a b) (GC a' b'))
+    (rd : (a : FA.Carrier) → (b : (FB a).Carrier) → (c : (FC a b).Carrier) → (a' : GA.Carrier) →
+      (b' : (GB a').Carrier) → (c' : (GC a' b').Carrier) →
+      (eA : M.TyEq (GA.ty a') (M.subTy (FA.ty a) σ)) →
+      (eF : M.TyEq (S.stepF (GA.ty a') ((GB a').ty b'))
+        (M.subTy (S.stepF (FA.ty a) ((FB a).ty b)) (liftE σ eA))) →
+      (eH : M.TyEq (S.stepH (GA.ty a') ((GB a').ty b') ((GC a' b').ty c'))
+        (M.subTy (S.stepH (FA.ty a) ((FB a).ty b) ((FC a b).ty c)) (S.liftF σ eA eF))) →
+      RTm (liftE (S.liftF σ eA eF) eH) (Fd a b c) (Gd a' b' c'))
+    (rw : RTm σ Fw Gw) : RTm σ (wrecFam S FA FB FC Fd Fw) (wrecFam S GA GB GC Gd Gw) := fun x =>
+  let a := rA x.A
+  let b := rB x.A a.1 a.2 x.B
+  let eW := S.W_subE σ a.2 b.2
+  let c := rC x.A x.B a.1 b.1 eW x.C
+  let eF := S.stepF_sub σ a.2 b.2 eW
+  let eH := S.stepH_sub σ a.2 b.2 eW eF _ c.2
+  let d := rd x.A x.B x.C a.1 b.1 c.1 a.2 eF eH x.d
+  let ed := M.tyTrans d.2.1 (M.tyTrans (tySub x.ed _)
+    (M.tyTrans (subSubHom _ _ _ (S.supH_nat σ a.2 b.2 eW eF _ eH))
+      (M.tySymm (M.tyTrans (tySub c.2 _) (subSub _ _ _)))))
+  let w := rw x.w
+  let ew := M.tyTrans w.2.1 (M.tyTrans (tySub x.ew σ) (M.tySymm eW))
+  ⟨⟨a.1, b.1, c.1, d.1, ed, w.1, ew⟩,
+    S.wrec_sub σ a.2 b.2 eW c.2 eF eH (TmH.convSub ed x.ed d.2) (TmH.convSub ew x.ew w.2)⟩
 
 end
 
@@ -455,8 +517,41 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
       let ek := M.tyTrans rk.2.1 (M.tyTrans (tySub x.eh σ) (M.tySymm (elPliftStep S σ (botStep S σ))))
       ⟨⟨rk.1, ek⟩, S.exf_sub σ (TmH.convSub ek x.eh rk.2)⟩,
      fun x => x.elim)
-  | .W _ _, _, _, _, _, _, _, _ | .sup _ _ _ _, _, _, _, _, _, _, _
-  | .wrec _ _ _ _ _, _, _, _, _, _, _, _ => (fun x => x.elim, fun x => x.elim)
+  | .W A B, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let ra := (reindexK K A σ s ρ ρ' h).1 x.a
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (S.U_sub σ))
+      let ha := TmH.convSub ea x.ea ra.2
+      let E := elSub S σ ha
+      let rb := (reindexK K B _ _ _ _ (K.up h E)).1 x.b
+      let eb := M.tyTrans rb.2.1 (M.tyTrans (tySub x.eb _) (S.U_sub _))
+      ⟨⟨ra.1, ea, rb.1, eb⟩, wCodeStep S σ ha E (TmH.convSub eb x.eb rb.2)⟩,
+     fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.a
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.b
+      ⟨.inl ⟨rA.1, rB.1⟩, S.W_subE σ rA.2 rB.2⟩)
+  | .sup A B a f, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.B
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let rf := (reindexK K f σ s ρ ρ' h).1 x.f
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
+      let ha := TmH.convSub ea x.ea ra.2
+      let ef := M.tyTrans rf.2.1
+        (M.tyTrans (tySub x.ef σ) (M.tySymm (supFunStep S σ rA.2 rB.2 ha)))
+      ⟨⟨rA.1, rB.1, ra.1, ea, rf.1, ef⟩, S.sup_subR σ rA.2 rB.2 ha (TmH.convSub ef x.ef rf.2)⟩,
+     fun x => x.elim)
+  | .wrec A B C d w, _, _, σ, s, ρ, ρ', h =>
+    (wrecR S σ (RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2)
+      (fun _ _ e => RTy.full S _ (reindexK K B _ _ _ _ (K.up h e)).1 (reindexK K B _ _ _ _ (K.up h e)).2)
+      (fun _ _ _ _ e =>
+        RTy.full S _ (reindexK K C _ _ _ _ (K.up h e)).1 (reindexK K C _ _ _ _ (K.up h e)).2)
+      (fun _ _ _ _ _ _ eA eF eH => (reindexK K d _ _ _ _ (K.up (K.up (K.up h eA) eF) eH)).1)
+      (reindexK K w σ s ρ ρ' h).1,
+     fun x => x.elim)
 
 /-- Reindexing of all interpretations as types. -/
 def reindexTy (K : Kit S) (t : Raw) {X Y : C.Obj} (σ : C.Hom Y X) (s : Nat → Raw) (ρ : Env M X)

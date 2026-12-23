@@ -199,6 +199,21 @@ def allEqData {X : C.Obj} {ρ : Env M X} {A A' P P' : Raw} (yA : (ITy S A X ρ).
     TmH.convL eP1 (TmH.trans hP (TmH.trans (swapTmEq eA tP.2) (TmH.sub (TmH.symm (TmH.conv eP2 _)) _))),
     TmH.convL eP2 (TmH.trans tP.2 (TmH.sub (TmH.trans (TmH.symm hP) (TmH.symm (TmH.conv eP1 _))) _))⟩
 
+/-- The interpretations of the type `B[a] → W A B` of `f` in `sup A B a f`, for interpretations of
+`A`, `B` and `a`. -/
+def supFunTy {X : C.Obj} {ρ : Env M X} {A B a : Raw} (yA : (ITy S A X ρ).Carrier)
+    (yB : (ITy S B _ (ρ.ext ((ITy S A X ρ).ty yA))).Carrier) (xa : (ITm S a X ρ).Carrier)
+    (ea : M.TyEq ((ITm S a X ρ).ty xa) ((ITy S A X ρ).ty yA))
+    (yf : (ITy S (.pi (B.inst a) (Raw.W A B).wk) X ρ).Carrier) {T : M.Ty X}
+    (e : M.TyEq T ((ITy S _ X ρ).ty yf)) :
+    M.TyEq T (S.Pi (M.subTy ((ITy S B _ _).ty yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa))))
+      (M.subTy (S.W ((ITy S A X ρ).ty yA) ((ITy S B _ _).ty yB)) (M.p _))) :=
+  let r1 := (reindexing S _ _ (Interprets.single S xa ea) B).2 yB
+  let r2 := (renameI S _ Nat.succ (Renames.wk ρ ((ITy S _ X ρ).ty r1.1)) (.W A B)).2 (.inl ⟨yA, yB⟩)
+  let z : (ITy S (.pi (B.inst a) (Raw.W A B).wk) X ρ).Carrier := .inl ⟨r1.1, r2.1⟩
+  M.tyTrans e (M.tyTrans (cohTy S _ z yf)
+    (S.Pi_congr r1.2 (M.tyTrans r2.2 (M.tySymm (subSubHom _ _ _ (extEq_p r1.2))))))
+
 /-! ## The rules
 
 One lemma for each rule: from the stronger statements for the premises, the one for the
@@ -865,6 +880,57 @@ def exf {Γ h} (rh : SoundG S Γ (.tm h (.plift Raw.bot))) : SoundG S Γ (.tm (.
   (rh.1, fun c =>
     let ⟨xh, yh, eh⟩ := rh.2 c
     ⟨⟨xh, M.tyTrans eh (botView S yh)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+/-! ### W -/
+
+def W {Γ A B} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B)) :
+    SoundG S Γ (.ty (.W A B)) :=
+  (rA.1, fun c => let a := rA.2 c; .inl ⟨a, rB.2 ⟨c, a⟩⟩)
+
+def WU {Γ A B} (rA : SoundG S Γ (.tm A .univ)) (rB : SoundG S (A :: Γ) (.tm B .univ)) :
+    SoundG S Γ (.tm (.W A B) .univ) :=
+  (rA.1, fun c =>
+    let ⟨xa, ya, ea⟩ := rA.2 c
+    let eA := M.tyTrans ea (univTy S ya)
+    let ⟨xb, yb, eb⟩ := rB.2 ⟨c, .inr ⟨xa, eA⟩⟩
+    ⟨⟨xa, eA, xb, M.tyTrans eb (univTy S yb)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def WEq {Γ A A' B B'} (rA : SoundG S Γ (.eqty A A')) (rB : SoundG S (A :: Γ) (.eqty B B')) :
+    SoundG S Γ (.eqty (.W A B) (.W A' B')) :=
+  (rA.1, fun c =>
+    let ⟨a, a', eA⟩ := rA.2 c
+    let ⟨b, b'', eB⟩ := rB.2 ⟨c, a⟩
+    let rb := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 b''
+    ⟨.inl ⟨a, b⟩, .inl ⟨a', rb.1⟩, S.W_congr eA (M.tyTrans eB (swapTyEq eA rb.2))⟩)
+
+def sup {Γ A B a f} (rB : SoundG S (A :: Γ) (.ty B)) (ra : SoundG S Γ (.tm a A))
+    (rf : SoundG S Γ (.tm f (.pi (B.inst a) (Raw.W A B).wk))) :
+    SoundG S Γ (.tm (.sup A B a f) (.W A B)) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let yB := rB.2 ⟨c, ya⟩
+    let ⟨xf, yf, ef⟩ := rf.2 c
+    ⟨⟨ya, yB, xa, ea, xf, supFunTy S ya yB xa ea yf ef⟩, .inl ⟨ya, yB⟩, M.tyRefl _⟩)
+
+def supEq {Γ A A' B B' a a' f f'} (rA : SoundG S Γ (.eqty A A'))
+    (rB : SoundG S (A :: Γ) (.eqty B B')) (ra : SoundG S Γ (.eqtm a a' A))
+    (rf : SoundG S Γ (.eqtm f f' (.pi (B.inst a) (Raw.W A B).wk))) :
+    SoundG S Γ (.eqtm (.sup A B a f) (.sup A' B' a' f') (.W A B)) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨yB, yB'', eB⟩ := rB.2 ⟨c, yA⟩
+    let tB := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 yB''
+    let eBs := M.tyTrans eB (swapTyEq eA tB.2)
+    let ⟨xa, xa', za, ea, ha⟩ := ra.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA za)
+    let ea2 := M.tyTrans (M.tySymm ha.1) (M.tyTrans ea1 eA)
+    let ha' := TmH.convL ea1 (TmH.convR ea2 ha)
+    let ⟨xf, xf', zf, ef, hf⟩ := rf.2 c
+    let ef1 := supFunTy S yA yB xa ea1 zf ef
+    let ef2 := M.tyTrans (M.tySymm hf.1)
+      (M.tyTrans ef1 (S.piCst_congr (appTyCongr eA eBs ha') (S.W_congr eA eBs)))
+    ⟨⟨yA, yB, xa, ea1, xf, ef1⟩, ⟨yA', tB.1, xa', ea2, xf', ef2⟩, .inl ⟨yA, yB⟩, M.tyRefl _,
+      S.sup_congr eA eBs ha' (TmH.convL ef1 (TmH.convR ef2 hf))⟩)
 
 end Sound
 
