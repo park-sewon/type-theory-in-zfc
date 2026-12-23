@@ -42,7 +42,8 @@ def ren : (Nat → Nat) → Tm → Tm
   | _, star => star | _, refl => refl | r, abort t => abort (ren r t)
   | _, tt => tt | _, ff => ff | r, ite c t e => ite (ren r c) (ren r t) (ren r e)
   | r, plift p => plift (ren r p) | r, all A P => all (ren r A) (ren (Fml.up r) P)
-  | r, allI t => allI (ren r t) | r, allE h a => allE (ren r h) (ren r a) | r, exf h => exf (ren r h)
+  | r, allI t => allI (ren (Fml.up r) t)
+  | r, allE h a => allE (ren r h) (ren r a) | r, exf h => exf (ren r h)
   | r, W A B => W (ren r A) (ren (Fml.up r) B) | r, sup a f => sup (ren r a) (ren r f)
   | r, wrec A B d w =>
     wrec (ren r A) (ren (Fml.up r) B) (ren (Fml.up (Fml.up (Fml.up r))) d) (ren r w)
@@ -64,7 +65,8 @@ def sub : (Nat → Tm) → Tm → Tm
   | _, star => star | _, refl => refl | s, abort t => abort (sub s t)
   | _, tt => tt | _, ff => ff | s, ite c t e => ite (sub s c) (sub s t) (sub s e)
   | s, plift p => plift (sub s p) | s, all A P => all (sub s A) (sub (ups s) P)
-  | s, allI t => allI (sub s t) | s, allE h a => allE (sub s h) (sub s a) | s, exf h => exf (sub s h)
+  | s, allI t => allI (sub (ups s) t)
+  | s, allE h a => allE (sub s h) (sub s a) | s, exf h => exf (sub s h)
   | s, W A B => W (sub s A) (sub (ups s) B) | s, sup a f => sup (sub s a) (sub s f)
   | s, wrec A B d w => wrec (sub s A) (sub (ups s) B) (sub (ups (ups (ups s))) d) (sub s w)
 

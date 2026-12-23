@@ -26,6 +26,12 @@ def dEtaPi : Der [.pi .unit .unit]
     (.eqtm (.lam .unit (.app (.var 1) (.var 0))) (.var 0) (.pi .unit .unit)) :=
   .eta (.el (.wk dPi .unit)) (.el (.wk (.el (.wk dPi .unit)) (.wk dPi .unit))) (.var dPi)
 
+/-! Renaming and substitution go under the binders of `allI` and `λ`. -/
+example : (Tm.allI (.var 0)).wk = .allI (.var 0) := rfl
+example : (Tm.allI (.var 1)).inst .star = .allI .star := rfl
+example : (Tm.lam .unit (.var 0)).wk = .lam .unit (.var 0) := rfl
+example : (Tm.lam .unit (.var 1)).inst .star = .lam .unit .star := rfl
+
 /-- Whether the proof of a derivation checks, and its steps and lemmas. -/
 def report {Γ : List Raw} {j : J} (d : Der Γ j) : Bool × Nat × Nat :=
   let t := proof d
@@ -110,7 +116,7 @@ end
 
 #eval report dPolyId
 #eval report dSymm
-#eval report dTransport
+-- `dTransport` is checked in `LargeExamples.lean`, which needs more memory.
 
 /-! ## The type `2` -/
 
@@ -275,7 +281,7 @@ end
 #eval report dN
 #eval report dZero
 #eval report dSucc
-#eval report dIsZero
+-- `dIsZero` is checked in `LargeExamples.lean`, which needs more memory.
 
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩

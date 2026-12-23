@@ -27,8 +27,8 @@ and nothing else uses them.
 The type theory:
 
 - [`Tm`](TTinZFC/TT.lean#L15), the raw terms;
-- [`J`](TTinZFC/TT.lean#L93), the judgements;
-- [`Der`](TTinZFC/TT.lean#L104), the derivations.
+- [`J`](TTinZFC/TT.lean#L95), the judgements;
+- [`Der`](TTinZFC/TT.lean#L106), the derivations.
 
 The formula of a judgement:
 
@@ -78,7 +78,8 @@ one exists, read the proof terms [`Pf`](TTinZFC/Proof.lean#L112) and the checker
 ## Files
 
 The source files are in the directory `TTinZFC`, and each comes after the files it imports.
-[`TTinZFC.lean`](TTinZFC.lean) imports them all.
+[`TTinZFC.lean`](TTinZFC.lean) imports them all. The file [`LargeExamples.lean`](LargeExamples.lean),
+in the top directory, imports `ModelExamples.lean`.
 
 | File | Contents |
 |---|---|
@@ -102,12 +103,13 @@ The source files are in the directory `TTinZFC`, and each comes after the files 
 | [`W.lean`](TTinZFC/W.lean) | `W` in the CwF: the set of trees of the family `λ(γ) = {⟨a, B(⟨γ, a⟩)⟩ \| a ∈ A(γ)}`, `sup`, and `wrec` as the value of the recursion; its computation rule, congruence and stability under reindexing |
 | [`Model.lean`](TTinZFC/Model.lean) | the interpretation in the CwF: formulas of raw terms and contexts, the renaming and substitution lemmas, the context of the step of `wrec` (`whCtx`), `translate` (into objects, types and terms of `sets`), `judg`, `proof`, `proof_check`, `interpretation`, `noUniverse` and `consistency` |
 | [`Print.lean`](TTinZFC/Print.lean) | printing ZFC proofs, with lemmas and abbreviations: in full (`full`), as the lemmas used and the main proof (`summary`), or with chains of eliminations collapsed and chosen lemmas proved (`readable`) |
-| [`ModelExamples.lean`](TTinZFC/ModelExamples.lean) | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η, the polymorphic identity, symmetry of `Id`, transport, `Id 2 tt ff → 0`, `A → A : Type`, the first projection, `snd ⟨⋆, ⋆⟩ ≡ ⋆` and η for `Σ`, `∀p:Prop. p → p` with a proof, `PLift ⊥ → 0`, and `ℕ` as a W-type with zero, successor and `isZero 0 ≡ tt`: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, the library, and the laws of the category and of the CwF at `{∅}`, checked; the printed proofs; the axioms used |
+| [`ModelExamples.lean`](TTinZFC/ModelExamples.lean) | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η, the polymorphic identity, symmetry of `Id`, transport, `Id 2 tt ff → 0`, `A → A : Type`, the first projection, `snd ⟨⋆, ⋆⟩ ≡ ⋆` and η for `Σ`, `∀p:Prop. p → p` with a proof, `PLift ⊥ → 0`, and `ℕ` as a W-type with zero, successor and `isZero 0 ≡ tt`: translated and checked, except transport and `isZero 0 ≡ tt`; the substitution lemma for `(λy:1. x)[⋆/x]`, the library, and the laws of the category and of the CwF at `{∅}`, checked; the printed proofs; the axioms used |
+| [`LargeExamples.lean`](LargeExamples.lean) | the proofs of transport and `isZero 0 ≡ tt`, translated and checked; the separate target `LargeExamples`, not built by `lake build`, which needs about 8.5 GB of memory |
 
 ## Rules
 
 The function [`translate`](TTinZFC/Model.lean#L390) interprets each rule of
-[`Der`](TTinZFC/TT.lean#L104) as follows. An equality of types or of terms is a ZFC proof that
+[`Der`](TTinZFC/TT.lean#L106) as follows. An equality of types or of terms is a ZFC proof that
 two formulas have the same values, and `FEq.refl`, `FEq.symm` and `FEq.trans` are reflexivity,
 symmetry and transitivity of this equality.
 
@@ -191,7 +193,8 @@ column counts the full expansion, with all lemmas.
 | `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A` | 4444 | 80 | 5 | 27 | 3624 |
 
 The second table gives the steps and lemmas of the proofs of the other derivations of
-[`ModelExamples.lean`](TTinZFC/ModelExamples.lean). The checker accepts each of them.
+[`ModelExamples.lean`](TTinZFC/ModelExamples.lean). The checker accepts each of them; transport and
+`isZero 0 ≡ tt` are checked in [`LargeExamples.lean`](LargeExamples.lean).
 
 | Derivation | ZFC proof steps | lemmas |
 |---|---|---|

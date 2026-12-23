@@ -42,7 +42,7 @@ an impredicative universe `Prop` of proof-irrelevant propositions, and one
 universe `Type`. The type `PLift p` is the type of proofs of a proposition `p`.
 The universe `Type` contains `Prop` and is closed under all of these types.
 The [raw terms](TTinZFC/TT.lean#L15) form an inductive type, and
-[`Der Γ j`](TTinZFC/TT.lean#L104) is the inductive type of derivations of the
+[`Der Γ j`](TTinZFC/TT.lean#L106) is the inductive type of derivations of the
 judgement `j` in the context `Γ`.
 
 **The universe.** We interpret `Type` by a Grothendieck universe `U` with an
@@ -165,8 +165,13 @@ type theory to ZFC proofs. We have not made a systematic search.
 
 ## Building
 
-The project needs Lean 4.37.0 and has no other dependencies. Run `lake build`. The
-file [DETAILS.md](DETAILS.md) describes the source files and lists the definitions to
-read in order to trust the theorem.
+The project needs Lean 4.37.0 and has no other dependencies. Run `lake build`. It
+needs about 3 GB of memory. The file [DETAILS.md](DETAILS.md) describes the source
+files and lists the definitions to read in order to trust the theorem.
+
+The proofs of the two largest examples, transport and `isZero 0 ≡ tt`, are checked
+in the separate target `LargeExamples`, which `lake build` does not build. Run
+`lake build LargeExamples` after `lake build`. It needs about 8.5 GB of memory,
+because the formulas in these proof terms are not shared.
 
 The licence is MIT No Attribution (MIT-0). See [LICENSE](LICENSE).

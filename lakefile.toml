@@ -9,3 +9,8 @@ weak.linter.unusedSimpArgs = false
 [[lean_lib]]
 name = "TTinZFC"
 precompileModules = true
+
+# The two largest examples; not built by default. Run `lake build LargeExamples`.
+[[lean_lib]]
+name = "LargeExamples"
+precompileModules = true
