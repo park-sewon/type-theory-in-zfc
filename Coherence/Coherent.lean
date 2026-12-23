@@ -43,6 +43,11 @@ def elPi {a : M.Tm Y (S.U Y)} {b : M.Tm (M.ext Y (S.El a)) (S.U _)} (e : M.TyEq 
     M.TyEq (S.El (M.conv e (S.pi a b))) (S.Pi (S.El a) (S.El b)) :=
   M.tyTrans (S.El_congr (TmH.toEq (TmH.conv e _))) (S.El_pi a b)
 
+/-- `El (Id a x y) = Id x y`, for a code converted to `U`. -/
+def elId {a : M.Tm Y (S.U Y)} {x y : M.Tm Y (S.El a)} (e : M.TyEq (S.U Y) (S.U Y)) :
+    M.TyEq (S.El (M.conv e (S.idU a x y))) (S.Id x y) :=
+  M.tyTrans (elConv S e) (S.El_id a x y)
+
 /-- A type with a code: `D` directly and `El k`. Its interpretations are equal along `σ` if
 `D[σ] = D'`, `k[σ] = k'`, `El k = D` and `El k' = D'`. -/
 def cohCode (σ : C.Hom Y X) {D : M.Ty X} {D' : M.Ty Y} {k : M.Tm X (S.U X)} {k' : M.Tm Y (S.U Y)}
@@ -124,10 +129,34 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
         (TmH.convSub y.et x.et ((coh t σ ρ ρ' R).1 x.t y.t))
         (TmH.convSub y.ee x.ee ((coh e σ ρ ρ' R).1 x.e y.e))
     (k, CTy.full S σ k (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .id A a b, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.id A a b) X ρ) (ITm S (.id A a b) Y ρ') := fun x y =>
+      idCodeStep S σ (TmH.convSub y.eA x.eA ((coh A σ ρ ρ' R).1 x.A y.A))
+        (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
+        (TmH.convSub y.eb x.eb ((coh b σ ρ ρ' R).1 x.b y.b))
+    (c, CTy.full S σ c
+      (fun x y =>
+        idTyStep S σ ((coh A σ ρ ρ' R).2 x.A y.A)
+          (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
+          (TmH.convSub y.eb x.eb ((coh b σ ρ ρ' R).1 x.b y.b)))
+      (fun x y =>
+        M.tyTrans (elId S y.2)
+          (idTyStep S σ ((coh A σ ρ ρ' R).2 x.A (.inr ⟨y.1.A, y.1.eA⟩))
+            (TmH.convSub y.1.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.1.a))
+            (TmH.convSub y.1.eb x.eb ((coh b σ ρ ρ' R).1 x.b y.1.b))))
+      (fun x y =>
+        M.tyTrans
+          (idTyStep S σ ((coh A σ ρ ρ' R).2 (.inr ⟨x.1.A, x.1.eA⟩) y.A)
+            (TmH.convSub y.ea x.1.ea ((coh a σ ρ ρ' R).1 x.1.a y.a))
+            (TmH.convSub y.eb x.1.eb ((coh b σ ρ ρ' R).1 x.1.b y.b)))
+          (tySub (M.tySymm (elId S x.2)) σ)))
+  | .refl A a, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.refl A a) X ρ) (ITm S (.refl A a) Y ρ') := fun x y =>
+      reflStep S σ ((coh A σ ρ ρ' R).2 x.A y.A) (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
   | .prop, _, _, σ, _, _, _
-  | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
+  | .sig _ _, _, _, σ, _, _, _
   | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
-  | .refl _ _, _, _, σ, _, _, _
   | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
   | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
   | .sup _ _ _ _, _, _, σ, _, _, _ | .wrec _ _ _ _ _, _, _, σ, _, _, _ =>

@@ -62,6 +62,17 @@ def boolView {X : C.Obj} {ρ : Env M X} :
   | .inl _ => M.tyRefl _
   | .inr y => M.tyTrans (elConv S y.2) (S.El_bool X)
 
+/-- An interpretation of `Id A a b` as a type gives ones of `A`, `a` and `b`, and its type is
+`Id a b`. -/
+def idView {X : C.Obj} {ρ : Env M X} {A a b : Raw} :
+    (y : (ITy S (.id A a b) X ρ).Carrier) → (yA : (ITy S A X ρ).Carrier) ×
+      (xa : (ITm S a X ρ).Carrier) × (ea : M.TyEq ((ITm S a X ρ).ty xa) ((ITy S A X ρ).ty yA)) ×
+      (xb : (ITm S b X ρ).Carrier) × (eb : M.TyEq ((ITm S b X ρ).ty xb) ((ITy S A X ρ).ty yA)) ×
+      M.TyEq ((ITy S (.id A a b) X ρ).ty y)
+        (S.Id (M.conv ea ((ITm S a X ρ).tm xa)) (M.conv eb ((ITm S b X ρ).tm xb)))
+  | .inl y => ⟨y.A, y.a, y.ea, y.b, y.eb, M.tyRefl _⟩
+  | .inr y => ⟨.inr ⟨y.1.A, y.1.eA⟩, y.1.a, y.1.ea, y.1.b, y.1.eb, elId S y.2⟩
+
 /-- The section of an interpretation of `a` interprets the substitution `a, 0, 1, …`. -/
 def Interprets.single {X : C.Obj} {ρ : Env M X} {a : Raw} (xa : (ITm S a X ρ).Carrier)
     {A : M.Ty X} (E : M.TyEq ((ITm S a X ρ).ty xa) A) :
@@ -471,6 +482,74 @@ def iteF {Γ C t e} (rC : SoundG S (.bool :: Γ) (.ty C)) (rt : SoundG S Γ (.tm
       M.tyTrans (tyHom _ (secCongr (TmH.conv _ _))) (M.tyTrans (M.tySymm ee') ee),
       TmH.trans (S.ite_congr (M.tyRefl _) (TmH.toEq (TmH.conv _ _)) (TmH.refl _) (TmH.refl _))
         (TmH.trans (TmH.ofEq (S.ite_ff _ _ _)) (TmH.conv _ _))⟩)
+
+/-! ### Id -/
+
+def id {Γ A a b} (rA : SoundG S Γ (.ty A)) (ra : SoundG S Γ (.tm a A)) (rb : SoundG S Γ (.tm b A)) :
+    SoundG S Γ (.ty (.id A a b)) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let ⟨xb, yb, eb⟩ := rb.2 c
+    .inl ⟨yA, xa, M.tyTrans ea (cohTy S A yA ya), xb, M.tyTrans eb (cohTy S A yA yb)⟩)
+
+def idU {Γ A a b} (rA : SoundG S Γ (.tm A .univ)) (ra : SoundG S Γ (.tm a A))
+    (rb : SoundG S Γ (.tm b A)) : SoundG S Γ (.tm (.id A a b) .univ) :=
+  (rA.1, fun c =>
+    let ⟨xA, yA, eA⟩ := rA.2 c
+    let eA' := M.tyTrans eA (univTy S yA)
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let ⟨xb, yb, eb⟩ := rb.2 c
+    ⟨⟨xA, eA', xa, M.tyTrans ea (cohTy S A (.inr ⟨xA, eA'⟩) ya),
+      xb, M.tyTrans eb (cohTy S A (.inr ⟨xA, eA'⟩) yb)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def idEq {Γ A A' a a' b b'} (rA : SoundG S Γ (.eqty A A')) (ra : SoundG S Γ (.eqtm a a' A))
+    (rb : SoundG S Γ (.eqtm b b' A)) : SoundG S Γ (.eqty (.id A a b) (.id A' a' b')) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨xa, xa', za, ea, ha⟩ := ra.2 c
+    let ⟨xb, xb', zb, eb, hb⟩ := rb.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA za)
+    let ea2 := M.tyTrans (M.tySymm ha.1) (M.tyTrans ea1 eA)
+    let eb1 := M.tyTrans eb (cohTy S A yA zb)
+    let eb2 := M.tyTrans (M.tySymm hb.1) (M.tyTrans eb1 eA)
+    ⟨.inl ⟨yA, xa, ea1, xb, eb1⟩, .inl ⟨yA', xa', ea2, xb', eb2⟩,
+      S.Id_congr eA (TmH.convL ea1 (TmH.convR ea2 ha)) (TmH.convL eb1 (TmH.convR eb2 hb))⟩)
+
+def refl {Γ A a} (ra : SoundG S Γ (.tm a A)) : SoundG S Γ (.tm (.refl A a) (.id A a a)) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    ⟨⟨ya, xa, ea⟩, .inl ⟨ya, xa, ea, xa, ea⟩, M.tyRefl _⟩)
+
+def reflEq {Γ A A' a a'} (rA : SoundG S Γ (.eqty A A')) (ra : SoundG S Γ (.eqtm a a' A)) :
+    SoundG S Γ (.eqtm (.refl A a) (.refl A' a') (.id A a a)) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨xa, xa', za, ea, ha⟩ := ra.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA za)
+    let ea2 := M.tyTrans (M.tySymm ha.1) (M.tyTrans ea1 eA)
+    ⟨⟨yA, xa, ea1⟩, ⟨yA', xa', ea2⟩, .inl ⟨yA, xa, ea1, xa, ea1⟩, M.tyRefl _,
+      reflCongr S eA (TmH.convL ea1 (TmH.convR ea2 ha))⟩)
+
+def reflect {Γ A a b p} (rp : SoundG S Γ (.tm p (.id A a b))) (ra : SoundG S Γ (.tm a A))
+    (rb : SoundG S Γ (.tm b A)) : SoundG S Γ (.eqtm a b A) :=
+  (rp.1, fun c =>
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    let ⟨_, xa', ea', xb', eb', ev⟩ := idView S yp
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let ⟨xb, _, _⟩ := rb.2 c
+    ⟨xa, xb, ya, ea,
+      TmH.trans (cohTm S a xa' xa) (TmH.trans (TmH.symm (TmH.conv ea' _))
+        (TmH.trans (TmH.ofEq (S.reflect (M.conv (M.tyTrans ep ev) ((ITm S p _ _).tm xp))))
+          (TmH.trans (TmH.conv eb' _) (cohTm S b xb xb'))))⟩)
+
+def uip {Γ A a b p} (rp : SoundG S Γ (.tm p (.id A a b))) :
+    SoundG S Γ (.eqtm p (.refl A a) (.id A a b)) :=
+  (rp.1, fun c =>
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    let ⟨yA, xa, ea, _, _, ev⟩ := idView S yp
+    ⟨xp, ⟨yA, xa, ea⟩, yp, ep,
+      TmH.trans (TmH.symm (TmH.conv (M.tyTrans ep ev) _)) (S.uip _)⟩)
 
 end Sound
 

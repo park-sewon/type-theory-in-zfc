@@ -102,6 +102,32 @@ def iteStep (σ : C.Hom Y X) {T : M.Ty (M.ext X (S.Bool X))} {T' : M.Ty (M.ext Y
       (TmH.symm (TmH.conv (tySub eT _) e')))
     (S.ite_sub σ hc (TmH.trans (TmH.conv _ _) ht) (TmH.trans (TmH.conv _ _) he))
 
+/-- `refl` respects equality, by uniqueness. -/
+def reflCongr {Z : C.Obj} {A A' : M.Ty Z} {a : M.Tm Z A} {a' : M.Tm Z A'} (eA : M.TyEq A A')
+    (ha : TmH M a a') : TmH M (S.refl a) (S.refl a') :=
+  TmH.trans (TmH.symm (TmH.conv (S.Id_congr eA ha ha) _)) (S.uip _)
+
+/-- `Id` along `σ`. -/
+def idTyStep (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (eA : M.TyEq A' (M.subTy A σ))
+    {a b : M.Tm X A} {a' b' : M.Tm Y A'} (ha : TmH M a' (M.subTm a σ))
+    (hb : TmH M b' (M.subTm b σ)) : M.TyEq (S.Id a' b') (M.subTy (S.Id a b) σ) :=
+  M.tyTrans (S.Id_congr eA ha hb) (M.tySymm (S.Id_sub a b σ))
+
+/-- `refl` along `σ`. -/
+def reflStep (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (eA : M.TyEq A' (M.subTy A σ))
+    {a : M.Tm X A} {a' : M.Tm Y A'} (ha : TmH M a' (M.subTm a σ)) :
+    TmH M (S.refl a') (M.subTm (S.refl a) σ) :=
+  TmH.trans (reflCongr S eA ha) (TmH.symm (TmH.trans (TmH.symm (TmH.conv (S.Id_sub a a σ) _)) (S.uip _)))
+
+/-- The code `Id` along `σ`. -/
+def idCodeStep (σ : C.Hom Y X) {A : M.Tm X (S.U X)} {A' : M.Tm Y (S.U Y)}
+    {a b : M.Tm X (S.El A)} {a' b' : M.Tm Y (S.El A')} (hA : TmH M A' (M.subTm A σ))
+    (ha : TmH M a' (M.subTm a σ)) (hb : TmH M b' (M.subTm b σ)) :
+    TmH M (S.idU A' a' b') (M.subTm (S.idU A a b) σ) :=
+  TmH.trans (TmH.ofEq (S.idU_congr (TmH.toEq (TmH.convR (S.U_sub σ) hA)) (TmH.convR _ ha)
+      (TmH.convR _ hb)))
+    (TmH.symm (S.idU_sub A a b σ))
+
 /-- `El` along `σ`: an interpretation as a term of `U`, reindexed, decodes to the reindexed
 type. -/
 def elStep (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} (x : (F.el S).Carrier) (y : G.Carrier)
@@ -221,10 +247,37 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
         iteStep S σ rC.2 (TmH.convSub ec x.ec rc.2) (TmH.convSub et x.et rt.2)
           (TmH.convSub ee x.ee re.2)⟩,
      fun x => x.elim)
+  | .id A a b, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := (reindexK K A σ s ρ ρ' h).1 x.A
+      let eA := M.tyTrans rA.2.1 (M.tyTrans (tySub x.eA σ) (S.U_sub σ))
+      let hA := TmH.convSub eA x.eA rA.2
+      let E := elSub S σ hA
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let rb := (reindexK K b σ s ρ ρ' h).1 x.b
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm E))
+      let eb := M.tyTrans rb.2.1 (M.tyTrans (tySub x.eb σ) (M.tySymm E))
+      ⟨⟨rA.1, eA, ra.1, ea, rb.1, eb⟩,
+        idCodeStep S σ hA (TmH.convSub ea x.ea ra.2) (TmH.convSub eb x.eb rb.2)⟩,
+     fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let rb := (reindexK K b σ s ρ ρ' h).1 x.b
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
+      let eb := M.tyTrans rb.2.1 (M.tyTrans (tySub x.eb σ) (M.tySymm rA.2))
+      ⟨.inl ⟨rA.1, ra.1, ea, rb.1, eb⟩,
+        idTyStep S σ rA.2 (TmH.convSub ea x.ea ra.2) (TmH.convSub eb x.eb rb.2)⟩)
+  | .refl A a, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
+      ⟨⟨rA.1, ra.1, ea⟩, reflStep S σ rA.2 (TmH.convSub ea x.ea ra.2)⟩,
+     fun x => x.elim)
   | .prop, _, _, _, _, _, _, _
-  | .sig _ _, _, _, _, _, _, _, _ | .id _ _ _, _, _, _, _, _, _, _
+  | .sig _ _, _, _, _, _, _, _, _
   | .pair _ _ _ _, _, _, _, _, _, _, _ | .fst _ _ _, _, _, _, _, _, _, _
-  | .snd _ _ _, _, _, _, _, _, _, _ | .refl _ _, _, _, _, _, _, _, _
+  | .snd _ _ _, _, _, _, _, _, _, _
   | .plift _, _, _, _, _, _, _, _
   | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _
   | .allE _ _ _ _, _, _, _, _, _, _, _ | .exf _, _, _, _, _, _, _, _

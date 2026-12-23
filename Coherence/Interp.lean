@@ -179,6 +179,46 @@ def iteFam {X : C.Obj} (FC : TyFam M (M.ext X (S.Bool X))) (Fc Ft Fe : TmFam M X
   ty c := M.subTy (FC.ty c.C) (sec M (M.conv c.ec (Fc.tm c.c)))
   tm c := S.ite (FC.ty c.C) (M.conv c.ec (Fc.tm c.c)) (M.conv c.et (Ft.tm c.t)) (M.conv c.ee (Fe.tm c.e))
 
+/-- An interpretation of the code `Id A a b : U`: `A` as a term of `U`, and `a` and `b` with
+equalities of their types with `El A`. -/
+structure IdCode {X : C.Obj} (FA Fa Fb : TmFam M X) : Type w' where
+  A : FA.Carrier
+  eA : M.TyEq (FA.ty A) (S.U X)
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (S.El (M.conv eA (FA.tm A)))
+  b : Fb.Carrier
+  eb : M.TyEq (Fb.ty b) (S.El (M.conv eA (FA.tm A)))
+
+def idCodeFam {X : C.Obj} (FA Fa Fb : TmFam M X) : TmFam M X where
+  Carrier := IdCode S FA Fa Fb
+  ty _ := S.U X
+  tm c := S.idU (M.conv c.eA (FA.tm c.A)) (M.conv c.ea (Fa.tm c.a)) (M.conv c.eb (Fb.tm c.b))
+
+/-- An interpretation of the type `Id A a b`: `A` as a type, and `a` and `b` with equalities of
+their types with `A`. -/
+structure IdTy {X : C.Obj} (FA : TyFam M X) (Fa Fb : TmFam M X) : Type w' where
+  A : FA.Carrier
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (FA.ty A)
+  b : Fb.Carrier
+  eb : M.TyEq (Fb.ty b) (FA.ty A)
+
+def idTyFam {X : C.Obj} (FA : TyFam M X) (Fa Fb : TmFam M X) : TyFam M X where
+  Carrier := IdTy FA Fa Fb
+  ty c := S.Id (M.conv c.ea (Fa.tm c.a)) (M.conv c.eb (Fb.tm c.b))
+
+/-- An interpretation of `refl A a`: `A` as a type, and `a` with an equality of its type with
+`A`. -/
+structure ReflC {X : C.Obj} (FA : TyFam M X) (Fa : TmFam M X) : Type w' where
+  A : FA.Carrier
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (FA.ty A)
+
+def reflFam {X : C.Obj} (FA : TyFam M X) (Fa : TmFam M X) : TmFam M X where
+  Carrier := ReflC FA Fa
+  ty c := S.Id (M.conv c.ea (Fa.tm c.a)) (M.conv c.ea (Fa.tm c.a))
+  tm c := S.refl (M.conv c.ea (Fa.tm c.a))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
@@ -207,9 +247,12 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
   | .ite C c t e, X, ρ =>
     (iteFam S (full S (interp C _ (ρ.ext (S.Bool X)))) (interp c X ρ).1 (interp t X ρ).1
       (interp e X ρ).1, emptyTy X)
+  | .id A a b, X, ρ =>
+    (idCodeFam S (interp A X ρ).1 (interp a X ρ).1 (interp b X ρ).1,
+     idTyFam S (full S (interp A X ρ)) (interp a X ρ).1 (interp b X ρ).1)
+  | .refl A a, X, ρ => (reflFam S (full S (interp A X ρ)) (interp a X ρ).1, emptyTy X)
   | .prop, X, _ | .sig _ _, X, _
-  | .id _ _ _, X, _ | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
-  | .refl _ _, X, _
+  | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
   | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
   | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
