@@ -54,25 +54,29 @@ def refl (X f : Fml) : FEq X f f := by
   zsplit <;> (zintro k; zexact k)
 
 def symm (e : FEq X f g) : FEq X g f := by
+  zhave he := e
   zintro u hu x hx y
   zsplit
-  · zintro k; zapply e u hu x hx y; zexact k
-  · zintro k; zapply e u hu x hx y; zexact k
+  · zintro k; zapply he u hu x hx y; zexact k
+  · zintro k; zapply he u hu x hx y; zexact k
 
 def trans (e : FEq X f g) (e' : FEq X g h) : FEq X f h := by
+  zhave he := e
+  zhave he' := e'
   zintro u hu x hx y
   zsplit
-  · zintro k; zapply e' u hu x hx y; zapply e u hu x hx y; zexact k
-  · zintro k; zapply e u hu x hx y; zapply e' u hu x hx y; zexact k
+  · zintro k; zapply he' u hu x hx y; zapply he u hu x hx y; zexact k
+  · zintro k; zapply he u hu x hx y; zapply he' u hu x hx y; zexact k
 end FEq
 
 /-- A function, by an equal formula. -/
 def Fun.congr (e : FEq X f g) (hf : Fun X f) : Fun X g := .lem "fun.congr" (by
+  zhave he := e
   zintro u hu x hx
   zobtain ⟨y, hy, hyu⟩ := hf u hu x hx
   zexists y; zsplit
-  · zapply e u hu x hx y; zexact hy
-  · zintro y' k; zapply hyu y'; zapply e u hu x hx y'; zexact k)
+  · zapply he u hu x hx y; zexact hy
+  · zintro y' k; zapply hyu y'; zapply he u hu x hx y'; zexact k)
 
 /-- Values in `Y`, by an equal formula. -/
 def Into.congr (e : FEq X f g) (hf : Into X f Y) : Into X g Y := .lem "into.congr" (by
@@ -157,33 +161,36 @@ def assoc (X h g f : Fml) : FEq X (compF h (compF g f)) (compF (compF h g) f) :=
 /-- Composition respects equality on the left. -/
 def comp_congrL (e : FEq Y g g') (hf : Into X f Y) : FEq X (compF g f) (compF g' f) :=
   .lem "comp.congrL" (by
+  zhave he := e
+  zhave hf' := hf
   zintro u hu x hx z
   zsplit
   · zintro k
     zobtain ⟨y, hy, hz⟩ := k
     zexists y; zsplit
     · zexact hy
-    · zapply e u hu y (hf u hu x hx y hy) z; zexact hz
+    · zapply he u hu y (hf' u hu x hx y hy) z; zexact hz
   · zintro k
     zobtain ⟨y, hy, hz⟩ := k
     zexists y; zsplit
     · zexact hy
-    · zapply e u hu y (hf u hu x hx y hy) z; zexact hz)
+    · zapply he u hu y (hf' u hu x hx y hy) z; zexact hz)
 
 /-- Composition respects equality on the right. -/
 def comp_congrR (g : Fml) (e : FEq X f f') : FEq X (compF g f) (compF g f') :=
   .lem "comp.congrR" (by
+  zhave he := e
   zintro u hu x hx z
   zsplit
   · zintro k
     zobtain ⟨y, hy, hz⟩ := k
     zexists y; zsplit
-    · zapply e u hu x hx y; zexact hy
+    · zapply he u hu x hx y; zexact hy
     · zexact hz
   · zintro k
     zobtain ⟨y, hy, hz⟩ := k
     zexists y; zsplit
-    · zapply e u hu x hx y; zexact hy
+    · zapply he u hu x hx y; zexact hy
     · zexact hz)
 
 /-- Membership in a defined set. -/

@@ -9,11 +9,28 @@ theorem says that a formula is provable from these axioms, not that it holds in 
 
 The Lean code was written by AI and has not been fully reviewed by a human.
 
+There are two routes.
+
+**The category with families (the interpretation).** The category of sets and a category with
+families on it are defined explicitly in ZFC (`Cat.lean`, `CwF.lean`), and a derivation is mapped,
+by a computable function, to an explicit ZFC proof (`Model.lean`):
+
+    def     Model.proof       : Der Γ j → Option (Thm [] (judg Γ j))
+    theorem Model.proof_check : InFrag d → ∃ t, proof d = some t ∧ check t.pf [] (judg Γ j) = true
+
+For `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃y. ⟦t⟧(γ,y) ∧ y ∈ ⟦A⟧(γ)`.
+`check` is a computable proof checker, sound for `Prf ZFC` (`check_sound`). For now this route
+covers the fragment `InFrag`: the structural and equality rules, `Type`, `0` and `1`.
+
+**The semantic proof (older).** For the full theory, by soundness in every model and completeness:
+
     theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
     theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Nonempty (Der [] (t : 0))
 
 `stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, where `GU(U)` says that `U` is a
-Grothendieck universe with an infinite element. `ZFCU` is ZFC with `∃U. GU(U)`.
+Grothendieck universe with an infinite element. `ZFCU` is ZFC with `∃U. GU(U)`. This route (`Sets`,
+`Trees`, `Interp`, `Sound`, `Main`) is to be removed once the category with families covers all
+rules.
 
 ## The type theory
 
@@ -28,11 +45,11 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `FOL.lean` | formulas, natural deduction, soundness, completeness |
 | `ZFC.lean` | the axioms of ZFC, `GU`, and what they mean in a structure (`zfc_iff`, `sat_fGU`) |
 | `TT.lean` | raw terms and derivations `Der Γ j` |
-| `Sets.lean` | pairs, functions and bounds in a model of ZFC |
-| `Trees.lean` | W-types: trees as sets of paths, induction, recursion |
-| `Interp.lean` | the translation `tr : Tm → Fml`, computable, and `spec`: it defines `interp` |
-| `Sound.lean` | every rule holds in every model |
-| `Main.lean` | `stmt`, `interpretation`, `consistency` |
+| `Sets.lean` | (older route) pairs, functions and bounds in a model of ZFC |
+| `Trees.lean` | (older route) W-types: trees as sets of paths, induction, recursion |
+| `Interp.lean` | (older route) the translation `tr : Tm → Fml`, computable, and `spec`: it defines `interp` |
+| `Sound.lean` | (older route) every rule holds in every model |
+| `Main.lean` | (older route) `stmt`, `interpretation`, `consistency` |
 | `Examples.lean` | `Id₂(tt,ff) → 0`, `∀p. p → p`, `PLift ⊥ → 0`, `ℕ` as a W-type, `isZero 0 ≡ tt`; printed formulas; axioms used |
 | `Proof.lean` | ZFC proofs as data: proof terms `Pf` with named lemmas, the checker `check`, and `check_sound` |
 | `SimpAttr.lean` | the simp set `zsimp` |
@@ -41,21 +58,25 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, and the image and the graph of a definable function |
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
 | `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1` |
-| `Explicit.lean` | the fragment `InFrag`, explicit ZFC proofs for it, and `translate` (for now only `⊢ ⋆ : 1`) |
+| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate`, `proof`, the fragment `InFrag`, and `proof_check` |
+| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, and a derivation by `sub` and `wk`: translated and checked |
+| `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
 | `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked; the library, checked |
 
-To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
+To trust the result, read `Prf` and `ZFC`, `Der`, and `judg` with `den` and `ctx` (or, for the older
+route, `tr` and `stmt`); for the checker, `inferL` and `check_sound`.
 
 ## Remarks
 
 - The metatheory is classical.
 - `⟦W⟧` is a set of codes of well-founded trees, and `⟦sup a f⟧` is not the pair `⟨a, f⟩`.
 - `ZFC ⊢` in `interpretation` is obtained by completeness. The translation of a term is an explicit
-  formula, but this translation of a derivation is not an explicit ZFC proof. For derivations of
-  the fragment `InFrag`, `translate` computes an explicit ZFC proof term, and `translate_check`
-  says that it checks; for now the fragment contains only `⊢ ⋆ : 1`.
-- `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
+  formula, but this translation of a derivation is not an explicit ZFC proof. `Model.proof` is.
+- In the CwF, the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions,
+  types and terms ZFC-definable families; all laws hold up to ZFC-provable equality (a theorem
+  that two formulas have the same values). There are no quotients.
+- (Older route.) `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
   are equal, and not that they are in `⟦A⟧`.
 - Free variables of an axiom are parameters, read universally.
 

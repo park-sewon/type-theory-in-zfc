@@ -367,22 +367,24 @@ def pair_comp (hτ : Fun X τ) : FEq X (compF (pairF σ a) τ) (pairF (compF σ 
 /-- Pairing respects equality. -/
 def pair_congr (eσ : FEq X σ σ') (ea : FEq X a a') : FEq X (pairF σ a) (pairF σ' a') :=
   .lem "pair.congr" (by
+  zhave heσ := eσ
+  zhave hea := ea
   zintro u hu d hd c
   zunfold pairF
   zsplit
   · zintro k
     zobtain ⟨x, hx, y, hy, hc⟩ := k
     zexists x; zsplit
-    · zapply eσ u hu d hd x; zexact hx
+    · zapply heσ u hu d hd x; zexact hx
     · zexists y; zsplit
-      · zapply ea u hu d hd y; zexact hy
+      · zapply hea u hu d hd y; zexact hy
       · zexact hc
   · zintro k
     zobtain ⟨x, hx, y, hy, hc⟩ := k
     zexists x; zsplit
-    · zapply eσ u hu d hd x; zexact hx
+    · zapply heσ u hu d hd x; zexact hx
     · zexists y; zsplit
-      · zapply ea u hu d hd y; zexact hy
+      · zapply hea u hu d hd y; zexact hy
       · zexact hc)
 
 /-! ### `Type`, `0`, `1` -/
@@ -471,18 +473,19 @@ def star_into (X : Fml) : IntoT X EmpF OneF := .lem "star.into" (by
 
 /-- The η-rule of `1`: every term of `1` is `⋆`. -/
 def unit_eta (ht : Fun X t) (hm : IntoT X t OneF) : FEq X t EmpF := .lem "unit.eta" (by
+  zhave hm' := hm
   zunfold EmpF
   zintro u hu x hx y
   zsplit
   · zintro k
-    zhave m := hm u hu x hx y k
+    zhave m := hm' u hu x hx y k
     zunfold InT OneF at m
     zobtain ⟨s, hs, hys⟩ := m
     zunfold One_def at hs
     zexact hs y hys
   · zintro k
     zobtain ⟨y', hy', _⟩ := ht u hu x hx
-    zhave m := hm u hu x hx y' hy'
+    zhave m := hm' u hu x hx y' hy'
     zunfold InT OneF at m
     zobtain ⟨s, hs, hys⟩ := m
     zunfold One_def at hs
