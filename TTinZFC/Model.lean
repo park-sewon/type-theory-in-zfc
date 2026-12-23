@@ -224,44 +224,62 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
 
 /-! ### The theorem of a judgement -/
 
-/-- The closed formula that a judgement means. For `Γ ⊢ t : A`: `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y.
-⟦t⟧(γ, y) ∧ y ∈ ⟦A⟧(γ)`. -/
+/-- The closed formula that a judgement means. For `Γ ⊢ t : A`: `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧.` there is
+exactly one `y` with `⟦t⟧(γ, y)`, and it is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`: both sides have
+exactly one value, and it is the same. -/
 def judg (Γ : List Raw) : J → Fml
   | .ty A => fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In (ctx Γ)}⟨γ, u⟩ → ∃! y, {den A}⟨γ, y, u⟩
   | .tm t A => fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In (ctx Γ)}⟨γ, u⟩ →
-      ∃ y, {den t}⟨γ, y, u⟩ ∧ {InT (den A)}⟨γ, y, u⟩
+      ∃ y, ({den t}⟨γ, y, u⟩ ∧ ∀ y', {den t}⟨γ, y', u⟩ → y' = y) ∧ {InT (den A)}⟨γ, y, u⟩
   | .eqty A B => fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In (ctx Γ)}⟨γ, u⟩ →
-      ∃ y, {den A}⟨γ, y, u⟩ ∧ {den B}⟨γ, y, u⟩
+      ∃ y, ({den A}⟨γ, y, u⟩ ∧ ∀ y', {den A}⟨γ, y', u⟩ → y' = y) ∧
+        ({den B}⟨γ, y, u⟩ ∧ ∀ y', {den B}⟨γ, y', u⟩ → y' = y)
   | .eqtm t s A => fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In (ctx Γ)}⟨γ, u⟩ →
-      ∃ y, {den t}⟨γ, y, u⟩ ∧ {den s}⟨γ, y, u⟩ ∧ {InT (den A)}⟨γ, y, u⟩
+      ∃ y, ({den t}⟨γ, y, u⟩ ∧ ∀ y', {den t}⟨γ, y', u⟩ → y' = y) ∧
+        ({den s}⟨γ, y, u⟩ ∧ ∀ y', {den s}⟨γ, y', u⟩ → y' = y) ∧ {InT (den A)}⟨γ, y, u⟩
 
 section
 variable {X t s A B : Fml}
 
 def tmThm (ht : IsTm X t A) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
-    ∃ y, {t}⟨γ, y, u⟩ ∧ {InT A}⟨γ, y, u⟩) := .lem "judg.tm" (by
+    ∃ y, ({t}⟨γ, y, u⟩ ∧ ∀ y', {t}⟨γ, y', u⟩ → y' = y) ∧ {InT A}⟨γ, y, u⟩) :=
+  .lem "judg.tm" (by
   zintro u hu γ hγ
-  zobtain ⟨y, hy, _⟩ := ht.ex u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := ht.ex u hu γ hγ
   zexists y; zsplit
-  · zexact hy
+  · zsplit
+    · zexact hy
+    · zexact hyu
   · zexact ht.mem u hu γ hγ y hy)
 
 def eqtyThm (hA : Fun X A) (e : FEq X A B) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
-    ∃ y, {A}⟨γ, y, u⟩ ∧ {B}⟨γ, y, u⟩) := .lem "judg.eqty" (by
+    ∃ y, ({A}⟨γ, y, u⟩ ∧ ∀ y', {A}⟨γ, y', u⟩ → y' = y) ∧
+      ({B}⟨γ, y, u⟩ ∧ ∀ y', {B}⟨γ, y', u⟩ → y' = y)) := .lem "judg.eqty" (by
+  zhave he := e
   zintro u hu γ hγ
-  zobtain ⟨y, hy, _⟩ := hA u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := hA u hu γ hγ
   zexists y; zsplit
-  · zexact hy
-  · zapply e u hu γ hγ y; zexact hy)
+  · zsplit
+    · zexact hy
+    · zexact hyu
+  · zsplit
+    · zapply he u hu γ hγ y; zexact hy
+    · zintro y' k; zapply hyu y'; zapply he u hu γ hγ y'; zexact k)
 
 def eqtmThm (ht : IsTm X t A) (e : FEq X t s) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In X}⟨γ, u⟩ →
-    ∃ y, {t}⟨γ, y, u⟩ ∧ {s}⟨γ, y, u⟩ ∧ {InT A}⟨γ, y, u⟩) := .lem "judg.eqtm" (by
+    ∃ y, ({t}⟨γ, y, u⟩ ∧ ∀ y', {t}⟨γ, y', u⟩ → y' = y) ∧
+      ({s}⟨γ, y, u⟩ ∧ ∀ y', {s}⟨γ, y', u⟩ → y' = y) ∧ {InT A}⟨γ, y, u⟩) := .lem "judg.eqtm" (by
+  zhave he := e
   zintro u hu γ hγ
-  zobtain ⟨y, hy, _⟩ := ht.ex u hu γ hγ
+  zobtain ⟨y, hy, hyu⟩ := ht.ex u hu γ hγ
   zexists y; zsplit
-  · zexact hy
   · zsplit
-    · zapply e u hu γ hγ y; zexact hy
+    · zexact hy
+    · zexact hyu
+  · zsplit
+    · zsplit
+      · zapply he u hu γ hγ y; zexact hy
+      · zintro y' k; zapply hyu y'; zapply he u hu γ hγ y'; zexact k
     · zexact ht.mem u hu γ hγ y hy)
 end
 

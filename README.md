@@ -18,7 +18,8 @@ by a computable function, to an explicit ZFC proof (`Model.lean`):
     def     Model.proof       : Der Γ j → Option (Thm [] (judg Γ j))
     theorem Model.proof_check : InFrag d → ∃ t, proof d = some t ∧ check t.pf [] (judg Γ j) = true
 
-For `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃y. ⟦t⟧(γ,y) ∧ y ∈ ⟦A⟧(γ)`.
+For `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃!y. ⟦t⟧(γ,y)`, and this `y`
+is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly one value, and it is the same.
 `check` is a computable proof checker, sound for `Prf ZFC` (`check_sound`). For now this route
 covers the fragment `InFrag`: the structural and equality rules, `Type`, `0` and `1`.
 
