@@ -401,6 +401,58 @@ in `⟦A:Type⟧`) is the universe `U`; in the lemmas, `x0` is `U` and `x1` is `
      4     ⟦λA:Type. λx:A. x⟧(x1) uniquely ∈ ⟦Π A:Type. Π x:A. A⟧(x1)    [by intoT.congrTy from 1, 3]
      5 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ⟦λA:Type. λx:A. x⟧(x1) uniquely ∈ ⟦Π A:Type. Π x:A. A⟧(x1)))))    [∀I, →I 1–4]
 
+## The natural numbers
+
+[`ModelExamples.lean`](TTinZFC/ModelExamples.lean#L237) defines `ℕ = W b:2. ite b 1 0`, with
+[`zero = sup ff (λb. abort b)`](TTinZFC/ModelExamples.lean#L239) and
+[`succ n = sup tt (λ_. n)`](TTinZFC/ModelExamples.lean#L240). Below are their formulas
+[`den`](TTinZFC/Translation.lean#L298), printed by `Print.fmt` as in [Notation](#notation), with
+`γ` the point of the context, `y` the value and `U` the universe. Four further abbreviations were
+passed to the printer: `x ≠ {∅}`; `{∅, {∅}}` for [the set `2`](TTinZFC/Lib.lean#L59); for a
+path, [`{⟨1, a⟩}`](TTinZFC/Trees.lean#L29) and
+[`b :: p`](TTinZFC/Trees.lean#L31), which is `{⟨0, b⟩} ∪ {⟨n+1, y⟩ | ⟨n, y⟩ ∈ p}`; and the
+disjunction that says that [`q` is a path of `sup a f`](TTinZFC/Trees.lean#L34). The numbers
+are von Neumann numerals, so `0 = ∅` and `1 = {∅}`, and `ff` is `∅` and `tt` is `{∅}`.
+
+**`⟦ℕ⟧`.**
+
+    y = W({x4 | (∃x5. (x5 ∈ {∅, {∅}} ∧ (∃x7. ((∃x8. (x8 = π₂(⟨γ, x5⟩) ∧ ((x8 = {∅} ∧ x7 = {∅}) ∨
+        (x8 ≠ {∅} ∧ x7 = ∅)))) ∧ x4 = ⟨x5, x7⟩))))})
+
+`ℕ` is the set [`W(K)`](TTinZFC/Trees.lean#L43) of the trees of the family
+`K = {⟨a, ite a 1 0⟩ | a ∈ 2} = {⟨∅, ∅⟩, ⟨{∅}, {∅}⟩}`: the label `ff` has no branches, and the
+label `tt` has one branch, `∅`. The set of trees is the intersection of the sets that are closed
+under `sup`:
+
+    y = W(K)  :≡  y = {x2 | (∀x3. ((∀x4. (∀x5. (⟨x4, x5⟩ ∈ K → (∀x6. ((x6 fun on x5 ∧ (∀x7. (∀x8.
+        (⟨x7, x8⟩ ∈ x6 → x8 ∈ x3)))) → (∀x7. (x7 = sup(x4, x6) → x7 ∈ x3))))))) → x2 ∈ x3))}
+
+A tree is a set of paths, and a path is a set of pairs `⟨n, y⟩`. The tree `sup(a, f)` has the path
+`{⟨1, a⟩}`, which records its label, and for each branch `b` and each path `p` of `f(b)` the path
+`b :: p`.
+
+**`⟦zero⟧`.**
+
+    (∃x4. (∃x5. (⟨∅, {x6 | (∃x7. ((∃x8. ((∃x9. (x9 = ∅ ∧ ((x9 = {∅} ∧ x8 = {∅}) ∨ (x9 ≠ {∅} ∧
+        x8 = ∅)))) ∧ x7 ∈ x8)) ∧ (∃x8. (x8 = ⟨γ, x7⟩ ∧ (∃x9. (⊥ ∧ x6 = ⟨x7, x9⟩))))))}⟩ = ⟨x4, x5⟩ ∧
+        y = {x6 | (x6 = {⟨1, x4⟩} ∨ (∃⟨b, t⟩∈x5. ∃p∈t. x6 = b :: p))})))
+
+The label is `x4 = ∅`, and the function `x5` is the graph of `λb. abort b` on `ite ff 1 0 = ∅`,
+which is empty. So the only path is the label: `⟦zero⟧ = {{⟨1, ∅⟩}}`.
+
+**`⟦succ n⟧`**, over the context `n : ℕ`, whose points are `γ = ⟨γ', n⟩`.
+
+    (∃x4. (∃x5. (⟨{∅}, {x6 | (∃x7. ((∃x8. ((∃x9. (x9 = {∅} ∧ ((x9 = {∅} ∧ x8 = {∅}) ∨ (x9 ≠ {∅} ∧
+        x8 = ∅)))) ∧ x7 ∈ x8)) ∧ x6 = ⟨x7, π₂(π₁(⟨γ, x7⟩))⟩))}⟩ = ⟨x4, x5⟩ ∧
+        y = {x6 | (x6 = {⟨1, x4⟩} ∨ (∃⟨b, t⟩∈x5. ∃p∈t. x6 = b :: p))})))
+
+The label is `x4 = {∅}`, and the function `x5` is defined on `ite tt 1 0 = {∅}`, with the value
+`π₂(π₁(⟨γ, ∅⟩)) = π₂(γ) = n` at `∅`. So `⟦succ n⟧ = {{⟨1, {∅}⟩}} ∪ {∅ :: p | p ∈ n}`: the label,
+and each path of `n` with `⟨0, ∅⟩` added and its other positions moved up by one. For example
+`⟦succ zero⟧ = {{⟨1, {∅}⟩}, {⟨0, ∅⟩, ⟨2, ∅⟩}}`. In general the numeral `k` has `k + 1` paths: for
+each `i < k` the path `{⟨0, ∅⟩, …, ⟨i−1, ∅⟩, ⟨i+1, {∅}⟩}`, and the path
+`{⟨0, ∅⟩, …, ⟨k−1, ∅⟩, ⟨k+1, ∅⟩}`.
+
 ## Remarks
 
 The following remarks concern choices in the formalization.
