@@ -216,6 +216,25 @@ def em (φ : Fml) : Thm Γ (fml% {φ} ∨ ¬ {φ}) := by
   zapply h; zleft
   zexact k
 
+/-- A set whose elements are `∅` is `∅` or `{∅}`. -/
+def subOne : Thm Γ (fml% ∀ y, (∀ z ∈ y, Emp⟨z⟩) → Emp⟨y⟩ ∨ One⟨y⟩) := .lem "sub.one" (by
+  zintro y h
+  zcases em (fml% ∃ z, z ∈ y) with k k
+  · zright
+    zobtain ⟨z0, hz0⟩ := k
+    zunfold One_def
+    zintro z; zsplit
+    · zintro hz; zexact h z hz
+    · zintro hz
+      zhave e := empUniq z z0 hz (h z0 hz0)
+      zrw ← e using fml%[v] v ∈ y
+      zexact hz0
+  · zleft
+    zunfold Emp_def
+    zintro z hz
+    zapply k
+    zexists z; zexact hz)
+
 /-! ### `{∅, {∅}}` -/
 
 def twoEx : Thm Γ (fml% ∃ t, Two⟨t⟩) := .lem "two.ex" (by

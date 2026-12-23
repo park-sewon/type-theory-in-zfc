@@ -4,27 +4,31 @@ import TTinZFC.FOL
 
 Raw terms, and one inductive family of derivations. Types are Russell style: `A : Type` is a type.
 Types: `0`, `1`, the booleans `2` with `ite`, dependent products `Π` and sums `Σ` with β and η,
-identity types `Id` with equality reflection, and one universe `Type`, which contains `0`, `1`, `2`
-and is closed under `Π`, `Σ` and `Id`.
+identity types `Id` with equality reflection, an impredicative universe `Prop` of proof-irrelevant
+propositions with `PLift : Prop → Type`, and one universe `Type`, which contains `0`, `1`, `2` and
+`Prop` and is closed under `Π`, `Σ` and `Id`.
 -/
 
 namespace TTinZFC
 
 inductive Tm where
   | var (i : Nat)
-  | univ | empty | unit | bool
+  | univ | prop | empty | unit | bool
   | pi (A B : Tm) | sig (A B : Tm) | id (A a b : Tm)
   | lam (A t : Tm) | app (f a : Tm)
   | pair (a b : Tm) | fst (p : Tm) | snd (p : Tm)
   | star | refl | abort (t : Tm)
   | tt | ff | ite (c t e : Tm)
+  | plift (p : Tm) | all (A P : Tm)
+  /-- proofs: `allI t : PLift (∀x:A.P)`, `allE h a : PLift P[a]`, `exf h : 0` for `h : PLift ⊥` -/
+  | allI (t : Tm) | allE (h a : Tm) | exf (h : Tm)
   deriving DecidableEq, Repr
 
 namespace Tm
 
 def ren : (Nat → Nat) → Tm → Tm
   | r, var i => var (r i)
-  | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
+  | _, univ => univ | _, prop => prop | _, empty => empty | _, unit => unit | _, bool => bool
   | r, pi A B => pi (ren r A) (ren (Fml.up r) B)
   | r, sig A B => sig (ren r A) (ren (Fml.up r) B)
   | r, id A a b => id (ren r A) (ren r a) (ren r b)
@@ -33,6 +37,8 @@ def ren : (Nat → Nat) → Tm → Tm
   | r, pair a b => pair (ren r a) (ren r b) | r, fst p => fst (ren r p) | r, snd p => snd (ren r p)
   | _, star => star | _, refl => refl | r, abort t => abort (ren r t)
   | _, tt => tt | _, ff => ff | r, ite c t e => ite (ren r c) (ren r t) (ren r e)
+  | r, plift p => plift (ren r p) | r, all A P => all (ren r A) (ren (Fml.up r) P)
+  | r, allI t => allI (ren r t) | r, allE h a => allE (ren r h) (ren r a) | r, exf h => exf (ren r h)
 
 /-- Weakening. -/
 abbrev wk (t : Tm) : Tm := t.ren Nat.succ
@@ -41,7 +47,7 @@ def ups (s : Nat → Tm) : Nat → Tm := cons (var 0) fun n => (s n).wk
 
 def sub : (Nat → Tm) → Tm → Tm
   | s, var i => s i
-  | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
+  | _, univ => univ | _, prop => prop | _, empty => empty | _, unit => unit | _, bool => bool
   | s, pi A B => pi (sub s A) (sub (ups s) B)
   | s, sig A B => sig (sub s A) (sub (ups s) B)
   | s, id A a b => id (sub s A) (sub s a) (sub s b)
@@ -50,9 +56,14 @@ def sub : (Nat → Tm) → Tm → Tm
   | s, pair a b => pair (sub s a) (sub s b) | s, fst p => fst (sub s p) | s, snd p => snd (sub s p)
   | _, star => star | _, refl => refl | s, abort t => abort (sub s t)
   | _, tt => tt | _, ff => ff | s, ite c t e => ite (sub s c) (sub s t) (sub s e)
+  | s, plift p => plift (sub s p) | s, all A P => all (sub s A) (sub (ups s) P)
+  | s, allI t => allI (sub s t) | s, allE h a => allE (sub s h) (sub s a) | s, exf h => exf (sub s h)
 
 /-- `B[a]`. -/
 abbrev inst (B a : Tm) : Tm := B.sub (cons a var)
+
+/-- `⊥ := ∀ p : Prop. p`. -/
+abbrev bot : Tm := all prop (var 0)
 
 end Tm
 open Tm
@@ -151,5 +162,18 @@ inductive Der : List Tm → J → Type where
   | iteF {Γ C t e} : Der (bool :: Γ) (.ty C) →
       Der Γ (.tm t (C.inst tt)) → Der Γ (.tm e (C.inst ff)) →
       Der Γ (.eqtm (ite ff t e) e (C.inst ff))
+  -- Prop
+  | prop : Der [] (.tm prop univ)
+  | plift {Γ p} : Der Γ (.tm p prop) → Der Γ (.tm (plift p) univ)
+  | all {Γ A P} : Der Γ (.ty A) → Der (A :: Γ) (.tm P prop) → Der Γ (.tm (all A P) prop)
+  | allEq {Γ A A' P P'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqtm P P' prop) →
+      Der Γ (.eqtm (all A P) (all A' P') prop)
+  | allI {Γ A P t} : Der Γ (.ty A) → Der (A :: Γ) (.tm P prop) → Der (A :: Γ) (.tm t (plift P)) →
+      Der Γ (.tm (allI t) (plift (all A P)))
+  | allE {Γ A P h a} : Der (A :: Γ) (.tm P prop) → Der Γ (.tm h (plift (all A P))) →
+      Der Γ (.tm a A) → Der Γ (.tm (allE h a) (plift (P.inst a)))
+  | irr {Γ p s t} : Der Γ (.tm p prop) → Der Γ (.tm s (plift p)) → Der Γ (.tm t (plift p)) →
+      Der Γ (.eqtm s t (plift p))
+  | exf {Γ h} : Der Γ (.tm h (plift bot)) → Der Γ (.tm (exf h) empty)
 
 end TTinZFC

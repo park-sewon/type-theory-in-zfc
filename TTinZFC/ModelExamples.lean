@@ -191,6 +191,33 @@ def dSigEta : Der [] (.eqtm (.pair (.fst (.pair .star .star)) (.snd (.pair .star
 #eval report dSndB
 #eval report dSigEta
 
+/-! ## `Prop` -/
+
+section
+open TTinZFC.Tm
+
+/-- `∀ p : Prop. p → p`, with `p → p` as `∀ _ : PLift p. p`. -/
+abbrev idP : Raw := all prop (all (plift (var 0)) (var 1))
+
+def p_var : Der [prop] (.tm (var 0) prop) := .var (.el .prop)
+def pp_ty : Der [prop] (.ty (plift (var 0))) := .el (.plift p_var)
+def q_var : Der [plift (var 0), prop] (.tm (var 1) prop) := .wk pp_ty p_var
+
+/-- (f) Impredicativity: `⊢ ∀ p:Prop. p → p : Prop`, and it has a proof. -/
+def dIdPProp : Der [] (.tm idP prop) := .all (.el .prop) (.all pp_ty q_var)
+def dIdPTrue : Der [] (.tm (allI (allI (var 0))) (plift idP)) :=
+  .allI (.el .prop) (.all pp_ty q_var) (.allI pp_ty q_var (.var pp_ty))
+
+/-- (f) `⊢ λh. exf h : PLift ⊥ → 0`. -/
+def dBotEmpty : Der [] (.tm (lam (plift bot) (exf (var 0))) (pi (plift bot) empty)) :=
+  have b : Der [] (.ty (plift bot)) := .el (.plift (.all (.el .prop) p_var))
+  .lam b (.exf (.var b))
+end
+
+#eval report dIdPProp
+#eval report dIdPTrue
+#eval report dBotEmpty
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))

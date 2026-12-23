@@ -1,4 +1,4 @@
-import TTinZFC.Sig
+import TTinZFC.Prop
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -56,6 +56,12 @@ def den : Raw → Fml
   | .tt => OneF
   | .ff => EmpF
   | .ite c t e => IteF (den c) (den t) (den e)
+  | .prop => BoolF
+  | .plift p => den p
+  | .all A P => allF (den A) (den P)
+  | .allI _ => EmpF
+  | .allE _ _ => EmpF
+  | .exf _ => BotF
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
 def ctx : List Raw → Fml
@@ -107,8 +113,11 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
   | .id _ a b => op_sub IdOp (pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr b))
   | .ite c t e => ite_sub hσ (renLemma P σ r hσ hr c) (renLemma P σ r hσ hr t)
       (renLemma P σ r hσ hr e)
-  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff =>
-    FEq.symm (const_sub _ hσ)
+  | .plift p => renLemma P σ r hσ hr p
+  | .all A Q => op_sub AllOp (lam_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) Q))
+  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff | .prop | .allI _
+  | .allE _ _ | .exf _ => FEq.symm (const_sub _ hσ)
 
 /-- The hypotheses of a substitution, under a binder: `s i` weakened is reindexing along `p`. -/
 def liftSub {P σ : Fml} {s : Nat → Raw} (hσ : FunC P σ)
@@ -136,8 +145,11 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
   | .id _ a b => op_sub IdOp (pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs b))
   | .ite c t e => ite_sub hσ (subLemma P σ s hσ hs c) (subLemma P σ s hσ hs t)
       (subLemma P σ s hσ hs e)
-  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff =>
-    FEq.symm (const_sub _ hσ)
+  | .plift p => subLemma P σ s hσ hs p
+  | .all A Q => op_sub AllOp (lam_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) Q))
+  | .univ | .empty | .unit | .star | .refl | .abort _ | .bool | .tt | .ff | .prop | .allI _
+  | .allE _ _ | .exf _ => FEq.symm (const_sub _ hσ)
 
 /-- `t` is a term of `A` over `X`. -/
 structure IsTm (X t A : Fml) where
@@ -557,6 +569,46 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
     let r := ite_ff (P := In (ctx _)) (den _) (den _)
     ⟨hX, T.canon, ⟨⟨_, ite_fun (Emp_fun _) t.ex e.ex, e.mem.congr (FEq.symm r)⟩, rfl⟩,
       e.canon T, r⟩
+  | _, _, .prop => ⟨unit.ex, ⟨U _, rfl⟩, ⟨PropT.U _, rfl⟩⟩
+  | _, _, .plift dp =>
+    let ⟨hX, _, p⟩ := translate dp
+    ⟨hX, ⟨U _, rfl⟩, ⟨⟨_, p.ex, prop_intoU p.mem⟩, rfl⟩⟩
+  | _, _, .all dA dP =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, _, P⟩ := translate dP
+    ⟨hX, ⟨PropT _, rfl⟩, ⟨⟨_, op_fun AllOp_op (lam_fun hX TA.ex P.ex), all_intoProp _⟩, rfl⟩⟩
+  | _, _, .allEq dA dP =>
+    let ⟨hX, TA, TA', eA⟩ := translate dA
+    let ⟨_, _, P, P', eP⟩ := translate dP
+    let eA := STy.eqv TA TA' eA
+    let eP := STm.eqv P P' eP
+    let l : CwF.Tm (obj _ hX) (PropT _) :=
+      ⟨_, op_fun AllOp_op (lam_fun hX TA.ex P.ex), all_intoProp _⟩
+    let e : FEq _ l.fml (allF (den _) (den _)) := comp_congrR AllOp (lam_congr hX TA.ex eA eP)
+    ⟨hX, ⟨PropT _, rfl⟩, ⟨l, rfl⟩, ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
+  | _, _, .allI dA dP dt =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, _, P⟩ := translate dP
+    let ⟨_, _, t⟩ := translate dt
+    ⟨hX, ⟨⟨_, op_fun AllOp_op (lam_fun hX TA.ex P.ex)⟩, rfl⟩,
+      ⟨⟨_, Emp_fun _, all_intro hX TA.ex P.ex P.mem t.ex t.mem⟩, rfl⟩⟩
+  | _, _, .allE (P := P) dP dh da =>
+    let ⟨_, _, SP⟩ := translate dP
+    let ⟨_, _, k⟩ := translate dh
+    let ⟨hX, TA, a⟩ := translate da
+    let TP : Ty (ext (obj _ hX) TA.cty) := ⟨den P, SP.ex⟩
+    let a₀ : CwF.Tm _ TA.cty := ⟨_, a.ex, a.mem⟩
+    let e := instLemma ⟨a.ex, a.mem⟩ P
+    ⟨hX, .of (TP.sub (inst a₀)) (FEq.symm e),
+      ⟨⟨_, Emp_fun _, (all_elim hX TA.ex SP.ex k.ex k.mem a.ex a.mem).congrTy (FEq.symm e)⟩, rfl⟩⟩
+  | _, _, .irr dp ds dt =>
+    let ⟨_, _, p⟩ := translate dp
+    let ⟨hX, T, s⟩ := translate ds
+    let ⟨_, _, t⟩ := translate dt
+    ⟨hX, T.canon, s.canon T, t.canon T, prop_irr p.mem s.ex s.mem t.ex t.mem⟩
+  | _, _, .exf dh =>
+    let ⟨hX, _, k⟩ := translate dh
+    ⟨hX, ⟨Empty _, rfl⟩, ⟨abort (Empty _) ⟨_, k.ex, bot_empty k.mem⟩, rfl⟩⟩
 
 /-! ### The theorem of a judgement -/
 
