@@ -579,4 +579,11 @@ theorem proof_check {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
   obtain ⟨s, hs⟩ := translate_total h
   exact ⟨s.toThm, by simp [proof, hs], decide_eq_true (s.toThm.ok _)⟩
 
+/-- **The interpretation of the fragment.** A derivation of the fragment gives a ZFC proof of the
+closed formula `judg Γ j`: the proof `proof d`, computed from `d`, checks. -/
+theorem interpretation {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
+    Prf ZFC [] (judg Γ j) := by
+  obtain ⟨t, _, ht⟩ := proof_check h
+  exact check_sound ht
+
 end TTinZFC.Model

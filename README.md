@@ -1,38 +1,47 @@
 # type-theory-in-zfc
 
 A Lean 4 formalization of the set-theoretic interpretation of type theory as a theorem about
-derivability in ZFC. No dependencies.
+derivability in ZFC. No dependencies. The Lean code was written by AI and has not been fully
+reviewed by a human.
 
-Both theories are deeply embedded. For ZFC this means: its axioms are formulas of a syntax defined
-in Lean (`Fml`, `ZFC`), proofs are derivations in a natural deduction calculus (`Prf`), and the main
-theorem says that a formula is provable from these axioms, not that it holds in Lean's own sets.
+What the project does:
 
-The Lean code was written by AI and has not been fully reviewed by a human.
+1. **Both syntaxes are deeply embedded.** For ZFC: formulas are a syntax defined in Lean (`Fml`),
+   the axioms are such formulas (`ZFC`), and proofs are derivations in a natural deduction calculus
+   (`Prf`); a theorem says that a formula is provable from these axioms, not that it holds in Lean's
+   own sets. For the type theory: raw terms and derivations `Der Γ j` (`TT.lean`).
+2. **The category of ZFC-definable sets and a category with families on it are defined
+   explicitly** (`Cat.lean`, `CwF.lean`, `Pi.lean`). An object is a formula with a ZFC proof that it
+   defines exactly one set, a morphism a formula with a ZFC proof that it defines a function, and
+   every law is a ZFC proof that two formulas have the same values. They are instances of the
+   abstract structures `ECat` and `ECwF` (`Struct.lean`).
+3. **A computable function maps a derivation of the fragment to a ZFC proof** (`Model.lean`).
+   `translate` computes, by recursion on the derivation, objects, types and terms of the category
+   with families, and `Model.proof d` is the ZFC proof of `judg Γ j` that they give. It is a proof
+   term, which the computable checker `check` accepts (`proof_check`).
+4. **The theorem:**
 
-There are two routes.
+       theorem Model.interpretation : InFrag d → Prf ZFC [] (judg Γ j)
 
-**The category with families (the interpretation).** The category of sets and a category with
-families on it are defined explicitly in ZFC (`Cat.lean`, `CwF.lean`), and a derivation is mapped,
-by a computable function, to an explicit ZFC proof (`Model.lean`):
+   It follows from `proof_check` and the soundness of the checker, `check_sound`. For
+   `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃!y. ⟦t⟧(γ,y)`, and this `y`
+   is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly one value, and it is the
+   same. `GU(U)` says that `U` is a Grothendieck universe with an infinite element.
 
-    def     Model.proof       : Der Γ j → Option (Thm [] (judg Γ j))
-    theorem Model.proof_check : InFrag d → ∃ t, proof d = some t ∧ check t.pf [] (judg Γ j) = true
+**The fragment `InFrag` is `0`, `1`, `Π` and `Type`, without `piU`**: the structural and equality
+rules, `Type` (`univ`, `el`, `elEq`), `0`, `1` and `Π`, but not `piU` (`Π` in the universe, which
+needs the universe to be closed under `Π`). See the table below.
 
-For `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃!y. ⟦t⟧(γ,y)`, and this `y`
-is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly one value, and it is the same.
-`check` is a computable proof checker, sound for `Prf ZFC` (`check_sound`). For now this route
-covers the fragment `InFrag`: the structural and equality rules, `Type`, `0`, `1` and `Π`. It does
-not cover `piU` (`Π` in the universe), which needs the universe to be closed under `Π`.
-
-**The semantic proof (older).** For the full theory, by soundness in every model and completeness:
+**The full theory is covered only by the older semantic proof**, by soundness in every model and
+completeness:
 
     theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
     theorem consistency    : ¬ Prf ZFCU [] ⊥ → ¬ ∃ t, Nonempty (Der [] (t : 0))
 
-`stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, where `GU(U)` says that `U` is a
-Grothendieck universe with an infinite element. `ZFCU` is ZFC with `∃U. GU(U)`. This route (`Sets`,
-`Trees`, `Interp`, `Sound`, `Main`) is to be removed once the category with families covers all
-rules.
+`stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, and `ZFCU` is ZFC with
+`∃U. GU(U)`. Here `ZFC ⊢` is obtained by completeness, so this is not an explicit ZFC proof. This
+route (`Sets`, `Trees`, `Interp`, `Sound`, `Main`) is to be removed once the category with families
+covers all rules.
 
 ## The type theory
 
@@ -62,7 +71,7 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
 | `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1`; the instances `setsCat : ECat` and `sets : ECwF setsCat` |
 | `Pi.lean` | `Π` in the CwF: `Π(γ)` is the set of functions `f` on `A(γ)` with `f(x) ∈ B(⟨γ, x⟩)`, `λ` is a graph, `app` is application; β, η, congruence, stability under reindexing |
-| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate` (into objects, types and terms of `sets`), `proof`, the fragment `InFrag`, and `proof_check` |
+| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate` (into objects, types and terms of `sets`), `proof`, the fragment `InFrag`, `proof_check`, and `interpretation` |
 | `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked; the printed proofs |
 | `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations: in full (`full`), or as the lemmas used and the main proof (`summary`) |
@@ -73,7 +82,7 @@ route, `tr` and `stmt`); for the checker, `inferL` and `check_sound`.
 
 ## Rules covered
 
-| Rules | CwF interpretation (`Model.proof`, explicit proofs) | Older semantic proof (`interpretation`) |
+| Rules | CwF interpretation (`Model.interpretation`, explicit proofs) | Older semantic proof (`interpretation`) |
 |---|---|---|
 | structural: `var`, `wk`, `sub` | yes | yes |
 | equality: `rflTy`, `symTy`, `trTy`, `rfl`, `sym`, `tr`, `conv`, `convEq`, `congTy`, `cong` | yes | yes |

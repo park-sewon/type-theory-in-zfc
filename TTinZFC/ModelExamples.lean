@@ -74,5 +74,6 @@ def readable {Γ : List Raw} {j : J} (shown : List String) (d : Der Γ j) : IO U
 #eval readable ["lam.fun", "lam.into"] dLam
 
 #print axioms proof_check
+#print axioms Model.interpretation
 
 end TTinZFC.ModelExamples
