@@ -497,6 +497,23 @@ def rec_sub (hσ : FunC P σ) (eA : FEqC P A' (compF A σ))
     · zapply hW w0; zexact hw0
     · zapply hR w0 v; zexact hr))
 
+/-- **Congruence** in the tree: `wrec A B d w = wrec A B d w'` for `w = w'`, over a class. -/
+def rec_congrW (ew : FEqC P w w') : FEqC P (recF A B d w) (recF A B d w') := .lem "rec.congrW" (by
+  zhave hw := ew
+  zintro u hu x hx v
+  zunfold recF
+  zsplit
+  · zintro k
+    zobtain ⟨w0, hw0, hr⟩ := k
+    zexists w0; zsplit
+    · zapply hw u hu x hx w0; zexact hw0
+    · zexact hr
+  · zintro k
+    zobtain ⟨w0, hw0, hr⟩ := k
+    zexists w0; zsplit
+    · zapply hw u hu x hx w0; zexact hw0
+    · zexact hr)
+
 /-! ### The context of the step
 
 `Γ, x : A, f : B → W, h : Π b : B. C(f b)`. Its types are given by formulas `FW` and `FH` equal to
