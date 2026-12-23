@@ -1,11 +1,15 @@
 # Type theory in ZFC
 
-We take Lean as the metatheory. We define a type theory and the notion of a category
-with families (CwF), and we prove Hofmann's soundness theorem, which says that the type
-theory has an interpretation in every CwF with the necessary structure. We then define
-ZFC, the category of its definable sets, and a CwF on this category. A term of this CwF
+We take Lean as the metatheory. We define a [type theory](TTinZFC/TypeTheory.lean#L201) and the notion of a
+[category with families](TTinZFC/Struct.lean#L40) (CwF), and we prove
+[Hofmann's soundness theorem](TTinZFC/SoundnessW.lean#L805), which says that the type
+theory has an interpretation in every CwF with
+[the necessary structure](TTinZFC/TTModel.lean#L280). We then define
+[ZFC](TTinZFC/ZFC.lean#L110), [the category of its definable sets](TTinZFC/CwF.lean#L822),
+and [a CwF on this category](TTinZFC/CwF.lean#L837). [A term of this CwF](TTinZFC/CwF.lean#L41)
 contains a ZFC proof that its value is an element of its type. The soundness theorem
-for this CwF is therefore a translation of type theory into ZFC. It is a
+for this CwF is therefore a
+[translation of type theory into ZFC](TTinZFC/Translation.lean#L573). It is a
 [computable function](TTinZFC/Translation.lean#L576) that takes a derivation of
 `Γ ⊢ t : A` and returns a ZFC proof that `⟦t⟧` is an element of `⟦A⟧`.
 
@@ -14,12 +18,14 @@ and this documentation. The code has not been fully reviewed by a human.
 
 ## Soundness
 
-This section describes the type theory and its interpretation in an arbitrary CwF. It
-does not involve ZFC.
+This section describes the [type theory](TTinZFC/TypeTheory.lean#L201) and its
+[interpretation](TTinZFC/Interpretation.lean#L400) in an arbitrary
+[CwF](TTinZFC/Struct.lean#L40). It does not involve ZFC.
 
 **The type theory.** The type theory has the types `0`, `1` and `2`, dependent products
-`Π` and sums `Σ`, W-types, identity types `Id` with equality reflection, an impredicative
-universe `Prop` of proof-irrelevant propositions, and one universe `Type`. The type
+`Π` and sums `Σ`, W-types, identity types `Id` with
+[equality reflection](TTinZFC/TypeTheory.lean#L283), an impredicative universe `Prop` of
+[proof-irrelevant](TTinZFC/TypeTheory.lean#L318) propositions, and one universe `Type`. The type
 `PLift p` is the type of proofs of a proposition `p`. The universe `Type` contains `Prop`
 and is closed under all of these types.
 
@@ -27,34 +33,41 @@ and is closed under all of these types.
 and a context is a list of raw terms. A [judgement](TTinZFC/TypeTheory.lean#L182) has one
 of the forms `A type`, `t : A`, `A ≡ B` and `t ≡ s : A`. The type
 [`Der Γ j`](TTinZFC/TypeTheory.lean#L201) of derivations of the judgement `j` in the
-context `Γ` is inductive, and it has one constructor for each rule. A context is well
-formed if each of its types is derivable in the context of the types before it. We prove
+context `Γ` is inductive, and it has one constructor for each rule. A context is
+[well formed](TTinZFC/TypeTheory.lean#L346) if each of its types is derivable in the context of the types before it. We prove
 that the context of every derivable judgement is
 [well formed](TTinZFC/TypeTheory.lean#L353).
 
 **Annotations.** Raw terms are annotated with types. For example, the application of `f`
-to `a` is written `app A B f a`, where `Π x:A. B` is the type of `f`. We need the
-annotations because application in a CwF depends on `A` and `B`, and equality reflection
+to `a` is written [`app A B f a`](TTinZFC/TypeTheory.lean#L32), where `Π x:A. B` is the type of `f`. We need the
+annotations because [application in a CwF](TTinZFC/Formers.lean#L52) depends on `A` and `B`, and equality reflection
 makes it impossible to recover them from `f`.
 
-**Categories with families.** A [CwF](TTinZFC/Struct.lean#L40) consists of a category,
-whose objects interpret contexts, of types and terms over each object, and of operations
-for substitution and for the extension of an object by a type. Morphisms, types and terms
+**Categories with families.** A [CwF](TTinZFC/Struct.lean#L40) consists of a [category](TTinZFC/Struct.lean#L23),
+whose objects interpret contexts, of [types](TTinZFC/Struct.lean#L42) and
+[terms](TTinZFC/Struct.lean#L45) over each object, and of operations for
+[substitution](TTinZFC/Struct.lean#L54) and for the
+[extension](TTinZFC/Struct.lean#L86) of an object by a type. Morphisms, types and terms
 come with their own equality, as sets do in Bishop's constructive mathematics. The
-[structure for the type theory](TTinZFC/TTModel.lean#L280) consists of operations
-for each type, such as `Π`, `λ` and application. Their laws are β, η, congruence and
-stability under substitution.
+[structure for the type theory](TTinZFC/TTModel.lean#L280) consists of
+[operations for each type](TTinZFC/Formers.lean#L27), such as
+[`Π`](TTinZFC/Formers.lean#L42), [`λ`](TTinZFC/Formers.lean#L50) and
+[application](TTinZFC/Formers.lean#L52). Its laws are β, η, congruence and stability under
+substitution, together with equality reflection and uniqueness of identity proofs for `Id`,
+proof irrelevance for `Prop`, and the decoding of the codes in `Type`.
 
 **The theorem.** The [soundness theorem](TTinZFC/SoundnessW.lean#L805) says that
-a derivation of `Γ ⊢ j` gives an interpretation of `Γ` and of `j` in every CwF with this
-structure. A judgement can have many derivations, so the proof also needs
-[coherence](TTinZFC/Coherence.lean#L270), which says that any two interpretations
-of a raw term are equal. The theorem and its proof follow Hofmann and Streicher. We prove
+a derivation of `Γ ⊢ j` gives
+[an interpretation of `Γ`](TTinZFC/Interpretation.lean#L485) and
+[of `j`](TTinZFC/Interpretation.lean#L492) in every CwF with this structure. A judgement can have many derivations, so the proof also needs
+[coherence](TTinZFC/Coherence.lean#L270), which says that any two
+[interpretations of a raw term](TTinZFC/Interpretation.lean#L400) are equal. The theorem and its proof follow Hofmann and Streicher. We prove
 it as a computable function.
 
 ## The model in ZFC
 
-This section describes ZFC and the CwF to which we apply the soundness theorem.
+This section describes [ZFC](TTinZFC/ZFC.lean#L110) and [the CwF](TTinZFC/CwF.lean#L837) to
+which we apply the [soundness theorem](TTinZFC/SoundnessW.lean#L805).
 
 **ZFC.** ZFC is a theory in first-order logic, so we first define the logic and then the
 axioms. A [formula](TTinZFC/FOL.lean#L18) is built from the atomic formulas `x ∈ y` and
@@ -72,7 +85,8 @@ a given formula from the axioms of ZFC. If it does, then
 [ZFC proof](TTinZFC/Thm.lean#L236) of `φ` we mean a proof term together with a proof in
 Lean that it proves `φ`.
 
-**The universe.** We interpret `Type` by a Grothendieck universe with an infinite element.
+**The universe.** We interpret `Type` by a [Grothendieck universe](TTinZFC/ZFC.lean#L130) with an infinite
+element.
 A Grothendieck universe is a transitive set that is closed under pairs, power sets and
 unions of families indexed by its elements. It is well known that one with an infinite
 element exists if and only if there is an inaccessible cardinal, so ZFC does not prove
@@ -84,7 +98,7 @@ The formulas below have `U` as a parameter, and the ZFC proofs below have the hy
 **Sets.** In ZFC a set is whatever a variable ranges over. The language has no names for
 particular sets, and ZFC is only syntax here, so there is no Lean type of its sets. We can
 therefore speak of a particular set only through a formula that defines it. For example,
-the formula `∀z. z ∉ x` defines the empty set, because ZFC proves that exactly one `x`
+the formula `∀z. z ∉ x` defines [the empty set](TTinZFC/ZFC.lean#L101), because ZFC proves that exactly one `x`
 satisfies it. A [definable set](TTinZFC/Cat.lean#L249) is a formula `X(x)` with a ZFC
 proof that exactly one `x` satisfies it. We write [`y ∈ X`](TTinZFC/Cat.lean#L24) for the
 formula `∃x. X(x) ∧ y ∈ x`.
@@ -100,11 +114,12 @@ formula `∃x. X(x) ∧ y ∈ x`.
 **The CwF of definable sets.** We write `Γ` for a definable set when it plays the role of a
 context in [the CwF](TTinZFC/CwF.lean#L837).
 
-- A [type over `Γ`](TTinZFC/CwF.lean#L33) is a formula `A(γ, s)` with a ZFC proof that it
+- A [type over `Γ`](TTinZFC/CwF.lean#L33) is a formula `A(γ, y)` with a ZFC proof that it
   defines exactly one set `A(γ)` for each `γ ∈ Γ`.
 - A [term of `A`](TTinZFC/CwF.lean#L41) is a formula `t(γ, y)` with a ZFC proof that it
   defines exactly one set `t(γ)` for each `γ ∈ Γ`, and a ZFC proof that `t(γ) ∈ A(γ)`.
-- An equality of two types or of two terms is a ZFC proof that they have the same values.
+- An [equality of two types](TTinZFC/CwF.lean#L805) or
+  [of two terms](TTinZFC/CwF.lean#L807) is a ZFC proof that they have the same values.
 
 This CwF has the [structure for the type theory](TTinZFC/Translation.lean#L270).
 For example, [application](TTinZFC/Pi.lean#L864) takes a term `f` of `Π x:A. B` and a
@@ -114,8 +129,10 @@ set is an element of `B(γ, a(γ))`. It builds this proof from the ZFC proofs co
 
 ## The translation
 
-The [translation](TTinZFC/Translation.lean#L573) is the soundness theorem for the
-CwF of definable sets. It has the following consequence.
+The [translation](TTinZFC/Translation.lean#L573) is the
+[soundness theorem](TTinZFC/SoundnessW.lean#L805) for the
+[CwF of definable sets](TTinZFC/CwF.lean#L837). It has the
+[following consequence](TTinZFC/Translation.lean#L586).
 
     theorem interpretation (d : Der Γ j) : Prf ZFC [] (judg Γ j)
 
@@ -127,7 +144,7 @@ the language of ZFC. For `Γ ⊢ t : A` it is
 The formulas [`⟦Γ⟧`](TTinZFC/Translation.lean#L329) and
 [`⟦t⟧`](TTinZFC/Translation.lean#L298) are defined by recursion on raw contexts and
 terms, and they do not depend on the annotations. For example, `⟦Type⟧` is `U`. We prove
-that every interpretation of a raw term `t` in the CwF of definable sets has
+that every [interpretation of a raw term](TTinZFC/Interpretation.lean#L400) `t` in the CwF of definable sets has
 [the formula `⟦t⟧`](TTinZFC/Translation.lean#L377).
 
 The last part of `judg Γ j` abbreviates that exactly one `y` satisfies the formula
@@ -140,17 +157,18 @@ so the quantifier over `γ ∈ ⟦Γ⟧(U)` has its intended meaning.
 
 The function [`proof`](TTinZFC/Translation.lean#L576) computes the ZFC proof of
 `judg Γ j` from `d`, and the theorem
-[`proof_check`](TTinZFC/Translation.lean#L581) says that `check` accepts it.
+[`proof_check`](TTinZFC/Translation.lean#L581) says that [`check`](TTinZFC/Proof.lean#L463) accepts it.
 
-The type `0` is interpreted by `∅`. A derivation of `⊢ t : 0` would therefore give a ZFC
-proof that no universe `U` with `GU(U)` exists. It follows that `0` has no derivable term
+The type `0` is interpreted by [`∅`](TTinZFC/CwF.lean#L632). A derivation of `⊢ t : 0` would
+therefore give a ZFC proof that
+[no universe `U` with `GU(U)` exists](TTinZFC/Translation.lean#L604). It follows that `0` has no derivable term
 in the empty context if ZFC is
 [consistent with the existence of such a universe](TTinZFC/Translation.lean#L629).
 
 ## An example
 
 The type `1` is interpreted by `{∅}` and its element `⋆` by `∅`. The interpretation of the
-empty context is also `{∅}`. The function `proof` maps the
+empty context is also `{∅}`. The function [`proof`](TTinZFC/Translation.lean#L576) maps the
 [derivation of `⊢ ⋆ : 1`](TTinZFC/ModelExamples.lean#L18) to a proof term with 247
 steps. We print it with two of its lemmas stated without proof, and with each chain of
 elimination steps written in one line.
@@ -168,19 +186,20 @@ elimination steps written in one line.
 
 The proof fixes a universe `x0` and an element `x1` of the empty context. Line 2 says that
 exactly one set is equal to `∅`, and line 3 names it `x2`. Line 4 says that this set is an
-element of `{∅}`. Line 5 is the formula `judg Γ j` of this judgement. The variable `x0`
+element of `{∅}`. Line 5 is the formula [`judg Γ j`](TTinZFC/Translation.lean#L526) of this judgement. The variable `x0`
 occurs only in the hypothesis, because the judgement does not involve `Type`.
 
 [DETAILS.md](DETAILS.md) explains the notation and contains the proof for
 `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`. The file
 [ModelExamples.lean](TTinZFC/ModelExamples.lean) contains further derivations, such as
-transport along an identity and the natural numbers as a W-type. Their ZFC proofs are
+[transport along an identity](TTinZFC/ModelExamples.lean#L103) and
+[the natural numbers as a W-type](TTinZFC/ModelExamples.lean#L247). Their ZFC proofs are
 computed and checked when the project is built, except for the largest one, which is
 described under [Building](#building).
 
 ## Try it
 
-After `lake build`, write a derivation in a file `My.lean` in the directory of the project.
+After `lake build`, write a [derivation](TTinZFC/TypeTheory.lean#L201) in a file `My.lean` in the directory of the project.
 
 ```lean
 import TTinZFC
@@ -194,9 +213,9 @@ def d : Der [] (.tm (.lam .unit .unit .star) (.pi .unit .unit)) :=
 #eval IO.println (Print.full [] (proof d).pf)
 ```
 
-The command `lake env lean My.lean` prints the ZFC proof twice. The function
-`Print.summary` prints the main proof and the statements of the lemmas that it uses, and
-`Print.full` prints the proofs of all lemmas as well. Even for this derivation the full
+The command `lake env lean My.lean` prints the [ZFC proof](TTinZFC/Thm.lean#L236) twice. The function
+[`Print.summary`](TTinZFC/Print.lean#L387) prints the main proof and the statements of the
+lemmas that it uses, and [`Print.full`](TTinZFC/Print.lean#L410) prints the proofs of all lemmas as well. Even for this derivation the full
 proof has more than 2000 lines. A derivation has to be written out rule by rule, because
 the project contains no type checker.
 
@@ -250,7 +269,8 @@ The project needs Lean 4.37.0 and has no other dependencies. Run `lake build`. I
 about 3 GB of memory. The file [DETAILS.md](DETAILS.md) describes the source files and
 lists the definitions to read in order to trust the theorem.
 
-The largest example, `isZero 0 ≡ tt`, is checked in the separate target `LargeExamples`.
+The largest example, [`isZero 0 ≡ tt`](TTinZFC/ModelExamples.lean#L280), is checked in the
+separate target [`LargeExamples`](LargeExamples.lean).
 Run `lake build LargeExamples` after `lake build`. It needs about 6 GB of memory and
 several minutes.
 
