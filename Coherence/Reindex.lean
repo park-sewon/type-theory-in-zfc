@@ -89,6 +89,19 @@ def abortStep (σ : C.Hom Y X) {T : M.Ty X} {T' : M.Ty Y} (eT : M.TyEq T' (M.sub
 def starStep (σ : C.Hom Y X) : TmH M (S.star Y) (M.subTm (S.star X) σ) :=
   TmH.symm (TmH.trans (TmH.symm (TmH.conv (S.Unit_sub σ) _)) (TmH.ofEq (S.unit_eta _)))
 
+/-- `ite` along `σ`. -/
+def iteStep (σ : C.Hom Y X) {T : M.Ty (M.ext X (S.Bool X))} {T' : M.Ty (M.ext Y (S.Bool Y))}
+    (eT : M.TyEq T' (M.subTy T (liftE σ (M.tySymm (S.Bool_sub σ))))) {c : M.Tm X (S.Bool X)}
+    {c' : M.Tm Y (S.Bool Y)} {t : M.Tm X (M.subTy T (sec M (S.tt X)))}
+    {t' : M.Tm Y (M.subTy T' (sec M (S.tt Y)))} {e : M.Tm X (M.subTy T (sec M (S.ff X)))}
+    {e' : M.Tm Y (M.subTy T' (sec M (S.ff Y)))} (hc : TmH M c' (M.subTm c σ))
+    (ht : TmH M t' (M.subTm t σ)) (he : TmH M e' (M.subTm e σ)) :
+    TmH M (S.ite T' c' t' e') (M.subTm (S.ite T c t e) σ) :=
+  TmH.trans
+    (S.ite_congr eT (M.tmRefl c') (TmH.symm (TmH.conv (tySub eT _) t'))
+      (TmH.symm (TmH.conv (tySub eT _) e')))
+    (S.ite_sub σ hc (TmH.trans (TmH.conv _ _) ht) (TmH.trans (TmH.conv _ _) he))
+
 /-- `El` along `σ`: an interpretation as a term of `U`, reindexed, decodes to the reindexed
 type. -/
 def elStep (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} (x : (F.el S).Carrier) (y : G.Carrier)
@@ -187,12 +200,32 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
   | .unit, _, _, σ, _, _, _, _ =>
     (fun _ => ⟨⟨⟩, TmH.symm (S.unitU_sub σ)⟩, fun _ => ⟨.inl ⟨⟩, M.tySymm (S.Unit_sub σ)⟩)
   | .star, _, _, σ, _, _, _, _ => (fun _ => ⟨⟨⟩, starStep S σ⟩, fun x => x.elim)
+  | .bool, _, _, σ, _, _, _, _ =>
+    (fun _ => ⟨⟨⟩, TmH.symm (S.boolU_sub σ)⟩, fun _ => ⟨.inl ⟨⟩, M.tySymm (S.Bool_sub σ)⟩)
+  | .tt, _, _, σ, _, _, _, _ => (fun _ => ⟨⟨⟩, TmH.symm (S.tt_sub σ)⟩, fun x => x.elim)
+  | .ff, _, _, σ, _, _, _, _ => (fun _ => ⟨⟨⟩, TmH.symm (S.ff_sub σ)⟩, fun x => x.elim)
+  | .ite C c t e, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let E := M.tySymm (S.Bool_sub σ)
+      let h' := K.up h E
+      let rC := RTy.full S _ (reindexK K C _ _ _ _ h').1 (reindexK K C _ _ _ _ h').2 x.C
+      let rc := (reindexK K c σ s ρ ρ' h).1 x.c
+      let rt := (reindexK K t σ s ρ ρ' h).1 x.t
+      let re := (reindexK K e σ s ρ ρ' h).1 x.e
+      let ec := M.tyTrans rc.2.1 (M.tyTrans (tySub x.ec σ) (S.Bool_sub σ))
+      let et := M.tyTrans rt.2.1
+        (M.tyTrans (tySub x.et σ) (secStepTy σ E rC.2 (TmH.symm (S.tt_sub σ))))
+      let ee := M.tyTrans re.2.1
+        (M.tyTrans (tySub x.ee σ) (secStepTy σ E rC.2 (TmH.symm (S.ff_sub σ))))
+      ⟨⟨rC.1, rc.1, ec, rt.1, et, re.1, ee⟩,
+        iteStep S σ rC.2 (TmH.convSub ec x.ec rc.2) (TmH.convSub et x.et rt.2)
+          (TmH.convSub ee x.ee re.2)⟩,
+     fun x => x.elim)
   | .prop, _, _, _, _, _, _, _
-  | .bool, _, _, _, _, _, _, _ | .sig _ _, _, _, _, _, _, _, _ | .id _ _ _, _, _, _, _, _, _, _
+  | .sig _ _, _, _, _, _, _, _, _ | .id _ _ _, _, _, _, _, _, _, _
   | .pair _ _ _ _, _, _, _, _, _, _, _ | .fst _ _ _, _, _, _, _, _, _, _
   | .snd _ _ _, _, _, _, _, _, _, _ | .refl _ _, _, _, _, _, _, _, _
-  | .tt, _, _, _, _, _, _, _ | .ff, _, _, _, _, _, _, _
-  | .ite _ _ _ _, _, _, _, _, _, _, _ | .plift _, _, _, _, _, _, _, _
+  | .plift _, _, _, _, _, _, _, _
   | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _
   | .allE _ _ _ _, _, _, _, _, _, _, _ | .exf _, _, _, _, _, _, _, _
   | .W _ _, _, _, _, _, _, _, _ | .sup _ _ _ _, _, _, _, _, _, _, _

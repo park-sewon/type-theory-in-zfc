@@ -56,6 +56,12 @@ def unitView {X : C.Obj} {ρ : Env M X} :
   | .inl _ => M.tyRefl _
   | .inr y => M.tyTrans (elConv S y.2) (S.El_unit X)
 
+/-- The interpretations of `2` as a type are `2`. -/
+def boolView {X : C.Obj} {ρ : Env M X} :
+    (y : (ITy S .bool X ρ).Carrier) → M.TyEq ((ITy S .bool X ρ).ty y) (S.Bool X)
+  | .inl _ => M.tyRefl _
+  | .inr y => M.tyTrans (elConv S y.2) (S.El_bool X)
+
 /-- The section of an interpretation of `a` interprets the substitution `a, 0, 1, …`. -/
 def Interprets.single {X : C.Obj} {ρ : Env M X} {a : Raw} (xa : (ITm S a X ρ).Carrier)
     {A : M.Ty X} (E : M.TyEq ((ITm S a X ρ).ty xa) A) :
@@ -102,6 +108,25 @@ of `Γ`. -/
 abbrev SoundG (Γ : List Raw) (j : J) : Type w' :=
   (ctxI S Γ).1 × ((c : (ctxI S Γ).1) → JI S (ob S c) (en S c) j)
 
+
+/-- A type equal to an interpretation of `B[a]` is equal to `B[a]` for given interpretations of
+`B` and `a`. -/
+def instTy {X : C.Obj} {ρ : Env M X} {A : M.Ty X} {B a : Raw}
+    (yB : (ITy S B (M.ext X A) (ρ.ext A)).Carrier) (xa : (ITm S a X ρ).Carrier)
+    (ea : M.TyEq ((ITm S a X ρ).ty xa) A) {T : M.Ty X} (y : (ITy S (B.inst a) X ρ).Carrier)
+    (e : M.TyEq T ((ITy S (B.inst a) X ρ).ty y)) :
+    M.TyEq T (M.subTy ((ITy S B _ _).ty yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa)))) :=
+  let r := (reindexing S _ _ (Interprets.single S xa ea) B).2 yB
+  M.tyTrans e (M.tyTrans (cohTy S (B.inst a) r.1 y) r.2)
+
+/-- `B[tt]` and `B[ff]`, for `B` over `X.2`. -/
+def caseTy {X : C.Obj} {ρ : Env M X} {B k : Raw} (b : M.Tm X (S.Bool X))
+    (hk : (x : (ITm S k X ρ).Carrier) → TmH M ((ITm S k X ρ).tm x) b)
+    (xk : (ITm S k X ρ).Carrier) (ek : M.TyEq ((ITm S k X ρ).ty xk) (S.Bool X))
+    (yB : (ITy S B _ (ρ.ext (S.Bool X))).Carrier) {T : M.Ty X} (y : (ITy S (B.inst k) X ρ).Carrier)
+    (e : M.TyEq T ((ITy S (B.inst k) X ρ).ty y)) :
+    M.TyEq T (M.subTy ((ITy S B _ _).ty yB) (sec M b)) :=
+  M.tyTrans (instTy S yB xk ek y e) (tyHom _ (secCongr (TmH.convL ek (hk xk))))
 
 /-! ## The rules
 
@@ -370,6 +395,82 @@ def unitEta {Γ t} (rt : SoundG S Γ (.tm t .unit)) : SoundG S Γ (.eqtm t .star
     let ⟨xt, yt, et⟩ := rt.2 c
     let e := M.tyTrans et (unitView S yt)
     ⟨xt, ⟨⟩, yt, et, TmH.trans (TmH.symm (TmH.conv e _)) (TmH.ofEq (S.unit_eta _))⟩)
+
+/-! ### 2 -/
+
+def bool : SoundG S [] (.tm .bool .univ) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def tt : SoundG S [] (.tm .tt .bool) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def ff : SoundG S [] (.tm .ff .bool) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+/-- `C[tt]`, for the direct interpretation of `2` in the context. -/
+abbrev ttTy {X : C.Obj} {ρ : Env M X} {C : Raw} (yC : (ITy S C _ (ρ.ext (S.Bool X))).Carrier)
+    {T : M.Ty X} (y : (ITy S (C.inst .tt) X ρ).Carrier) (e : M.TyEq T ((ITy S _ X ρ).ty y)) :=
+  caseTy S (B := C) (k := .tt) (S.tt X) (fun _ => TmH.refl _) ⟨⟩ (M.tyRefl _) yC y e
+
+/-- `C[ff]`, for the direct interpretation of `2` in the context. -/
+abbrev ffTy {X : C.Obj} {ρ : Env M X} {C : Raw} (yC : (ITy S C _ (ρ.ext (S.Bool X))).Carrier)
+    {T : M.Ty X} (y : (ITy S (C.inst .ff) X ρ).Carrier) (e : M.TyEq T ((ITy S _ X ρ).ty y)) :=
+  caseTy S (B := C) (k := .ff) (S.ff X) (fun _ => TmH.refl _) ⟨⟩ (M.tyRefl _) yC y e
+
+def ite {Γ C c t e} (rC : SoundG S (.bool :: Γ) (.ty C)) (rc : SoundG S Γ (.tm c .bool))
+    (rt : SoundG S Γ (.tm t (C.inst .tt))) (re : SoundG S Γ (.tm e (C.inst .ff))) :
+    SoundG S Γ (.tm (.ite C c t e) (C.inst c)) :=
+  (rc.1, fun γ =>
+    let yC := rC.2 ⟨γ, .inl ⟨⟩⟩
+    let ⟨xc, yc, ec⟩ := rc.2 γ
+    let ec' := M.tyTrans ec (boolView S yc)
+    let ⟨xt, yt, et⟩ := rt.2 γ
+    let ⟨xe, ye, ee⟩ := re.2 γ
+    let r := (reindexing S _ _ (Interprets.single S xc ec') C).2 yC
+    ⟨⟨yC, xc, ec', xt, ttTy S yC yt et, xe, ffTy S yC ye ee⟩, r.1, M.tySymm r.2⟩)
+
+def iteEq {Γ C C' c c' t t' e e'} (rC : SoundG S (.bool :: Γ) (.eqty C C'))
+    (rc : SoundG S Γ (.eqtm c c' .bool)) (rt : SoundG S Γ (.eqtm t t' (C.inst .tt)))
+    (re : SoundG S Γ (.eqtm e e' (C.inst .ff))) :
+    SoundG S Γ (.eqtm (.ite C c t e) (.ite C' c' t' e') (C.inst c)) :=
+  (rc.1, fun γ =>
+    let ⟨yC, yC', eC⟩ := rC.2 ⟨γ, .inl ⟨⟩⟩
+    let ⟨xc, xc', zc, ec, hc⟩ := rc.2 γ
+    let ⟨xt, xt', zt, et, ht⟩ := rt.2 γ
+    let ⟨xe, xe', ze, ee, he⟩ := re.2 γ
+    let ec1 := M.tyTrans ec (boolView S zc)
+    let ec2 := M.tyTrans (M.tySymm hc.1) ec1
+    let et1 := ttTy S yC zt et
+    let et2 := M.tyTrans (M.tySymm ht.1) (M.tyTrans et1 (tySub eC _))
+    let ee1 := ffTy S yC ze ee
+    let ee2 := M.tyTrans (M.tySymm he.1) (M.tyTrans ee1 (tySub eC _))
+    let r := (reindexing S _ _ (Interprets.single S xc ec1) C).2 yC
+    ⟨⟨yC, xc, ec1, xt, et1, xe, ee1⟩, ⟨yC', xc', ec2, xt', et2, xe', ee2⟩, r.1, M.tySymm r.2,
+      S.ite_congr eC (TmH.toEq (TmH.convL ec1 (TmH.convR ec2 hc)))
+        (TmH.convL et1 (TmH.convR et2 ht)) (TmH.convL ee1 (TmH.convR ee2 he))⟩)
+
+def iteT {Γ C t e} (rC : SoundG S (.bool :: Γ) (.ty C)) (rt : SoundG S Γ (.tm t (C.inst .tt)))
+    (re : SoundG S Γ (.tm e (C.inst .ff))) :
+    SoundG S Γ (.eqtm (.ite C .tt t e) t (C.inst .tt)) :=
+  (rt.1, fun γ =>
+    let yC := rC.2 ⟨γ, .inl ⟨⟩⟩
+    let ⟨xt, yt, et⟩ := rt.2 γ
+    let ⟨xe, ye, ee⟩ := re.2 γ
+    let et' := ttTy S yC yt et
+    ⟨⟨yC, ⟨⟩, M.tyRefl _, xt, et', xe, ffTy S yC ye ee⟩, xt, yt,
+      M.tyTrans (tyHom _ (secCongr (TmH.conv _ _))) (M.tyTrans (M.tySymm et') et),
+      TmH.trans (S.ite_congr (M.tyRefl _) (TmH.toEq (TmH.conv _ _)) (TmH.refl _) (TmH.refl _))
+        (TmH.trans (TmH.ofEq (S.ite_tt _ _ _)) (TmH.conv _ _))⟩)
+
+def iteF {Γ C t e} (rC : SoundG S (.bool :: Γ) (.ty C)) (rt : SoundG S Γ (.tm t (C.inst .tt)))
+    (re : SoundG S Γ (.tm e (C.inst .ff))) :
+    SoundG S Γ (.eqtm (.ite C .ff t e) e (C.inst .ff)) :=
+  (rt.1, fun γ =>
+    let yC := rC.2 ⟨γ, .inl ⟨⟩⟩
+    let ⟨xt, yt, et⟩ := rt.2 γ
+    let ⟨xe, ye, ee⟩ := re.2 γ
+    let ee' := ffTy S yC ye ee
+    ⟨⟨yC, ⟨⟩, M.tyRefl _, xt, ttTy S yC yt et, xe, ee'⟩, xe, ye,
+      M.tyTrans (tyHom _ (secCongr (TmH.conv _ _))) (M.tyTrans (M.tySymm ee') ee),
+      TmH.trans (S.ite_congr (M.tyRefl _) (TmH.toEq (TmH.conv _ _)) (TmH.refl _) (TmH.refl _))
+        (TmH.trans (TmH.ofEq (S.ite_ff _ _ _)) (TmH.conv _ _))⟩)
 
 end Sound
 

@@ -108,11 +108,26 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
   | .star, X, Y, σ, ρ, ρ', _ =>
     let c : CTm σ (ITm S .star X ρ) (ITm S .star Y ρ') := fun _ _ => starStep S σ
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .bool, X, Y, σ, _, _, _ =>
+    cohCode S σ (S.Bool_sub σ) (S.boolU_sub σ) (S.El_bool X) (S.El_bool Y)
+  | .tt, X, Y, σ, ρ, ρ', _ =>
+    let c : CTm σ (ITm S .tt X ρ) (ITm S .tt Y ρ') := fun _ _ => TmH.symm (S.tt_sub σ)
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .ff, X, Y, σ, ρ, ρ', _ =>
+    let c : CTm σ (ITm S .ff X ρ) (ITm S .ff Y ρ') := fun _ _ => TmH.symm (S.ff_sub σ)
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .ite C c t e, X, Y, σ, ρ, ρ', R =>
+    let E := M.tySymm (S.Bool_sub σ)
+    let k : CTm σ (ITm S (.ite C c t e) X ρ) (ITm S (.ite C c t e) Y ρ') := fun x y =>
+      iteStep S σ ((coh C _ _ _ (R.up E)).2 x.C y.C)
+        (TmH.convSub y.ec x.ec ((coh c σ ρ ρ' R).1 x.c y.c))
+        (TmH.convSub y.et x.et ((coh t σ ρ ρ' R).1 x.t y.t))
+        (TmH.convSub y.ee x.ee ((coh e σ ρ ρ' R).1 x.e y.e))
+    (k, CTy.full S σ k (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
   | .prop, _, _, σ, _, _, _
-  | .bool, _, _, σ, _, _, _ | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
+  | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
   | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
   | .refl _ _, _, _, σ, _, _, _
-  | .tt, _, _, σ, _, _, _ | .ff, _, _, σ, _, _, _ | .ite _ _ _ _, _, _, σ, _, _, _
   | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
   | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
   | .sup _ _ _ _, _, _, σ, _, _, _ | .wrec _ _ _ _ _, _, _, σ, _, _, _ =>

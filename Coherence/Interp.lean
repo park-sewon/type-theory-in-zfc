@@ -162,6 +162,23 @@ def abortFam {X : C.Obj} (FC : TyFam M X) (Ft : TmFam M X) : TmFam M X where
   ty c := FC.ty c.C
   tm c := S.abort (FC.ty c.C) (M.conv c.et (Ft.tm c.t))
 
+/-- An interpretation of `ite C c t e`: `C` as a type over `X.2`, and `c`, `t` and `e` with
+equalities of their types with `2`, `C[tt]` and `C[ff]`. -/
+structure IteC {X : C.Obj} (FC : TyFam M (M.ext X (S.Bool X))) (Fc Ft Fe : TmFam M X) :
+    Type w' where
+  C : FC.Carrier
+  c : Fc.Carrier
+  ec : M.TyEq (Fc.ty c) (S.Bool X)
+  t : Ft.Carrier
+  et : M.TyEq (Ft.ty t) (M.subTy (FC.ty C) (sec M (S.tt X)))
+  e : Fe.Carrier
+  ee : M.TyEq (Fe.ty e) (M.subTy (FC.ty C) (sec M (S.ff X)))
+
+def iteFam {X : C.Obj} (FC : TyFam M (M.ext X (S.Bool X))) (Fc Ft Fe : TmFam M X) : TmFam M X where
+  Carrier := IteC S FC Fc Ft Fe
+  ty c := M.subTy (FC.ty c.C) (sec M (M.conv c.ec (Fc.tm c.c)))
+  tm c := S.ite (FC.ty c.C) (M.conv c.ec (Fc.tm c.c)) (M.conv c.et (Ft.tm c.t)) (M.conv c.ee (Fe.tm c.e))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
@@ -184,10 +201,16 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
   | .abort C t, X, ρ => (abortFam S (full S (interp C X ρ)) (interp t X ρ).1, emptyTy X)
   | .unit, X, _ => (cstTm (S.U X) (S.unitU X), cstTy (S.Unit X))
   | .star, X, _ => (cstTm (S.Unit X) (S.star X), emptyTy X)
-  | .prop, X, _ | .bool, X, _ | .sig _ _, X, _
+  | .bool, X, _ => (cstTm (S.U X) (S.boolU X), cstTy (S.Bool X))
+  | .tt, X, _ => (cstTm (S.Bool X) (S.tt X), emptyTy X)
+  | .ff, X, _ => (cstTm (S.Bool X) (S.ff X), emptyTy X)
+  | .ite C c t e, X, ρ =>
+    (iteFam S (full S (interp C _ (ρ.ext (S.Bool X)))) (interp c X ρ).1 (interp t X ρ).1
+      (interp e X ρ).1, emptyTy X)
+  | .prop, X, _ | .sig _ _, X, _
   | .id _ _ _, X, _ | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
-  | .refl _ _, X, _ | .tt, X, _ | .ff, X, _
-  | .ite _ _ _ _, X, _ | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
+  | .refl _ _, X, _
+  | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
   | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
 

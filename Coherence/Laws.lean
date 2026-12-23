@@ -410,6 +410,23 @@ def cstSec {X : C.Obj} (T : M.Ty X) {D : M.Ty X} (a : M.Tm X D) :
     M.TyEq (M.subTy (M.subTy T (M.p D)) (sec M a)) T :=
   M.tyTrans (subSubHom T _ _ (sec_p a)) (M.subTy_id T)
 
+/-- `⟨id, a⟩ ∘ σ = σ.A ∘ ⟨id, a'⟩` for `a' = a[σ]`. -/
+def secStep (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
+    {a : M.Tm X A} {a' : M.Tm Y A'} (ha : TmH M a' (M.subTm a σ)) :
+    C.Eq (C.comp (sec M a) σ) (C.comp (liftE σ E) (sec M a')) :=
+  homExt
+    (C.trans (pComp (sec_p a) σ) (C.trans (C.id_comp σ) (C.symm (C.trans (pComp (liftE_p σ E) _)
+      (C.trans (C.symm (C.assoc _ _ _)) (C.trans (C.comp_congr (C.refl σ) (sec_p a')) (C.comp_id σ)))))))
+    (TmH.trans (qComp (sec_q a) σ)
+      (TmH.symm (TmH.trans (qComp (liftE_q σ E) _) (TmH.trans (sec_q a') ha))))
+
+/-- `T[a][σ] = T'[a']` for `T' = T[σ.A]` and `a' = a[σ]`. -/
+def secStepTy (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
+    {T : M.Ty (M.ext X A)} {T' : M.Ty (M.ext Y A')} (eT : M.TyEq T' (M.subTy T (liftE σ E)))
+    {a : M.Tm X A} {a' : M.Tm Y A'} (ha : TmH M a' (M.subTm a σ)) :
+    M.TyEq (M.subTy (M.subTy T (sec M a)) σ) (M.subTy T' (sec M a')) :=
+  M.tyTrans (subSubHom T _ σ (secStep σ E ha)) (M.tySymm (M.tyTrans (tySub eT _) (subSub T _ _)))
+
 /-- Liftings along a commuting square `ρ ∘ τ = σ ∘ ρ'`: `σ.A ∘ ρ'.A' = ρ.A ∘ τ.A[ρ]`. -/
 def liftSquare {X Y Z Z' : C.Obj} {σ : C.Hom Y X} {ρ : C.Hom Z X} {ρ' : C.Hom Z' Y}
     {τ : C.Hom Z' Z} (hsq : C.Eq (C.comp ρ τ) (C.comp σ ρ')) {A : M.Ty X} {A' : M.Ty Y}
