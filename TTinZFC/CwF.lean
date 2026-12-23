@@ -31,13 +31,20 @@ abbrev IntoT (X t A : Fml) : Type := IntoTC (In X) t A
 
 /-- A type over `Γ`: a formula that defines a set for each `γ ∈ Γ`. -/
 structure Ty (Γ : Obj) where
+  /-- The formula `A⟨γ, y, u⟩`. -/
   fml : Fml
+  /-- A ZFC proof of existence and uniqueness: for each `γ ∈ Γ`, exactly one `y` satisfies
+  `A⟨γ, y, u⟩`. -/
   ex : Fun Γ.fml fml
 
 /-- A term of `A`: a formula that defines an element of `A(γ)` for each `γ ∈ Γ`. -/
 structure Tm (Γ : Obj) (A : Ty Γ) where
+  /-- The formula `t⟨γ, y, u⟩`. -/
   fml : Fml
+  /-- A ZFC proof of existence and uniqueness: for each `γ ∈ Γ`, exactly one `y` satisfies
+  `t⟨γ, y, u⟩`. -/
   ex : Fun Γ.fml fml
+  /-- A ZFC proof that the value at `γ` is an element of `A(γ)`. -/
   mem : IntoT Γ.fml fml A.fml
 
 variable {X P Q : Fml} {σ σ' τ t t' a a' A A' : Fml}

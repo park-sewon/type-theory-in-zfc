@@ -1,5 +1,8 @@
 /-!
-# First-order logic of one binary relation, with equality
+# First-order logic in the language of set theory
+
+This file defines first-order logic in the language with the relations `∈` and `=`. The axioms of
+ZFC are in `ZFC.lean`.
 
 Formulas are de Bruijn. The only terms are variables, so substitution is renaming.
 Contents: syntax, Tarski semantics, natural deduction, its soundness, and admissible rules.

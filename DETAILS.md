@@ -11,8 +11,8 @@ Lean checks the proofs, so to trust the theorem one reads only the definitions i
 
 ZFC and its proofs:
 
-- [`Fml`](TTinZFC/FOL.lean#L15), the formulas, with de Bruijn variables;
-- [`Prf`](TTinZFC/FOL.lean#L121), natural deduction;
+- [`Fml`](TTinZFC/FOL.lean#L18), the formulas, with de Bruijn variables;
+- [`Prf`](TTinZFC/FOL.lean#L124), natural deduction;
 - [`ZFC`](TTinZFC/ZFC.lean#L110), the axioms;
 - [`fGU`](TTinZFC/ZFC.lean#L130), the formula `GU(U)`: `U` is a Grothendieck universe with an
   infinite element. The formula `judg` writes it [`GUf`](TTinZFC/Lib.lean#L28)`⟨u⟩`, which is
@@ -21,14 +21,17 @@ ZFC and its proofs:
 To check that the axioms and `GU` say what they should, read
 [`zfc_iff`](TTinZFC/ZFC.lean#L195) and [`sat_fGU`](TTinZFC/ZFC.lean#L175), which
 state what the axioms and `fGU` mean in a structure, and the soundness of natural deduction,
-[`Prf.sound`](TTinZFC/FOL.lean#L138). They are not an interpretation of the type theory,
+[`Prf.sound`](TTinZFC/FOL.lean#L141). They are not an interpretation of the type theory,
 and nothing else uses them.
 
 The type theory:
 
 - [`Tm`](TTinZFC/TT.lean#L15), the raw terms;
 - [`J`](TTinZFC/TT.lean#L95), the judgements;
-- [`Der`](TTinZFC/TT.lean#L106), the derivations.
+- [`Der`](TTinZFC/TT.lean#L113), the derivations;
+- [`Ctx`](TTinZFC/TT.lean#L229), the well-formed contexts. The theorem
+  [`Der.ctx`](TTinZFC/TT.lean#L236) says that the context of a derivable judgement is well
+  formed.
 
 The formula of a judgement:
 
@@ -38,11 +41,11 @@ The formula of a judgement:
 - [`In`](TTinZFC/Cat.lean#L24) and [`InT`](TTinZFC/CwF.lean#L24), membership in a set and in a
   family of sets given by formulas;
 - the formulas from which `den` and `ctx` are built: [`compF`](TTinZFC/Cat.lean#L53),
-  [`extF`](TTinZFC/CwF.lean#L96), [`pF`](TTinZFC/CwF.lean#L161),
-  [`qF`](TTinZFC/CwF.lean#L163), [`constF`](TTinZFC/CwF.lean#L600),
-  [`UF`](TTinZFC/CwF.lean#L618), [`EmpF`](TTinZFC/CwF.lean#L620),
-  [`OneF`](TTinZFC/CwF.lean#L622), [`BotF`](TTinZFC/CwF.lean#L624),
-  [`pairF`](TTinZFC/CwF.lean#L165), [`lamF`](TTinZFC/CwF.lean#L498),
+  [`extF`](TTinZFC/CwF.lean#L103), [`pF`](TTinZFC/CwF.lean#L168),
+  [`qF`](TTinZFC/CwF.lean#L170), [`constF`](TTinZFC/CwF.lean#L607),
+  [`UF`](TTinZFC/CwF.lean#L625), [`EmpF`](TTinZFC/CwF.lean#L627),
+  [`OneF`](TTinZFC/CwF.lean#L629), [`BotF`](TTinZFC/CwF.lean#L631),
+  [`pairF`](TTinZFC/CwF.lean#L172), [`lamF`](TTinZFC/CwF.lean#L505),
   [`varF`](TTinZFC/Model.lean#L34), [`piF`](TTinZFC/Pi.lean#L22),
   [`appF`](TTinZFC/Pi.lean#L26), [`IdOp`](TTinZFC/Id.lean#L17),
   [`BoolF`](TTinZFC/Bool.lean#L17), [`IteF`](TTinZFC/Bool.lean#L20),
@@ -66,8 +69,12 @@ The formula of a judgement:
   [`ValT`](TTinZFC/Trees.lean#L942) is given by an attempt
   [`AttT`](TTinZFC/Trees.lean#L936).
 
-For [`consistency`](TTinZFC/Model.lean#L910), read also
-[`ZFCU`](TTinZFC/Model.lean#L907), ZFC with the axiom `∃U. GU(U)`.
+The theorem [`interpretation_ctx`](TTinZFC/Model.lean#L880) says that ZFC proves
+that `⟦Γ⟧` defines exactly one set, for the context `Γ` of a derivation. Its statement uses only
+`ctx` and `GUf`.
+
+For [`consistency`](TTinZFC/Model.lean#L915), read also
+[`ZFCU`](TTinZFC/Model.lean#L912), ZFC with the axiom `∃U. GU(U)`.
 
 To trust that [`Model.proof`](TTinZFC/Model.lean#L868) computes a ZFC proof, and not only that
 one exists, read the proof terms [`Pf`](TTinZFC/Proof.lean#L112) and the checker
@@ -85,14 +92,14 @@ in the top directory, imports `ModelExamples.lean`.
 |---|---|
 | [`FOL.lean`](TTinZFC/FOL.lean) | formulas, natural deduction, its soundness, and admissible rules |
 | [`ZFC.lean`](TTinZFC/ZFC.lean) | the axioms of ZFC, `GU`, and what they mean in a structure (`zfc_iff`, `sat_fGU`) |
-| [`TT.lean`](TTinZFC/TT.lean) | raw terms, renaming and substitution, and derivations `Der Γ j` |
+| [`TT.lean`](TTinZFC/TT.lean) | raw terms, renaming and substitution, derivations `Der Γ j`, and well-formed contexts (`Ctx`, `Der.ctx`) |
 | [`Proof.lean`](TTinZFC/Proof.lean) | ZFC proofs as data: proof terms `Pf` with named lemmas, the checker `check`, and `check_sound` |
 | [`SimpAttr.lean`](TTinZFC/SimpAttr.lean) | the simp set `zsimp` |
 | [`Thm.lean`](TTinZFC/Thm.lean) | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
 | [`Tactic.lean`](TTinZFC/Tactic.lean) | tactics that build a `Thm`, with variables and hypotheses bound by name |
 | [`Lib.lean`](TTinZFC/Lib.lean) | a library of ZFC theorems: `∅`, `{∅}`, `{∅, {∅}}`, pairs and their projections, `A × B`, `ω`, the image and the graph of a definable function, sets of functions, and the closure of a universe `U` under subsets of its elements, pairs, unions, power sets, products and sets of functions, with `ω ∈ U` |
 | [`Struct.lean`](TTinZFC/Struct.lean) | categories with families, abstractly (no ZFC): a category whose homs carry an equivalence (`ECat`), and a CwF over it (`ECwF`), with all laws and congruences up to the equivalences |
-| [`Cat.lean`](TTinZFC/Cat.lean) | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
+| [`Cat.lean`](TTinZFC/Cat.lean) | the category of definable sets in ZFC: the objects are the definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
 | [`CwF.lean`](TTinZFC/CwF.lean) | the CwF on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1`; the instances `setsCat : ECat` and `sets : ECwF setsCat` |
 | [`Pi.lean`](TTinZFC/Pi.lean) | `Π` in the CwF: `Π(γ)` is the set of functions `f` on `A(γ)` with `f(x) ∈ B(⟨γ, x⟩)`, `λ` is a graph, `app` is application; β, η, congruence, stability under reindexing |
 | [`Id.lean`](TTinZFC/Id.lean) | `Id` in the CwF: `Id(γ) = {z ∈ {∅} \| a(γ) = b(γ)}`, `refl = ∅`; reflection, UIP, `Id ∈ U` |
@@ -101,7 +108,7 @@ in the top directory, imports `ModelExamples.lean`.
 | [`Prop.lean`](TTinZFC/Prop.lean) | `Prop = {∅, {∅}}` in the CwF, `PLift p = p`, `∀` as a subset of `{∅}`; introduction, elimination, proof irrelevance, `PLift ⊥` empty |
 | [`Trees.lean`](TTinZFC/Trees.lean) | well-founded trees in ZFC, as sets of paths: the set of trees, closure under `sup`, injectivity of `sup`, induction, and existence and uniqueness of the function defined by recursion |
 | [`W.lean`](TTinZFC/W.lean) | `W` in the CwF: the set of trees of the family `λ(γ) = {⟨a, B(⟨γ, a⟩)⟩ \| a ∈ A(γ)}`, `sup`, and `wrec` as the value of the recursion; its computation rule, congruence and stability under reindexing |
-| [`Model.lean`](TTinZFC/Model.lean) | the interpretation in the CwF: formulas of raw terms and contexts, the renaming and substitution lemmas, the context of the step of `wrec` (`whCtx`), `translate` (into objects, types and terms of `sets`), `judg`, `proof`, `proof_check`, `interpretation`, `noUniverse` and `consistency` |
+| [`Model.lean`](TTinZFC/Model.lean) | the interpretation in the CwF: formulas of raw terms and contexts, the renaming and substitution lemmas, the context of the step of `wrec` (`whCtx`), `translate` (into objects, types and terms of `sets`), `judg`, `proof`, `proof_check`, `interpretation`, `interpretation_ctx`, `noUniverse` and `consistency` |
 | [`Print.lean`](TTinZFC/Print.lean) | printing ZFC proofs, with lemmas and abbreviations: in full (`full`), as the lemmas used and the main proof (`summary`), or with chains of eliminations collapsed and chosen lemmas proved (`readable`) |
 | [`ModelExamples.lean`](TTinZFC/ModelExamples.lean) | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η, the polymorphic identity, symmetry of `Id`, transport, `Id 2 tt ff → 0`, `A → A : Type`, the first projection, `snd ⟨⋆, ⋆⟩ ≡ ⋆` and η for `Σ`, `∀p:Prop. p → p` with a proof, `PLift ⊥ → 0`, and `ℕ` as a W-type with zero, successor and `isZero 0 ≡ tt`: translated and checked, except transport and `isZero 0 ≡ tt`; the substitution lemma for `(λy:1. x)[⋆/x]`, the library, and the laws of the category and of the CwF at `{∅}`, checked; the printed proofs; the axioms used |
 | [`LargeExamples.lean`](LargeExamples.lean) | the proofs of transport and `isZero 0 ≡ tt`, translated and checked; the separate target `LargeExamples`, not built by `lake build`, which needs about 8.5 GB of memory |
@@ -109,25 +116,25 @@ in the top directory, imports `ModelExamples.lean`.
 ## Rules
 
 The function [`translate`](TTinZFC/Model.lean#L390) interprets each rule of
-[`Der`](TTinZFC/TT.lean#L106) as follows. An equality of types or of terms is a ZFC proof that
+[`Der`](TTinZFC/TT.lean#L113) as follows. An equality of types or of terms is a ZFC proof that
 two formulas have the same values, and `FEq.refl`, `FEq.symm` and `FEq.trans` are reflexivity,
 symmetry and transitivity of this equality.
 
 | Rule | CwF operation |
 |---|---|
-| `var` | the variable [`q`](TTinZFC/CwF.lean#L259) of the extension [`ext`](TTinZFC/CwF.lean#L253), with the type reindexed along [`p`](TTinZFC/CwF.lean#L258) and the [weakening lemma](TTinZFC/Model.lean#L184) |
-| `wk` | reindexing along [`p`](TTinZFC/CwF.lean#L258), with the [weakening lemma](TTinZFC/Model.lean#L184) |
+| `var` | the variable [`q`](TTinZFC/CwF.lean#L266) of the extension [`ext`](TTinZFC/CwF.lean#L260), with the type reindexed along [`p`](TTinZFC/CwF.lean#L265) and the [weakening lemma](TTinZFC/Model.lean#L184) |
+| `wk` | reindexing along [`p`](TTinZFC/CwF.lean#L265), with the [weakening lemma](TTinZFC/Model.lean#L184) |
 | `sub` | reindexing along [`⟨id, a⟩`](TTinZFC/Model.lean#L324), with the [substitution lemma](TTinZFC/Model.lean#L195) |
 | `rflTy`, `symTy`, `trTy`, `rfl`, `sym`, `tr` | `FEq.refl`, `FEq.symm`, `FEq.trans` |
-| `conv`, `convEq` | the conversion of a term along equal types, [`Tm.conv`](TTinZFC/CwF.lean#L85) |
-| `congTy`, `cong` | reindexing along `⟨id, a⟩` and `⟨id, a'⟩`, which are equal by [`pair_congr`](TTinZFC/CwF.lean#L371) |
-| `univ` | the type [`U`](TTinZFC/CwF.lean#L727), with the value `U` |
-| `el`, `elEq` | [`El`](TTinZFC/CwF.lean#L736): a term of `U` is a type with the same formula |
-| `empty` | [`emptyU`](TTinZFC/CwF.lean#L731): `∅ ∈ U` |
-| `abort` | [`abort`](TTinZFC/CwF.lean#L737): the formula `⊥`, which is a term of any type where `0` has a term |
-| `unit` | [`unitU`](TTinZFC/CwF.lean#L733): `{∅} ∈ U` |
-| `star` | [`star`](TTinZFC/CwF.lean#L734): `∅ ∈ {∅}` |
-| `unitEta` | [`unit_eta`](TTinZFC/CwF.lean#L682): every term of `1` is `⋆` |
+| `conv`, `convEq` | the conversion of a term along equal types, [`Tm.conv`](TTinZFC/CwF.lean#L92) |
+| `congTy`, `cong` | reindexing along `⟨id, a⟩` and `⟨id, a'⟩`, which are equal by [`pair_congr`](TTinZFC/CwF.lean#L378) |
+| `univ` | the type [`U`](TTinZFC/CwF.lean#L734), with the value `U` |
+| `el`, `elEq` | [`El`](TTinZFC/CwF.lean#L743): a term of `U` is a type with the same formula |
+| `empty` | [`emptyU`](TTinZFC/CwF.lean#L738): `∅ ∈ U` |
+| `abort` | [`abort`](TTinZFC/CwF.lean#L744): the formula `⊥`, which is a term of any type where `0` has a term |
+| `unit` | [`unitU`](TTinZFC/CwF.lean#L740): `{∅} ∈ U` |
+| `star` | [`star`](TTinZFC/CwF.lean#L741): `∅ ∈ {∅}` |
+| `unitEta` | [`unit_eta`](TTinZFC/CwF.lean#L689): every term of `1` is `⋆` |
 | `pi` | [`Pi`](TTinZFC/Pi.lean#L851) |
 | `piEq` | [`pi_congr`](TTinZFC/Pi.lean#L280) |
 | `lam` | [`lam`](TTinZFC/Pi.lean#L856) |
@@ -136,9 +143,9 @@ symmetry and transitivity of this equality.
 | `beta` | [`pi_beta`](TTinZFC/Pi.lean#L639), with the [substitution lemma](TTinZFC/Model.lean#L195) for `t[a]` |
 | `eta` | [`pi_eta`](TTinZFC/Pi.lean#L674), with the [weakening lemma](TTinZFC/Model.lean#L184) for `f` |
 | `piU` | [`pi_intoU`](TTinZFC/Pi.lean#L820): `U` is closed under unions of families ([`guUnion`](TTinZFC/Lib.lean#L589)) and sets of functions ([`guFun`](TTinZFC/Lib.lean#L755)) |
-| `id` | [`IdOp`](TTinZFC/Id.lean#L17) composed with `⟨a, b⟩`, a type by [`op_fun`](TTinZFC/CwF.lean#L403) |
+| `id` | [`IdOp`](TTinZFC/Id.lean#L17) composed with `⟨a, b⟩`, a type by [`op_fun`](TTinZFC/CwF.lean#L410) |
 | `idU` | [`id_intoU`](TTinZFC/Id.lean#L70): a subset of `{∅}` is in `U` |
-| `idEq` | [`comp_congrR`](TTinZFC/Cat.lean#L202) and [`pair_congr`](TTinZFC/CwF.lean#L371); the type `A` is not used |
+| `idEq` | [`comp_congrR`](TTinZFC/Cat.lean#L202) and [`pair_congr`](TTinZFC/CwF.lean#L378); the type `A` is not used |
 | `refl` | [`refl_into`](TTinZFC/Id.lean#L86): `∅` is an element of the value of `Id a a` |
 | `reflect` | [`id_reflect`](TTinZFC/Id.lean#L105): an element of `Id(γ)` gives `a(γ) = b(γ)` |
 | `uip` | [`id_uip`](TTinZFC/Id.lean#L126): the only element of `Id(γ)` is `∅` |
@@ -150,7 +157,7 @@ symmetry and transitivity of this equality.
 | `sigEq` | [`lam_congr`](TTinZFC/Pi.lean#L458), composed with `SigOp` |
 | `pair` | [`pair_intoSig`](TTinZFC/Sig.lean#L158), with the [substitution lemma](TTinZFC/Model.lean#L195) for `B[a]` |
 | `fst`, `snd` | [`fst_into`](TTinZFC/Sig.lean#L207), and [`snd_into`](TTinZFC/Sig.lean#L234) with the [substitution lemma](TTinZFC/Model.lean#L195) for `B[fst p]` |
-| `fstB`, `sndB` | [`p_pair`](TTinZFC/CwF.lean#L273), [`q_pair`](TTinZFC/CwF.lean#L294) |
+| `fstB`, `sndB` | [`p_pair`](TTinZFC/CwF.lean#L280), [`q_pair`](TTinZFC/CwF.lean#L301) |
 | `sigEta` | [`sig_eta`](TTinZFC/Sig.lean#L257): every element of `Σ(γ)` is a pair |
 | `prop` | [`PropT.U`](TTinZFC/Prop.lean#L229): `{∅, {∅}} ∈ U` |
 | `plift` | [`prop_intoU`](TTinZFC/Prop.lean#L82): `PLift p` has the formula of `p`, a subset of `{∅}`, so it is in `U` |
@@ -159,7 +166,7 @@ symmetry and transitivity of this equality.
 | `allI` | [`all_intro`](TTinZFC/Prop.lean#L108) |
 | `allE` | [`all_elim`](TTinZFC/Prop.lean#L140), with the [substitution lemma](TTinZFC/Model.lean#L195) for `P[a]` |
 | `irr` | [`prop_irr`](TTinZFC/Prop.lean#L177): the only element of a subset of `{∅}` is `∅` |
-| `exf` | [`abort`](TTinZFC/CwF.lean#L737), as for `abort`, with [`bot_empty`](TTinZFC/Prop.lean#L202): `PLift ⊥` is empty |
+| `exf` | [`abort`](TTinZFC/CwF.lean#L744), as for `abort`, with [`bot_empty`](TTinZFC/Prop.lean#L202): `PLift ⊥` is empty |
 | `W` | [`WT`](TTinZFC/W.lean#L1482): the set of trees exists by [`wEx`](TTinZFC/Trees.lean#L668) |
 | `WU` | [`W_intoU`](TTinZFC/W.lean#L75): `W(γ)` is a subset of `𝒫𝒫(N × M) ∈ U`, for an inductive set `N ∈ U` ([`guInd`](TTinZFC/Lib.lean#L785)) and `M = A(γ) ∪ ⋃_{a ∈ A(γ)} B(⟨γ, a⟩)` |
 | `WEq` | [`lam_congr`](TTinZFC/Pi.lean#L458), composed with `WOp` |
@@ -362,7 +369,7 @@ in `⟦A:Type⟧`) is the universe `U`; in the lemmas, `x0` is `U` and `x1` is `
 The following remarks concern choices in the formalization.
 
 - The metatheory is classical.
-- In the CwF, the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions,
+- In the CwF, the objects are the definable sets, the morphisms the ZFC-definable functions,
   types and terms ZFC-definable families; all laws hold up to ZFC-provable equality (a theorem
   that two formulas have the same values). There are no quotients.
 - The laws of morphisms are stated over a class `P(x)` (a formula), not only over a set: `FunC P f`,

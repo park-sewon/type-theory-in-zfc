@@ -1,73 +1,78 @@
 # Type theory in ZFC
 
-It is well known that type theory has a model in sets. The model is a category
-with families (CwF) over the category of sets, where a set is a set of ZFC. A
-formalization of this model often takes its sets from the proof assistant. In
-Lean, for example, a set can be an element of Mathlib's type `ZFSet`. Soundness
-is then a theorem of Lean about the elements of `ZFSet`, and it does not produce
-a proof in ZFC.
-
-This project carries the interpretation to the end. We define the
-[syntax of a type theory](TTinZFC/TT.lean#L15) and the
-[syntax of ZFC](TTinZFC/FOL.lean#L15) in Lean, and we use Lean as the
-metatheory of both. We then define a
-[computable function](TTinZFC/Model.lean#L868) that takes a derivation of
-`Γ ⊢ t : A` and returns a proof in ZFC that `⟦t⟧` is an element of `⟦A⟧`. The CwF
-is the method. Each of its operations transforms ZFC proofs into ZFC proofs.
+We take Lean as the metatheory and define in it a
+[type theory](TTinZFC/TT.lean#L113) and [ZFC](TTinZFC/ZFC.lean#L110). We then
+define a [category with families](TTinZFC/CwF.lean#L826) (CwF) on the
+[category of definable sets of ZFC](TTinZFC/CwF.lean#L811), and we interpret
+the type theory in this CwF. The operations of the CwF are computable functions
+that transform ZFC proofs into ZFC proofs. The interpretation is therefore a
+[computable function](TTinZFC/Model.lean#L868) that translates a derivation of
+`Γ ⊢ t : A` into a ZFC proof that `⟦t⟧` is an element of `⟦A⟧`.
 
 This is a prototype by Sewon Park. Claude (Anthropic) was used to write the Lean
 code and this documentation. The code has not been fully reviewed by a human.
 
 ## The construction
 
-We define the two theories, then the
-[category of sets of ZFC](TTinZFC/CwF.lean#L804), then
-[a CwF on this category](TTinZFC/CwF.lean#L819), and finally the
-[interpretation of derivations](TTinZFC/Model.lean#L390) in the CwF.
+This section describes each part of the construction and links it to its
+definition in Lean.
 
-**ZFC.** A formula is an element of an inductive type
-[`Fml`](TTinZFC/FOL.lean#L15), built from `∈`, `=`, the connectives and the
-quantifiers. The axioms of ZFC are a predicate
-[`ZFC`](TTinZFC/ZFC.lean#L110) on formulas, and
-[`Prf ZFC Γ φ`](TTinZFC/FOL.lean#L121) says that `φ` is derivable from the
-axioms and the hypotheses `Γ`. Proofs are also data. A proof term is an element
-of an inductive type [`Pf`](TTinZFC/Proof.lean#L112), and a computable function
-[`check`](TTinZFC/Proof.lean#L450) decides whether a proof term proves a given
-formula. We prove that `check` is
-[sound for `Prf`](TTinZFC/Proof.lean#L454).
+**ZFC.** ZFC is a theory in first-order logic, so we first define the logic and
+then the axioms. A [formula](TTinZFC/FOL.lean#L18) is built from the atomic
+formulas `x ∈ y` and `x = y` by `⊥`, `→` and `∀`. The other connectives and `∃`
+are abbreviations. For a set of axioms `T`, the relation
+[`Prf T Γ φ`](TTinZFC/FOL.lean#L124) says that `φ` is derivable from `T` and the
+hypotheses `Γ` in natural deduction for classical logic with equality. The
+[axioms of ZFC](TTinZFC/ZFC.lean#L110) are a predicate `ZFC` on formulas. Hence
+`Prf ZFC [] φ` says that `φ` is a theorem of ZFC.
+
+**ZFC proofs.** The relation `Prf` says only that a derivation exists. In order to
+compute with proofs, we also define [proof terms](TTinZFC/Proof.lean#L112) and a
+computable function [`check`](TTinZFC/Proof.lean#L450), which decides whether
+a proof term is a correct proof of a given formula from the axioms of ZFC. By a
+[ZFC proof](TTinZFC/Thm.lean#L229) of `φ` we mean a proof term that `check`
+accepts as a proof of `φ`. If `φ` has a ZFC proof, then
+[`Prf ZFC [] φ` holds](TTinZFC/Proof.lean#L454).
 
 **The type theory.** The type theory has the types `0`, `1` and `2`, dependent
 products `Π` and sums `Σ`, W-types, identity types `Id` with equality reflection,
 an impredicative universe `Prop` of proof-irrelevant propositions, and one
 universe `Type`. The type `PLift p` is the type of proofs of a proposition `p`.
 The universe `Type` contains `Prop` and is closed under all of these types.
-The [raw terms](TTinZFC/TT.lean#L15) form an inductive type, and
-[`Der Γ j`](TTinZFC/TT.lean#L106) is the inductive type of derivations of the
-judgement `j` in the context `Γ`.
+The [raw terms](TTinZFC/TT.lean#L15) form an inductive type, and a context is a
+list of raw terms. A [judgement](TTinZFC/TT.lean#L95) has one of the forms
+`A type`, `t : A`, `A ≡ B` and `t ≡ s : A`. The type
+[`Der Γ j`](TTinZFC/TT.lean#L113) of derivations of the judgement `j` in the
+context `Γ` is inductive, and it has one constructor for each rule. We prove that
+the context of every derivable judgement is
+[well formed](TTinZFC/TT.lean#L236).
 
 **The universe.** We interpret `Type` by a Grothendieck universe `U` with an
 infinite element. ZFC does not prove that such a set exists. Every formula below
 therefore has `U` as a parameter, and every ZFC proof has the hypothesis
 [`GU(U)`](TTinZFC/ZFC.lean#L130), which says that `U` is such a universe.
 
-**The category of sets.** The language of ZFC has no terms, so we give a set by a
-formula that defines it.
+**Sets.** In ZFC a set is whatever a variable ranges over. The language has no
+names for particular sets, and ZFC is only syntax here, so there is no Lean type of
+its sets. We can therefore speak of a particular set only through a formula that
+defines it. For example, the formula `∀z. z ∉ x` defines the empty set, because ZFC
+proves that exactly one `x` satisfies it. A
+[definable set](TTinZFC/Cat.lean#L241) is a formula `X(x)` with a ZFC proof that
+exactly one `x` satisfies it. We write [`y ∈ X`](TTinZFC/Cat.lean#L24) for the
+formula `∃x. X(x) ∧ y ∈ x`.
 
-- An [object](TTinZFC/Cat.lean#L241) is a formula `X(x)` with a ZFC proof that
-  exactly one set satisfies it.
-- A [morphism](TTinZFC/Cat.lean#L246) from `X` to `Y` is a formula `f(x, y)` with
+**The category of sets.** The objects are the definable sets.
+
+- A [morphism](TTinZFC/Cat.lean#L249) from `X` to `Y` is a formula `f(x, y)` with
   a ZFC proof that it defines a function from `X` to `Y`.
-- An [equality of two morphisms](TTinZFC/Cat.lean#L252) is a ZFC proof that they
+- An [equality of two morphisms](TTinZFC/Cat.lean#L259) is a ZFC proof that they
   have the same values.
-
-If the sets were those of `ZFSet`, an object would be an element of a Lean type
-and a morphism would be a Lean function. Here both consist of syntax.
 
 **The category with families.** Types and terms are given in the same way.
 
 - A [type over `Γ`](TTinZFC/CwF.lean#L33) is a formula `A(γ, s)` with a ZFC proof
   that it defines exactly one set `A(γ)` for each `γ ∈ Γ`.
-- A [term of `A`](TTinZFC/CwF.lean#L38) is a formula `t(γ, y)` with a ZFC proof
+- A [term of `A`](TTinZFC/CwF.lean#L41) is a formula `t(γ, y)` with a ZFC proof
   that it defines exactly one set `t(γ)` for each `γ ∈ Γ`, and a ZFC proof that
   `t(γ) ∈ A(γ)`.
 
@@ -78,10 +83,10 @@ of `A`. It returns the formula that defines `f(γ)(a(γ))` and a ZFC proof that 
 set is an element of `B(γ, a(γ))`. It builds this proof from the ZFC proofs
 contained in `f` and `a`. The laws of the CwF hold up to equality provable in ZFC.
 
-**The interpretation.** We define the interpretation by recursion on derivations.
-It interprets each rule of the type theory by the operations and laws of the CwF. A
-derivation of `Γ ⊢ t : A` becomes a term of the CwF, and this term contains the ZFC
-proof of membership.
+**The interpretation.** We define the interpretation by recursion on
+[derivations](TTinZFC/Model.lean#L390). It interprets each rule of the type
+theory by the operations and laws of the CwF. A derivation of `Γ ⊢ t : A` becomes a
+term of the CwF, and this term contains the ZFC proof of membership.
 
 ## The theorem
 
@@ -102,10 +107,14 @@ where `⟦t⟧(γ) ∈ ⟦A⟧(γ)` abbreviates that exactly one `y` satisfies t
 theorem [`Model.proof_check`](TTinZFC/Model.lean#L871) says that `check`
 accepts it.
 
+ZFC also proves that `⟦Γ⟧` defines
+[exactly one set](TTinZFC/Model.lean#L880), so the quantifier
+over `γ ∈ ⟦Γ⟧` has its intended meaning.
+
 The type `0` is interpreted by `∅`. A derivation of `⊢ t : 0` would therefore give a
 ZFC proof that no universe `U` with `GU(U)` exists. It follows that `0` has no
 derivable term in the empty context if ZFC is
-[consistent with the existence of such a universe](TTinZFC/Model.lean#L910).
+[consistent with the existence of such a universe](TTinZFC/Model.lean#L915).
 
 ## An example
 
@@ -135,6 +144,16 @@ natural numbers as a W-type.
 
 ## Related work
 
+The model of type theory in sets is well known. Its formalizations often take the
+sets from the proof assistant. In Lean, for example, a set can be an element of
+Mathlib's type `ZFSet`. The project
+[lean4-zfc-embed](https://github.com/kbr-/lean4-zfc-embed) proves in this way that
+the type theory of Lean4Lean has a model, assuming inaccessible cardinals. Barras
+[proves in Coq](https://jfr.unibo.it/article/view/1695) the soundness of
+set-theoretic models of the Calculus of Constructions with universes, over an
+axiomatized set theory. These are theorems of the proof assistant about its sets,
+and they do not produce proofs in ZFC.
+
 Rabe and Iancu [translate Isabelle/HOL to ZFC](https://kwarc.info/frabe/Research/RI_isabelle_10.pdf)
 in the logical framework LF. They represent both theories in LF, and the typing of
 LF guarantees that the translation is sound. Krauss and Schropp
@@ -152,13 +171,6 @@ The tool [tenet-zfc](https://github.com/keithadler/tenet-zfc) translates Lean pr
 to Metamath proofs from ZFC with universes. It covers a much larger type theory than
 we do. External verifiers check each output, and the tool claims no theorem about the
 translation.
-
-Barras [proves in Coq](https://jfr.unibo.it/article/view/1695) the soundness of
-set-theoretic models of the Calculus of Constructions with universes, over an
-axiomatized set theory. The project
-[lean4-zfc-embed](https://github.com/kbr-/lean4-zfc-embed) proves in Lean that the
-type theory of Lean4Lean has a model in `ZFSet`, assuming inaccessible cardinals.
-Both results are about truth in a model, while ours is about derivability in ZFC.
 
 We do not know of another formalized translation from the derivations of a dependent
 type theory to ZFC proofs. We have not made a systematic search.

@@ -239,13 +239,20 @@ def in_iff {Γ : List Fml} (hX : Def X) :
 
 /-- An object: a formula `X⟨x, u⟩` that defines exactly one set. -/
 structure Obj where
+  /-- The formula `X⟨x, u⟩`. -/
   fml : Fml
+  /-- A ZFC proof of existence and uniqueness: in each universe `u`, exactly one `x` satisfies
+  `X⟨x, u⟩`. -/
   ex : Def fml
 
 /-- A morphism `X → Y`: a formula `f⟨x, y, u⟩` that defines a function from `X` to `Y`. -/
 structure Hom (X Y : Obj) where
+  /-- The formula `f⟨x, y, u⟩`. -/
   fml : Fml
+  /-- A ZFC proof of existence and uniqueness: for each `x ∈ X`, exactly one `y` satisfies
+  `f⟨x, y, u⟩`. -/
   ex : Fun X.fml fml
+  /-- A ZFC proof that the values are in `Y`. -/
   mem : Into X.fml fml Y.fml
 
 /-- Equality of morphisms: they have the same values on `X`. -/

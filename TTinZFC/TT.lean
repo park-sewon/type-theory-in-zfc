@@ -93,7 +93,14 @@ open Tm
 
 /-- Judgements. -/
 inductive J where
-  | ty (A : Tm) | tm (t A : Tm) | eqty (A B : Tm) | eqtm (t s A : Tm)
+  /-- `A type` -/
+  | ty (A : Tm)
+  /-- `t : A` -/
+  | tm (t A : Tm)
+  /-- `A ≡ B` -/
+  | eqty (A B : Tm)
+  /-- `t ≡ s : A` -/
+  | eqtm (t s A : Tm)
 
 def J.map (f : Tm → Tm) : J → J
   | ty A => ty (f A) | tm t A => tm (f t) (f A)
@@ -102,7 +109,7 @@ def J.map (f : Tm → Tm) : J → J
 /-- `Der Γ j`: the derivations of the judgement `Γ ⊢ j`. It is a type, not a proposition, so that
 derivations can be translated into ZFC proofs by recursion. The head of `Γ` is variable `0`.
 Rules without premises are stated in the empty context and weakened, so that contexts are
-well formed. -/
+well formed (`Der.ctx`). -/
 inductive Der : List Tm → J → Type where
   -- structure
   | var {Γ A} : Der Γ (.ty A) → Der (A :: Γ) (.tm (var 0) A.wk)
@@ -217,5 +224,22 @@ inductive Der : List Tm → J → Type where
       Der Γ (.tm f (pi (B.inst a) (W A B).wk)) →
       Der Γ (.eqtm (wrec A B d (sup a f))
         (d.sub (cons (recs A B d a f) (cons f (cons a var)))) (C.inst (sup a f)))
+
+/-- Well-formed contexts. -/
+inductive Ctx : List Tm → Type where
+  | nil : Ctx []
+  | cons {Γ A} : Ctx Γ → Der Γ (.ty A) → Ctx (A :: Γ)
+
+def Ctx.tail {A Γ} : Ctx (A :: Γ) → Ctx Γ | .cons c _ => c
+
+/-- The context of a derivable judgement is well formed. -/
+theorem Der.ctx {Γ j} (d : Der Γ j) : Nonempty (Ctx Γ) := by
+  induction d
+  case var d ih => exact ih.elim fun c => ⟨.cons c d⟩
+  case wk d _ ih _ => exact ih.elim fun c => ⟨.cons c d⟩
+  all_goals first
+    | exact ⟨.nil⟩
+    | assumption
+    | (rename_i ih; exact ih.elim fun c => ⟨c.tail⟩)
 
 end TTinZFC

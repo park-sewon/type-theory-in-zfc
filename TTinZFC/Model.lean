@@ -876,6 +876,11 @@ proof `proof d`, computed from `d`, checks. -/
 theorem interpretation {Γ : List Raw} {j : J} (d : Der Γ j) : Prf ZFC [] (judg Γ j) :=
   check_sound (proof_check d)
 
+/-- ZFC proves that `⟦Γ⟧` defines exactly one set: the first component of `translate d`. -/
+theorem interpretation_ctx {Γ : List Raw} {j : J} (d : Der Γ j) :
+    Prf ZFC [] (fml% ∀ u, GUf⟨u⟩ → ∃! x, {ctx Γ}⟨x, u⟩) :=
+  check_sound (decide_eq_true ((translate d).1.ok _))
+
 /-! ### Consistency
 
 The type `0` is interpreted by `∅`. A closed term of `0` therefore gives a ZFC proof that there is no
