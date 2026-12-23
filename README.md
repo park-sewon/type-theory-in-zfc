@@ -38,9 +38,10 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `SimpAttr.lean` | the simp set `zsimp` |
 | `Thm.lean` | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
 | `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
+| `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, and the image and the graph of a definable function |
 | `Explicit.lean` | the fragment `InFrag`, explicit ZFC proofs for it, and `translate` (for now only `⊢ ⋆ : 1`) |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
-| `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked |
+| `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked; the library, checked |
 
 To trust the result, read `Prf` and `ZFC`, `Der`, `tr` and `stmt`.
 

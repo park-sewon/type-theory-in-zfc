@@ -40,9 +40,11 @@ def mkThm (Γ φ : Expr) : Expr := mkApp2 (mkConst ``Thm) Γ φ
 def mkCons (φ Γ : Expr) : Expr := mkApp3 (mkConst ``List.cons [.zero]) (mkConst ``Fml) φ Γ
 
 /-- The normal form of a formula, with a proof that it is equal. -/
-def norm (e : Expr) : MetaM Simp.Result := do
+def norm (e : Expr) (extra : Array Name := #[]) : MetaM Simp.Result := do
   let some ext ← getSimpExtension? `zsimp | throwError "the simp set zsimp is missing"
-  let ctx ← Simp.mkContext (config := {}) (simpTheorems := #[← ext.getTheorems])
+  let mut th ← ext.getTheorems
+  for n in extra do th ← th.addConst n
+  let ctx ← Simp.mkContext (config := {}) (simpTheorems := #[th])
     (congrTheorems := ← getSimpCongrTheorems)
   let (r, _) ← simp e ctx (simprocs := #[← Simp.getSimprocs])
   pure r
@@ -138,12 +140,15 @@ mutual
 partial def elabZ (Γ : Expr) (stx : Syntax) : TacticM (Expr × Expr) := do
   match stx with
   | `($f:term $args*) =>
-    if ← withoutModifyingState (isProof f) then
-      let mut (t, ψ) ← elabZ Γ f
-      for a in args do
-        (t, ψ) ← applyZ Γ t ψ a
-      return (t, ψ)
-    else elabAtom Γ stx
+    -- the longest prefix `f a₁ … aᵢ` that is a Lean term, then proofs applied to the rest
+    for i in [0:args.size] do
+      let hd ← if i = 0 then pure f else `($f $(args.extract 0 i)*)
+      if ← withoutModifyingState (isProof hd) then
+        let mut (t, ψ) ← elabAtom Γ hd
+        for a in args.extract i args.size do
+          (t, ψ) ← applyZ Γ t ψ a
+        return (t, ψ)
+    elabAtom Γ stx
   | `(($p)) => elabZ Γ p
   | _ => elabAtom Γ stx
 
@@ -364,9 +369,36 @@ elab "zright" : tactic => do
   let g' ← g.withContext do
     let (``Fml.or, #[A, B]) := (← whnfR φ).getAppFnArgs | throwError "zright: not ∨"
     let b ← mkFreshExprSyntheticOpaqueMVar (mkThm Γ B)
-    g.assign (← mkAppOptM ``Thm.orR #[Γ, B, A, b])
+    g.assign (← mkAppOptM ``Thm.orR #[Γ, A, B, b])
     return b.mvarId!
   replaceMainGoal [g']
+
+/-- `zunfold e₁ … [at h]`: rewrite the goal, or the hypothesis `h`, with the equations `eᵢ`, which
+unfold defined formulas. -/
+syntax "zunfold " (ppSpace colGt ident)+ (" at " ident)? : tactic
+elab_rules : tactic | `(tactic| zunfold $es* $[at $loc]?) => do
+  let (g, Γ, _) ← goalParts
+  let extra ← es.mapM fun e => realizeGlobalConstNoOverloadWithInfo e
+  match loc with
+  | none =>
+    let g' ← g.withContext do
+      let (Γ, φ) ← getThm (← g.getType)
+      let r ← norm φ extra
+      if r.expr == φ then throwError "zunfold: no progress"
+      let g' ← mkFreshExprSyntheticOpaqueMVar (mkThm Γ r.expr) (← g.getTag)
+      g.assign (← mkAppM ``Thm.cast #[← mkEqSymm (← r.getProof), g'])
+      pure g'.mvarId!
+    replaceMainGoal [g']
+  | some h =>
+    let g' ← g.withContext do
+      let (t, φ) ← elabAtom Γ h
+      let r ← norm φ extra
+      if r.expr == φ then throwError "zunfold: no progress on{indentExpr φ}"
+      cutIn g (← mkAppM ``Thm.cast #[← r.getProof, t]) r.expr h.getId
+    replaceMainGoal [g']
+
+/-- `ztrans b`: prove `a = c` from `a = b` and `b = c`. -/
+macro "ztrans " b:term : tactic => `(tactic| refine Thm.eqTrans (j := $b) ?_ ?_)
 
 /-- Prove `⊥` instead. -/
 macro "zexfalso" : tactic => `(tactic| refine Thm.efq ?_)

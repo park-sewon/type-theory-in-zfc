@@ -53,6 +53,19 @@ theorem F.bd_ap {n : Nat} (X : F n) (l : List Nat) (m : Nat) (hl : n ≤ l.lengt
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
     exact h _ (List.getElem_mem _)
 
+theorem pl_getElem (k : Nat) : ∀ (l : List Nat) (i : Nat) (h : i < l.length), pl l k i = l[i]
+  | [], _, h => absurd h (Nat.not_lt_zero _)
+  | _ :: _, 0, _ => rfl
+  | _ :: l, i + 1, h => pl_getElem k l i (by simp at h; omega)
+
+/-- A formula with parameters is a schema instance; for unfolding a defined formula. -/
+theorem F.ap_def {n : Nat} (X : F n) (l : List Nat) (h : n ≤ l.length) :
+    X.ap l = X.fml.at_ l 0 := by
+  have := X.bd
+  unfold F.ap Fml.at_; apply ren_congr; intro i hi
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
+    pl_getElem 0 l i (by omega)]
+
 /-! ### The normal form -/
 
 namespace Fml
@@ -79,23 +92,65 @@ attribute [zsimp] Ax.fml cons_zero cons_succ id_eq Nat.add_assoc Nat.add_zero Na
 @[zsimp] theorem pl_cons_succ (i : Nat) (l : List Nat) (k n : Nat) :
     pl (i :: l) k (n + 1) = pl l k n := rfl
 
+/-- `l` has at least `n` elements; with rules for simp that do not compute with numerals. -/
+def Long (n : Nat) (l : List Nat) : Prop := n ≤ l.length
+@[zsimp] theorem long_zero (l : List Nat) : Long 0 l := Nat.zero_le _
+@[zsimp] theorem long_cons (n i : Nat) (l : List Nat) : Long (n + 1) (i :: l) ↔ Long n l := by
+  simp [Long]
+
 /-- Renaming a formula with parameters renames its arguments. -/
-@[zsimp] theorem F.ren_ap {n : Nat} (X : F n) (l : List Nat) (r : Nat → Nat) (h : n ≤ l.length) :
+@[zsimp] theorem F.ren_ap {n : Nat} (X : F n) (l : List Nat) (r : Nat → Nat) (h : Long n l) :
     (X.ap l).ren r = X.ap (l.map r) := by
-  have := X.bd
+  have := X.bd; unfold Long at h
   unfold F.ap; rw [ren_ren]; apply ren_congr; intro i hi
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
   rw [List.getElem?_eq_getElem (by omega)]; rfl
 
+/-- `r` shifts every variable from `k` on uniformly: it moves the names under `k` binders. -/
+def Shift (r : Nat → Nat) (k : Nat) : Prop := ∀ n, r (n + k) = n + r k
+
+-- Stated as equivalences, so that simp proves a side condition `Shift r k` by rewriting, in one
+-- discharge.
+@[zsimp] theorem shift_pl_nil (j k : Nat) : Shift (pl [] j) k := fun n => by simp only [pl]; omega
+@[zsimp] theorem shift_pl_cons (i : Nat) (l : List Nat) (j k : Nat) :
+    Shift (pl (i :: l) j) (k + 1) ↔ Shift (pl l j) k := by
+  simp only [Shift, ← Nat.add_assoc]; exact Iff.rfl
+@[zsimp] theorem shift_up (r : Nat → Nat) (k : Nat) : Shift (up r) (k + 1) ↔ Shift r k := by
+  simp only [Shift, ← Nat.add_assoc]
+  exact ⟨fun h n => by have := h n; simp only [up_succ] at this; omega,
+    fun h n => by simp only [up_succ]; rw [h n]; omega⟩
+@[zsimp] theorem shift_cons (j : Nat) (r : Nat → Nat) (k : Nat) :
+    Shift (cons j r) (k + 1) ↔ Shift r k := by
+  simp only [Shift, ← Nat.add_assoc]; exact Iff.rfl
+@[zsimp] theorem shift_id (k : Nat) : Shift id k := fun _ => rfl
+@[zsimp] theorem shift_succ (k : Nat) : Shift Nat.succ k := fun n => by simp; omega
+
+theorem pl_shift (l : List Nat) (k : Nat) (r : Nat → Nat) (h : Shift r k) :
+    ∀ n, r (pl l k n) = pl (l.map r) (r k) n := by
+  induction l with
+  | nil => intro n; simp only [pl, List.map_nil]; rw [h]
+  | cons i l ih => intro n; cases n with
+    | zero => rfl
+    | succ n => exact ih n
+
+/-- Renaming a formula given by a term (a schema) renames its arguments. Its other variables are
+names, shifted by `k`, the binders above it; the renaming must shift them too. -/
+@[zsimp] theorem ren_at (φ : Fml) (l : List Nat) (k : Nat) (r : Nat → Nat) (h : Shift r k) :
+    (φ.at_ l k).ren r = φ.at_ (l.map r) (r k) := by
+  rw [Fml.at_, ren_ren]; exact congrArg (ren · φ) (funext (pl_shift l k r h))
+
 attribute [zsimp] List.map_cons List.map_nil List.length_cons List.length_nil
+  eq_self_iff_true implies_true forall_const Nat.succ_eq_add_one
 
 /-! ### Notation: formulas with names
 
 `fml% φ` is the formula `φ`, written with names: `∀ x, φ`, `∃ x, φ`, `∀ x ∈ a, φ`, `∃ x ∈ a, φ`,
-`∃! x, φ`, `→ ∧ ∨ ↔ ¬ ⊥`, `a ∈ b`, `a = b`, `X⟨a, b⟩` for `X : F n`, and `{φ}` for a formula
-given as a term. A name bound in the formula becomes a de Bruijn index; any other name is a
-variable, and is shifted under the binders. `fml%[x, y] φ` binds `x` and `y` as the variables
-`0` and `1`. -/
+`∃! x, φ`, `→ ∧ ∨ ↔ ¬ ⊥`, `a ∈ b`, `a = b`, `X⟨a, b⟩` for `X : F n`, `{φ}⟨a, b⟩` for a formula
+`φ` given as a term, whose variables `0, 1` are put at `a, b` and whose other variables are names
+(`Fml.at_`), and `{φ}` for a formula given as a term. A name bound in the formula becomes a de
+Bruijn index; any other name is a variable, and is shifted under the binders. `fml%[x, y] φ` binds
+`x` and `y` as the variables `0` and `1`, and shifts the names by `2`. `∃! x, φ` is
+`∃x. φ ∧ ∀x'. φ[x'] → x' = x`. -/
 
 declare_syntax_cat zf
 syntax:max ident : zf
@@ -120,9 +175,6 @@ syntax:max "{" term "}" : zf
 syntax:max "{" term "}" noWs "⟨" zf,* "⟩" : zf
 syntax "fml% " zf : term
 syntax "fml%[" ident,* "] " zf : term
-
-/-- `∃! x. φ`. -/
-def Fml.exU (φ : Fml) : Fml := ex (and φ (all (imp (φ.ren (up Nat.succ)) (eq 0 1))))
 
 open Lean in
 /-- The variable named `x` under the bound names `bs`. -/
@@ -151,7 +203,9 @@ partial def zfml (bs : List Name) (s : TSyntax `zf) : MacroM Term := do
   | `(zf| $p ↔ $q) => `(Fml.iff $(← zfml bs p) $(← zfml bs q))
   | `(zf| ∀ $x, $p) => `(Fml.all $(← zfml (x.getId :: bs) p))
   | `(zf| ∃ $x, $p) => `(Fml.ex $(← zfml (x.getId :: bs) p))
-  | `(zf| ∃! $x, $p) => `(Fml.exU $(← zfml (x.getId :: bs) p))
+  | `(zf| ∃! $x, $p) =>
+    `(Fml.ex (Fml.and $(← zfml (x.getId :: bs) p)
+      (Fml.all (Fml.imp $(← zfml (x.getId :: Name.anonymous :: bs) p) (Fml.eq 0 1)))))
   | `(zf| ∀ $x ∈ $a, $p) =>
     `(Fml.all (Fml.imp (Fml.mem 0 $(← zvar (x.getId :: bs) a)) $(← zfml (x.getId :: bs) p)))
   | `(zf| ∃ $x ∈ $a, $p) =>
@@ -159,9 +213,9 @@ partial def zfml (bs : List Name) (s : TSyntax `zf) : MacroM Term := do
   | `(zf| $X:ident⟨$xs,*⟩) => do
     let vs ← xs.getElems.mapM (zvar bs)
     `(F.ap $X [$vs,*])
-  | `(zf| {$X}⟨$xs,*⟩) => do
+  | `(zf| {$φ}⟨$xs,*⟩) => do
     let vs ← xs.getElems.mapM (zvar bs)
-    `(F.ap $X [$vs,*])
+    `(Fml.at_ $φ [$vs,*] $(Syntax.mkNumLit (toString bs.length)))
   | `(zf| {$t}) => pure t
   | _ => Macro.throwError "formula expected"
 
