@@ -460,4 +460,350 @@ def wrecEq {Γ A A' B B' K K' d d' w} (_rK : SoundG S (.W A B :: Γ) (.ty K))
 
 end Sound
 
+/-! ## The rule `wrecB`
+
+`wrec A B K d (sup A B a f) ≡ d[a, f, recs]`, with `recs = λ b : B[a]. wrec … (f b)`. The
+recursive call is interpreted over `ρ.D` for any `D` equal to `B[a]` (`bodyI`): over the
+interpretation of `B.inst a` it is the body of the interpretation of `recs`, over `B[a]` itself it
+is the recursive call of the law `wrec_beta`, and the two are equal by coherence. -/
+
+/-- The recursion at the identity: `wrec T d w' = wrec T d w` for `w' = w`. -/
+def wrecW (S : TTModel M) {Γ : C.Obj} {A : M.Ty Γ} {B : M.Ty (M.ext Γ A)}
+    (T : M.Ty (M.ext Γ (S.W A B))) (d : M.Tm (S.stepObj A B T) (M.subTy T (S.supH A B T)))
+    {w w' : M.Tm Γ (S.W A B)} (h : TmH M w' w) : TmH M (S.wrec T d w') (S.wrec T d w) :=
+  let eA : M.TyEq A (M.subTy A (C.id Γ)) := M.tySymm (M.subTy_id A)
+  let hA := liftE_idE eA
+  let eB : M.TyEq B (M.subTy B (liftE (C.id Γ) eA)) :=
+    M.tySymm (M.tyTrans (tyHom B hA) (M.subTy_id B))
+  let eW : M.TyEq (S.W A B) (M.subTy (S.W A B) (C.id Γ)) := M.tySymm (M.subTy_id _)
+  let eT : M.TyEq T (M.subTy T (liftE (C.id Γ) eW)) :=
+    M.tySymm (M.tyTrans (tyHom T (liftE_idE eW)) (M.subTy_id T))
+  let eF' : M.TyEq (S.stepF A B) (M.subTy (S.stepF A B) (C.id _)) := M.tySymm (M.subTy_id _)
+  let eF : M.TyEq (S.stepF A B) (M.subTy (S.stepF A B) (liftE (C.id Γ) eA)) :=
+    M.tyTrans eF' (tyHom _ (C.symm hA))
+  let hF : C.Eq (S.liftF (C.id Γ) eA eF) (C.id _) := C.trans (liftE_congr hA eF eF') (liftE_idE eF')
+  let eH' : M.TyEq (S.stepH A B T) (M.subTy (S.stepH A B T) (C.id _)) := M.tySymm (M.subTy_id _)
+  let eH : M.TyEq (S.stepH A B T) (M.subTy (S.stepH A B T) (S.liftF (C.id Γ) eA eF)) :=
+    M.tyTrans eH' (tyHom _ (C.symm hF))
+  let hH : C.Eq (S.liftH (C.id Γ) eA eF T eH) (C.id _) := C.trans (liftE_congr hF eH eH') (liftE_idE eH')
+  TmH.trans (S.wrec_sub (C.id Γ) eA eB eW eT eF eH (TmH.symm (TmH.trans (TmH.subHom d hH) (TmH.subId d)))
+    (TmH.trans h (TmH.symm (TmH.subId w)))) (TmH.subId _)
+
+section
+variable (S : TTModel M) {X : C.Obj} {ρ : Env M X} {A B K d a f : Raw}
+  (yA : (ITy S A X ρ).Carrier) (yB : (ITy S B _ (ρ.ext (tyI S yA))).Carrier)
+  (yC : (ITy S K _ (ρ.ext (S.W (tyI S yA) (tyI S yB)))).Carrier)
+  (xa : (ITm S a X ρ).Carrier) (ea : M.TyEq ((ITm S a X ρ).ty xa) (tyI S yA))
+  (xf : (ITm S f X ρ).Carrier)
+  (ef : M.TyEq ((ITm S f X ρ).ty xf)
+    (S.Pi (M.subTy (tyI S yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa))))
+      (M.subTy (S.W (tyI S yA) (tyI S yB)) (M.p _))))
+  (yBa : (ITy S (B.inst a) X ρ).Carrier)
+  (eBa : M.TyEq (tyI S yBa) (M.subTy (tyI S yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa)))))
+  (xd : (ITm S d _ (stepEnv S ρ (tyI S yA) (tyI S yB) (tyI S yC))).Carrier)
+  (ed : M.TyEq ((ITm S d _ _).ty xd)
+    (M.subTy (tyI S yC) (S.supH (tyI S yA) (tyI S yB) (tyI S yC))))
+  (D : M.Ty X) (eD : M.TyEq D (M.subTy (tyI S yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa)))))
+
+/-- `a`, converted to `A`. -/
+abbrev aI : M.Tm X (tyI S yA) := M.conv ea ((ITm S a X ρ).tm xa)
+
+/-- `B[a]`, weakened by `D`. -/
+abbrev baW := wkTy S D yBa
+/-- `W A B`, weakened by `B[a]`. -/
+abbrev wwI := wkTy S (tyI S yBa) (wI S yA yB)
+/-- `W A B`, weakened by `B[a]` and renamed by `upR succ`. -/
+abbrev wwrI :=
+  (renameI S (liftE (M.p D) (baW S yBa D).2) (Raw.upR .succ)
+    (Renames.up (Renames.wk ρ D) (baW S yBa D).2) (Raw.W A B).wk).2 (wwI S yA yB yBa).1
+
+def eWwr : M.TyEq (tyI S (wwrI S yA yB yBa D).1)
+    (M.subTy (S.W (tyI S yA) (tyI S yB)) (C.comp (M.p D) (M.p (tyI S (baW S yBa D).1)))) :=
+  M.tyTrans (wwrI S yA yB yBa D).2 (M.tyTrans (subSubR (wwI S yA yB yBa).2 _) (tyHom _ (liftE_p _ _)))
+
+def eDomI : M.TyEq (tyI S (baW S yBa D).1) (M.subTy (M.subTy (tyI S yB) (sec M (aI S yA xa ea))) (M.p D)) :=
+  M.tyTrans (baW S yBa D).2 (tySub eBa _)
+
+/-- `f b`, over `ρ.D`. -/
+def recArgI : (ITm S (Raw.recArg A B a f) _ (ρ.ext D)).Carrier :=
+  { A := (baW S yBa D).1, B := (wwrI S yA yB yBa D).1, f := (wkTm S D xf).1,
+    a := ⟨⟨by simp [Env.length_ext]⟩⟩,
+    ef := M.tyTrans (wkTm S D xf).2.1 (M.tyTrans (tySub ef _) (M.tySymm (S.Pi_subE (M.p D)
+      (eDomI S yA yB xa ea yBa eBa D)
+      (M.tyTrans (eWwr S yA yB yBa D) (M.tySymm (M.tyTrans (subSub _ _ _) (tyHom _ (liftE_p _ _)))))))),
+    ea := M.tyTrans (tySub eD _) (M.tySymm (eDomI S yA yB xa ea yBa eBa D)) }
+
+/-- `A`, weakened by `D`. -/
+abbrev aB := wkTy S D yA
+/-- `B`, renamed by `upR succ`. -/
+abbrev bB :=
+  (renameI S (liftE (M.p D) (aB S yA D).2) (Raw.upR .succ) (Renames.up (Renames.wk ρ D) (aB S yA D).2) B).2 yB
+
+def eWb : M.TyEq (S.W (tyI S (aB S yA D).1) (tyI S (bB S yA yB D).1))
+    (M.subTy (S.W (tyI S yA) (tyI S yB)) (M.p D)) :=
+  S.W_subE _ (aB S yA D).2 (bB S yA yB D).2
+
+/-- `K`, renamed by `upR succ`. -/
+abbrev cB :=
+  (renameI S (liftE (M.p D) (eWb S yA yB D)) (Raw.upR .succ)
+    (Renames.up (Renames.wk ρ D) (eWb S yA yB D)) K).2 yC
+
+abbrev eFb := S.stepF_sub (M.p D) (aB S yA D).2 (bB S yA yB D).2 (eWb S yA yB D)
+abbrev eHb := S.stepH_sub (M.p D) (aB S yA D).2 (bB S yA yB D).2 (eWb S yA yB D) (eFb S yA yB D) _
+  (cB S yA yB yC D).2
+
+/-- `d`, renamed by `upR (upR (upR succ))`. -/
+abbrev dB :=
+  (renameI S (S.liftH (M.p D) (aB S yA D).2 (eFb S yA yB D) _ (eHb S yA yB yC D))
+    (Raw.upR (Raw.upR (Raw.upR .succ)))
+    (Renames.up (Renames.up (Renames.up (Renames.wk ρ D) (aB S yA D).2) (eFb S yA yB D))
+      (eHb S yA yB yC D)) d).1 xd
+
+def ewB : M.TyEq ((ITm S _ _ _).ty (recArgI S yA yB xa ea xf ef yBa eBa D eD))
+    (S.W (tyI S (aB S yA D).1) (tyI S (bB S yA yB D).1)) :=
+  M.tyTrans (subSubR (eWwr S yA yB yBa D) _) (M.tyTrans (tyHom _ (compSec _ _)) (M.tySymm (eWb S yA yB D)))
+
+/-- The recursive call `wrec A B K d (f b)`, over `ρ.D`. -/
+def bodyI : (ITm S (.wrec A.wk (B.ren (Raw.upR .succ)) (K.ren (Raw.upR .succ))
+    (d.ren (Raw.upR (Raw.upR (Raw.upR .succ)))) (Raw.recArg A B a f)) _ (ρ.ext D)).Carrier :=
+  { A := (aB S yA D).1, B := (bB S yA yB D).1, C := (cB S yA yB yC D).1,
+    d := (dB S yA yB yC xd D).1,
+    ed := M.tyTrans (dB S yA yB yC xd D).2.1 (supTyNat S (M.p D) (aB S yA D).2 (bB S yA yB D).2
+      (eWb S yA yB D) (cB S yA yB yC D).2 (eFb S yA yB D) (eHb S yA yB yC D) ed),
+    w := recArgI S yA yB xa ea xf ef yBa eBa D eD, ew := ewB S yA yB xa ea xf ef yBa eBa D eD }
+
+end
+
+section
+variable (S : TTModel M) {X : C.Obj} {ρ : Env M X} {A B K d a f : Raw}
+  (yA : (ITy S A X ρ).Carrier) (yB : (ITy S B _ (ρ.ext (tyI S yA))).Carrier)
+  (yC : (ITy S K _ (ρ.ext (S.W (tyI S yA) (tyI S yB)))).Carrier)
+  (xa : (ITm S a X ρ).Carrier) (ea : M.TyEq ((ITm S a X ρ).ty xa) (tyI S yA))
+  (xf : (ITm S f X ρ).Carrier)
+  (ef : M.TyEq ((ITm S f X ρ).ty xf)
+    (S.Pi (M.subTy (tyI S yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa))))
+      (M.subTy (S.W (tyI S yA) (tyI S yB)) (M.p _))))
+  (yBa : (ITy S (B.inst a) X ρ).Carrier)
+  (eBa : M.TyEq (tyI S yBa) (M.subTy (tyI S yB) (sec M (M.conv ea ((ITm S a X ρ).tm xa)))))
+  (xd : (ITm S d _ (stepEnv S ρ (tyI S yA) (tyI S yB) (tyI S yC))).Carrier)
+  (ed : M.TyEq ((ITm S d _ _).ty xd)
+    (M.subTy (tyI S yC) (S.supH (tyI S yA) (tyI S yB) (tyI S yC))))
+
+/-- `f : (B → W A B)[a]`. -/
+def eF₁ : M.TyEq ((ITm S f X ρ).ty xf) (M.subTy (S.stepF (tyI S yA) (tyI S yB)) (sec M (aI S yA xa ea))) :=
+  M.tyTrans ef (S.Pi_subE _ (M.tyRefl _) (M.tySymm (M.tyTrans (sub3 _ _ _ _)
+    (tyHom _ (C.trans (compLiftE _ _ _) (C.trans (C.comp_congr (sec_p _) (C.refl _)) (C.id_comp _)))))))
+
+/-- `⟨a, f⟩ : X → X.A.F`. -/
+abbrev ζ1 : C.Hom X (S.objF (tyI S yA) (tyI S yB)) :=
+  M.pair (sec M (aI S yA xa ea)) (M.conv (eF₁ S yA yB xa ea xf ef) ((ITm S f X ρ).tm xf))
+
+def eD1 : M.TyEq (tyI S yBa) (M.subTy (S.bF (tyI S yA) (tyI S yB)) (ζ1 S yA yB xa ea xf ef)) :=
+  M.tyTrans eBa (M.tySymm (subSubHom _ _ _ (M.p_pair _ _)))
+
+/-- `(p² ∘ ⟨a, f⟩) ∘ p = p`. -/
+def hz : C.Eq (C.comp (C.comp (S.p2 (tyI S yA) (tyI S yB)) (ζ1 S yA yB xa ea xf ef)) (M.p (tyI S yBa)))
+    (M.p (tyI S yBa)) :=
+  C.trans (C.comp_congr (C.trans (compPair _ _ _) (sec_p _)) (C.refl _)) (C.id_comp _)
+
+/-- `⟨p, f b⟩ = ⟨γ, f b⟩ ∘ ⟨a, f⟩.B`, over `X.B[a]`. -/
+def m5 : C.Eq
+    (C.comp (liftE (M.p (tyI S yBa)) (eWb S yA yB (tyI S yBa)))
+      (sec M (M.conv (ewB S yA yB xa ea xf ef yBa eBa _ eBa)
+        ((ITm S _ _ _).tm (recArgI S yA yB xa ea xf ef yBa eBa _ eBa)))))
+    (C.comp (S.subF (tyI S yA) (tyI S yB)) (liftE (ζ1 S yA yB xa ea xf ef) (eD1 S yA yB xa ea xf ef yBa eBa))) :=
+  let h := hz S yA yB xa ea xf ef yBa
+  homExt
+    (C.trans (C.trans (C.assoc _ _ _) (C.trans (C.comp_congr (liftE_p _ _) (C.refl _)) (compSec _ _)))
+      (C.symm (C.trans (subF_pAt S _ _) h)))
+    (TmH.trans (TmH.trans (qComp (liftE_q _ _) _) (TmH.trans (sec_q _) (TmH.conv _ _)))
+      (TmH.symm (subF_qAt S _ (eD1 S yA yB xa ea xf ef yBa eBa) (baW S yBa _).2
+        (M.tyTrans (eWwr S yA yB yBa _) (tyHom _ (C.comp_congr (C.symm h) (C.refl _))))
+        (TmH.convL _ (TmH.trans (wkTm S _ xf).2
+          (TmH.sub (TmH.symm (TmH.trans (TmH.qPair _ _) (TmH.conv _ _))) _)))
+        (TmH.conv _ _))))
+
+/-- `K[f b]`, over `ρ.B[a]`. -/
+abbrev cR :=
+  (reindexing S _ _ (Interprets.single S (recArgI S yA yB xa ea xf ef yBa eBa _ eBa)
+    (ewB S yA yB xa ea xf ef yBa eBa _ eBa)) (K.ren (Raw.upR .succ))).2 (cB S yA yB yC (tyI S yBa)).1
+
+/-- `recs = λ b : B[a]. wrec … (f b)`. -/
+def recsI : (ITm S (Raw.recs A B K d a f) X ρ).Carrier :=
+  { a := yBa, b := (cR S yA yB yC xa ea xf ef yBa eBa).1,
+    t := bodyI S yA yB yC xa ea xf ef yBa eBa xd ed _ eBa,
+    e := M.tySymm (cR S yA yB yC xa ea xf ef yBa eBa).2 }
+
+def eRecs : M.TyEq ((ITm S _ _ _).ty (recsI S yA yB yC xa ea xf ef yBa eBa xd ed))
+    (M.subTy (S.stepH (tyI S yA) (tyI S yB) (tyI S yC)) (ζ1 S yA yB xa ea xf ef)) :=
+  S.Pi_subE _ (eD1 S yA yB xa ea xf ef yBa eBa)
+    (M.tyTrans (cR S yA yB yC xa ea xf ef yBa eBa).2 (M.tyTrans (subSubR (cB S yA yB yC _).2 _)
+      (M.tyTrans (tyHom _ (m5 S yA yB xa ea xf ef yBa eBa)) (M.tySymm (subSub _ _ _)))))
+
+/-- `⟨a, f, recs⟩ : X → X.A.F.H`. -/
+abbrev ζ3 : C.Hom X (S.stepObj (tyI S yA) (tyI S yB) (tyI S yC)) :=
+  M.pair (ζ1 S yA yB xa ea xf ef)
+    (M.conv (eRecs S yA yB yC xa ea xf ef yBa eBa xd ed)
+      ((ITm S _ _ _).tm (recsI S yA yB yC xa ea xf ef yBa eBa xd ed)))
+
+/-- `⟨a, f, recs⟩` interprets the substitution `sub3 a f recs`. -/
+def sub3I : Interprets S (ζ3 S yA yB yC xa ea xf ef yBa eBa xd ed) (Raw.sub3 a f (Raw.recs A B K d a f))
+    (stepEnv S ρ (tyI S yA) (tyI S yB) (tyI S yC)) ρ
+  | 0, _ => ⟨recsI S yA yB yC xa ea xf ef yBa eBa xd ed, TmH.symm (TmH.trans (TmH.qPair _ _) (TmH.conv _ _))⟩
+  | 1, _ => ⟨xf, TmH.symm (TmH.trans (TmH.symm (TmH.subComp _ _ _))
+      (TmH.trans (TmH.subHom _ (M.p_pair _ _)) (TmH.trans (TmH.qPair _ _) (TmH.conv _ _))))⟩
+  | 2, _ => ⟨xa, TmH.symm (TmH.trans (TmH.symm (TmH.subComp _ _ _))
+      (TmH.trans (TmH.subHom _ (M.p_pair _ _)) (TmH.trans (TmH.symm (TmH.subComp _ _ _))
+        (TmH.trans (TmH.subHom _ (M.p_pair _ _)) (TmH.trans (sec_q _) (TmH.conv _ _))))))⟩
+  | i + 3, h =>
+    have hi : i < ρ.length := by simpa [Env.length_ext] using h
+    let g := Env.get3 ρ (tyI S yA) (S.stepF (tyI S yA) (tyI S yB)) (S.stepH (tyI S yA) (tyI S yB) (tyI S yC)) i hi
+    ⟨⟨⟨hi⟩⟩, TmH.symm (TmH.trans (TmH.sub g.2 _) (TmH.trans (TmH.symm (TmH.subComp _ _ _))
+      (TmH.trans (TmH.subHom _ (C.trans (compPair _ _ _) (C.trans (compPair _ _ _) (sec_p _))))
+        (TmH.subId _))))⟩
+
+/-- **β**, from the law `wrec_beta`. -/
+def betaI : TmH M
+    (S.wrec (tyI S yC) (M.conv ed ((ITm S d _ _).tm xd))
+      (S.sup (aI S yA xa ea) (M.conv ef ((ITm S f X ρ).tm xf))))
+    (M.subTm (M.conv ed ((ITm S d _ _).tm xd)) (ζ3 S yA yB yC xa ea xf ef yBa eBa xd ed)) :=
+  let D := M.subTy (tyI S yB) (sec M (aI S yA xa ea))
+  S.wrec_beta (aB S yA D).2 (bB S yA yB D).2 (eWb S yA yB D) (cB S yA yB yC D).2 (eFb S yA yB D)
+    (eHb S yA yB yC D)
+    (TmH.convSub _ _ (dB S yA yB yC xd D).2)
+    (TmH.convL _ (S.app_congr (eDomI S yA yB xa ea yBa eBa D)
+      (M.tyTrans (eWwr S yA yB yBa D) (M.tySymm (M.tyTrans (sub3 _ _ _ _)
+        (tyHom _ (C.trans (C.comp_congr (lift_p _ _) (C.refl _)) (compExtEq _ _))))))
+      (TmH.convL _ (TmH.convR _ (TmH.trans (wkTm S D xf).2 (TmH.sub (TmH.symm (TmH.conv _ _)) _))))
+      (TmH.conv _ _)))
+    (TmH.convL _ (TmH.symm (TmH.conv _ _)))
+    (TmH.convL _ (S.lam_congr eBa (TmH.convL _ (swapTmEq eBa
+      ((coherence S _ (Respects.up (Respects.id ρ) (swapE eBa)) _).1
+        (bodyI S yA yB yC xa ea xf ef yBa eBa xd ed _ eBa)
+        (bodyI S yA yB yC xa ea xf ef yBa eBa xd ed D (M.tyRefl _)))))))
+
+end
+
+namespace Sound
+variable (S : TTModel M)
+
+def wrecB {Γ A B K d a f} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B))
+    (rK : SoundG S (.W A B :: Γ) (.ty K))
+    (rd : SoundG S (Raw.stepCtx A B K Γ) (.tm d (Raw.atSup A B K)))
+    (ra : SoundG S Γ (.tm a A)) (rf : SoundG S Γ (.tm f (.pi (B.inst a) (Raw.W A B).wk))) :
+    SoundG S Γ (.eqtm (.wrec A B K d (.sup A B a f)) (d.sub (Raw.sub3 a f (Raw.recs A B K d a f)))
+      (K.inst (.sup A B a f))) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let yB := rB.2 ⟨c, yA⟩
+    let yC := rK.2 ⟨c, wI S yA yB⟩
+    let st := stepI S yA yB yC
+    let ⟨xd, yd, ed⟩ := rd.2 ⟨⟨⟨c, yA⟩, st.F⟩, st.H⟩
+    let td := (transport S (stepRespects S _ _ st.eF _ st.eH (en S c)) d).1 xd
+    let ed' := M.tyTrans td.2.1 (stepTy S yA yB st.eF yC st.eH xd yd ed)
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA ya)
+    let ⟨xf, yf, ef⟩ := rf.2 c
+    let ef1 := supFunTy S yA yB xa ea1 yf ef
+    let yBa := (reindexing S _ _ (Interprets.single S xa ea1) B).2 yB
+    let xw : (ITm S (.sup A B a f) _ (en S c)).Carrier := ⟨yA, yB, xa, ea1, xf, ef1⟩
+    let r := (reindexing S _ _ (Interprets.single S xw (M.tyRefl _)) K).2 yC
+    let y := (reindexing S _ _ (sub3I S yA yB yC xa ea1 xf ef1 yBa.1 yBa.2 td.1 ed') d).1 td.1
+    ⟨⟨yA, yB, yC, td.1, ed', xw, M.tyRefl _⟩, y.1, r.1, M.tySymm r.2,
+      TmH.trans (wrecW S _ _ (TmH.conv _ _))
+        (TmH.trans (betaI S yA yB yC xa ea1 xf ef1 yBa.1 yBa.2 td.1 ed')
+          (TmH.trans (TmH.sub (TmH.conv _ _) _) (TmH.symm y.2)))⟩)
+
+end Sound
+
+
+/-! ## Soundness -/
+
+/-- The stronger statement for every derivation, by recursion on it: one lemma for each rule. -/
+def sound (S : TTModel M) : {Γ : List Raw} → {j : J} → Der Γ j → SoundG S Γ j
+  | _, _, .var d0 => Sound.var S (sound S d0)
+  | _, _, .wk d0 d1 => Sound.wk S (sound S d0) (sound S d1)
+  | _, _, .sub d0 d1 => Sound.sub S (sound S d0) (sound S d1)
+  | _, _, .rflTy d0 => Sound.rflTy S (sound S d0)
+  | _, _, .symTy d0 => Sound.symTy S (sound S d0)
+  | _, _, .trTy d0 d1 => Sound.trTy S (sound S d0) (sound S d1)
+  | _, _, .rfl d0 => Sound.rfl S (sound S d0)
+  | _, _, .sym d0 => Sound.sym S (sound S d0)
+  | _, _, .tr d0 d1 => Sound.tr S (sound S d0) (sound S d1)
+  | _, _, .conv d0 d1 => Sound.conv S (sound S d0) (sound S d1)
+  | _, _, .convEq d0 d1 => Sound.convEq S (sound S d0) (sound S d1)
+  | _, _, .congTy d0 d1 d2 d3 => Sound.congTy S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .cong d0 d1 d2 d3 => Sound.cong S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .univ => Sound.univ S
+  | _, _, .el d0 => Sound.el S (sound S d0)
+  | _, _, .elEq d0 => Sound.elEq S (sound S d0)
+  | _, _, .empty => Sound.empty S
+  | _, _, .abort d0 d1 => Sound.abort S (sound S d0) (sound S d1)
+  | _, _, .abortEq d0 d1 => Sound.abortEq S (sound S d0) (sound S d1)
+  | _, _, .unit => Sound.unit S
+  | _, _, .star => Sound.star S
+  | _, _, .unitEta d0 => Sound.unitEta S (sound S d0)
+  | _, _, .pi d0 d1 => Sound.pi S (sound S d0) (sound S d1)
+  | _, _, .piU d0 d1 => Sound.piU S (sound S d0) (sound S d1)
+  | _, _, .piEq d0 d1 => Sound.piEq S (sound S d0) (sound S d1)
+  | _, _, .lam d0 d1 => Sound.lam S (sound S d0) (sound S d1)
+  | _, _, .lamEq d0 d1 d2 => Sound.lamEq S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .app d0 d1 d2 d3 => Sound.app S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .appEq d0 d1 d2 d3 => Sound.appEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .beta d0 d1 => Sound.beta S (sound S d0) (sound S d1)
+  | _, _, .eta d0 d1 d2 => Sound.eta S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .sig d0 d1 => Sound.sig S (sound S d0) (sound S d1)
+  | _, _, .sigU d0 d1 => Sound.sigU S (sound S d0) (sound S d1)
+  | _, _, .sigEq d0 d1 => Sound.sigEq S (sound S d0) (sound S d1)
+  | _, _, .pair d0 d1 d2 => Sound.pair S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .pairEq d0 d1 d2 d3 => Sound.pairEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .fst d0 d1 d2 => Sound.fst S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .fstEq d0 d1 d2 => Sound.fstEq S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .snd d0 d1 d2 => Sound.snd S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .sndEq d0 d1 d2 => Sound.sndEq S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .fstB d0 d1 d2 => Sound.fstB S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .sndB d0 d1 d2 => Sound.sndB S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .sigEta d0 d1 d2 => Sound.sigEta S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .id d0 d1 d2 => Sound.id S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .idU d0 d1 d2 => Sound.idU S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .idEq d0 d1 d2 => Sound.idEq S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .refl d0 => Sound.refl S (sound S d0)
+  | _, _, .reflEq d0 d1 => Sound.reflEq S (sound S d0) (sound S d1)
+  | _, _, .reflect d0 d1 d2 => Sound.reflect S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .uip d0 => Sound.uip S (sound S d0)
+  | _, _, .bool => Sound.bool S
+  | _, _, .tt => Sound.tt S
+  | _, _, .ff => Sound.ff S
+  | _, _, .ite d0 d1 d2 d3 => Sound.ite S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .iteEq d0 d1 d2 d3 => Sound.iteEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .iteT d0 d1 d2 => Sound.iteT S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .iteF d0 d1 d2 => Sound.iteF S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .prop => Sound.prop S
+  | _, _, .plift d0 => Sound.plift S (sound S d0)
+  | _, _, .all d0 d1 => Sound.all S (sound S d0) (sound S d1)
+  | _, _, .allEq d0 d1 => Sound.allEq S (sound S d0) (sound S d1)
+  | _, _, .allI d0 d1 d2 => Sound.allI S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .allIEq d0 d1 d2 => Sound.allIEq S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .allE d0 d1 d2 => Sound.allE S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .allEEq d0 d1 d2 d3 => Sound.allEEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .irr d0 d1 d2 => Sound.irr S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .exf d0 => Sound.exf S (sound S d0)
+  | _, _, .W d0 d1 => Sound.W S (sound S d0) (sound S d1)
+  | _, _, .WU d0 d1 => Sound.WU S (sound S d0) (sound S d1)
+  | _, _, .WEq d0 d1 => Sound.WEq S (sound S d0) (sound S d1)
+  | _, _, .sup d0 d1 d2 => Sound.sup S (sound S d0) (sound S d1) (sound S d2)
+  | _, _, .supEq d0 d1 d2 d3 => Sound.supEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3)
+  | _, _, .wrec d0 d1 d2 d3 d4 =>
+      Sound.wrec S (sound S d0) (sound S d1) (sound S d2) (sound S d3) (sound S d4)
+  | _, _, .wrecEq d0 d1 d2 d3 d4 d5 d6 =>
+      Sound.wrecEq S (sound S d0) (sound S d1) (sound S d2) (sound S d3) (sound S d4) (sound S d5) (sound S d6)
+  | _, _, .wrecB d0 d1 d2 d3 d4 d5 =>
+      Sound.wrecB S (sound S d0) (sound S d1) (sound S d2) (sound S d3) (sound S d4) (sound S d5)
+
+/-- **(e) Soundness**: a derivation of `Γ ⊢ j` gives an interpretation of `Γ` and one of `j` over
+it, in any CwF with the structure `TTModel`. -/
+def soundness (S : TTModel M) : SoundnessStatement S := fun d =>
+  let r := sound S d
+  ⟨r.1, r.2 r.1⟩
+
 end TTinZFC.Coherence
