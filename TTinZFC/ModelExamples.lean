@@ -24,6 +24,13 @@ def report {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Bool × Nat × Nat) 
 
 #eval (proof dStar).map fun t => Print.stepsByLemma t.pf
 
+/-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
+def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
+  (.lam .unit (.var 1))
+/-- Whether a closed theorem's proof checks, and its steps. -/
+def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.pf.steps)
+#eval thmReport substLam
+
 #print axioms proof_check
 
 end TTinZFC.ModelExamples

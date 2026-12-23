@@ -22,9 +22,11 @@ open Fml Tac Lib Cat
 /-- `y ∈ A(x)`, for the family of sets defined by `A⟨x, s, u⟩`. -/
 def InT (A : Fml) : Fml := fml%[x, y, u] ∃ s, {A}⟨x, s, u⟩ ∧ y ∈ s
 
+/-- The values of `t` on the class `P` are in `A`. -/
+abbrev IntoTC (P t A : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∀ y, {t}⟨x, y, u⟩ → {InT A}⟨x, y, u⟩)
 /-- The values of `t` on `X` are in `A`. -/
-abbrev IntoT (X t A : Fml) : Type :=
-  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ y, {t}⟨x, y, u⟩ → {InT A}⟨x, y, u⟩)
+abbrev IntoT (X t A : Fml) : Type := IntoTC (In X) t A
 
 /-- A type over `Γ`: a formula that defines a set for each `γ ∈ Γ`. -/
 structure Ty (Γ : Obj) where
@@ -37,17 +39,17 @@ structure Tm (Γ : Obj) (A : Ty Γ) where
   ex : Fun Γ.fml fml
   mem : IntoT Γ.fml fml A.fml
 
-variable {X Y : Fml} {σ σ' τ t t' a a' A A' : Fml}
+variable {X P Q : Fml} {σ σ' τ t t' a a' A A' : Fml}
 
 /-! ### Values in a family -/
 
 /-- Values in `A`, by an equal formula. -/
-def IntoT.congr (e : FEq X t t') (h : IntoT X t A) : IntoT X t' A := .lem "intoT.congr" (by
+def IntoTC.congr (e : FEqC P t t') (h : IntoTC P t A) : IntoTC P t' A := .lem "intoT.congr" (by
   zintro u hu x hx y k
   zapply h u hu x hx y; zapply e u hu x hx y; zexact k)
 
 /-- Values in an equal family. -/
-def IntoT.congrTy (e : FEq X A A') (h : IntoT X t A) : IntoT X t A' := .lem "intoT.congrTy" (by
+def IntoTC.congrTy (e : FEqC P A A') (h : IntoTC P t A) : IntoTC P t A' := .lem "intoT.congrTy" (by
   zintro u hu x hx y k
   zhave m := h u hu x hx y k
   zunfold InT at m
@@ -58,7 +60,7 @@ def IntoT.congrTy (e : FEq X A A') (h : IntoT X t A) : IntoT X t A' := .lem "int
   · zexact hys)
 
 /-- Reindexing keeps values in the family. -/
-def sub_intoT (hσ : Into X σ Y) (ht : IntoT Y t A) : IntoT X (compF t σ) (compF A σ) :=
+def sub_intoT (hσ : IntoC P σ Q) (ht : IntoTC Q t A) : IntoTC P (compF t σ) (compF A σ) :=
   .lem "sub.intoT" (by
   zintro u hu x hx y k
   zobtain ⟨γ, hγ, hy⟩ := k
@@ -200,7 +202,7 @@ def q_into (hX : Def X) (hA : Fun X A) : IntoT (extF X A) qF (compF A pF) := .le
   · zrw ← e using fml%[v] v ∈ s
     zexact has)
 
-def pair_fun (hσ : Fun Y σ) (ha : Fun Y a) : Fun Y (pairF σ a) := .lem "pair.fun" (by
+def pair_fun (hσ : FunC Q σ) (ha : FunC Q a) : FunC Q (pairF σ a) := .lem "pair.fun" (by
   zintro u hu d hd
   zobtain ⟨x, hx, hxu⟩ := hσ u hu d hd
   zobtain ⟨y, hy, hyu⟩ := ha u hu d hd
@@ -222,8 +224,8 @@ def pair_fun (hσ : Fun Y σ) (ha : Fun Y a) : Fun Y (pairF σ a) := .lem "pair.
       zexact hc'
     · zexact hc)
 
-def pair_into (hX : Def X) (hA : Fun X A) (hσ : Fun Y σ) (hσm : Into Y σ X)
-    (ham : IntoT Y a (compF A σ)) : Into Y (pairF σ a) (extF X A) := .lem "pair.into" (by
+def pair_into (hX : Def X) (hA : Fun X A) (hσ : FunC Q σ) (hσm : IntoC Q σ (In X))
+    (ham : IntoTC Q a (compF A σ)) : IntoC Q (pairF σ a) (In (extF X A)) := .lem "pair.into" (by
   zintro u hu d hd c k
   zunfold pairF at k
   zobtain ⟨x, hx, y, hy, hc⟩ := k
@@ -267,7 +269,7 @@ end
 /-! ### The laws of the extension -/
 
 /-- `p ∘ ⟨σ, a⟩ = σ`. -/
-def p_pair (ha : Fun Y a) : FEq Y (compF pF (pairF σ a)) σ := .lem "p.pair" (by
+def p_pair (ha : FunC Q a) : FEqC Q (compF pF (pairF σ a)) σ := .lem "p.pair" (by
   zintro u hu d hd x
   zunfold pairF
   zsplit
@@ -288,7 +290,7 @@ def p_pair (ha : Fun Y a) : FEq Y (compF pF (pairF σ a)) σ := .lem "p.pair" (b
     · zapply fstPair c x y hc x; zrfl)
 
 /-- `q[⟨σ, a⟩] = a`. -/
-def q_pair (hσ : Fun Y σ) : FEq Y (compF qF (pairF σ a)) a := .lem "q.pair" (by
+def q_pair (hσ : FunC Q σ) : FEqC Q (compF qF (pairF σ a)) a := .lem "q.pair" (by
   zintro u hu d hd y
   zunfold pairF
   zsplit
@@ -332,7 +334,7 @@ def pair_pq (hX : Def X) (hA : Fun X A) : FEq (extF X A) (pairF pF qF) idF := .l
         zexact hp)
 
 /-- `⟨σ, a⟩ ∘ τ = ⟨σ ∘ τ, a[τ]⟩`. -/
-def pair_comp (hτ : Fun X τ) : FEq X (compF (pairF σ a) τ) (pairF (compF σ τ) (compF a τ)) :=
+def pair_comp (hτ : FunC P τ) : FEqC P (compF (pairF σ a) τ) (pairF (compF σ τ) (compF a τ)) :=
   .lem "pair.comp" (by
   zintro u hu e he c
   zunfold pairF
@@ -365,7 +367,7 @@ def pair_comp (hτ : Fun X τ) : FEq X (compF (pairF σ a) τ) (pairF (compF σ 
         · zexact hc)
 
 /-- Pairing respects equality. -/
-def pair_congr (eσ : FEq X σ σ') (ea : FEq X a a') : FEq X (pairF σ a) (pairF σ' a') :=
+def pair_congr (eσ : FEqC P σ σ') (ea : FEqC P a a') : FEqC P (pairF σ a) (pairF σ' a') :=
   .lem "pair.congr" (by
   zhave heσ := eσ
   zhave hea := ea
@@ -387,14 +389,153 @@ def pair_congr (eσ : FEq X σ σ') (ea : FEq X a a') : FEq X (pairF σ a) (pair
       · zapply hea u hu d hd y; zexact hy
       · zexact hc)
 
+/-! ### Under a binder
+
+The class `upC P` of pairs `⟨x, a⟩` with `P x` and `a` any set, and `σ↑ = ⟨σ ∘ p, q⟩` on it. Laws
+over classes need no premise that the type of the binder is a type, or that the extended context is
+a set. -/
+
+/-- The class of pairs `⟨x, a⟩` with `P x` and `a` any set. -/
+def upC (P : Fml) : Fml := fml%[c, u] ∃ x, {P}⟨x, u⟩ ∧ ∃ a, Pair⟨c, x, a⟩
+/-- `σ` under a binder: `σ↑ = ⟨σ ∘ p, q⟩`. -/
+def upS (σ : Fml) : Fml := pairF (compF σ pF) qF
+
+def p_funC (P : Fml) : FunC (upC P) pF := .lem "p.funC" (by
+  zintro u _ c hc
+  zunfold upC at hc
+  zobtain ⟨x, _, a, hp⟩ := hc
+  zexists x; zsplit
+  · zapply fstPair c x a hp x; zrfl
+  · zintro x' k; zexact fstPair c x a hp x' k)
+
+def p_intoC (P : Fml) : IntoC (upC P) pF P := .lem "p.intoC" (by
+  zintro u _ c hc x' k
+  zunfold upC at hc
+  zobtain ⟨x, hx, a, hp⟩ := hc
+  zhave e := fstPair c x a hp x' k
+  zrw ← e using fml%[v] {P}⟨v, u⟩
+  zexact hx)
+
+def q_funC (P : Fml) : FunC (upC P) qF := .lem "q.funC" (by
+  zintro u _ c hc
+  zunfold upC at hc
+  zobtain ⟨x, _, a, hp⟩ := hc
+  zexists a; zsplit
+  · zapply sndPair c x a hp a; zrfl
+  · zintro a' k; zexact sndPair c x a hp a' k)
+
+/-- `σ↑` is a function on the class of pairs, whatever the type of the binder is. -/
+def upS_fun (h : FunC P σ) : FunC (upC P) (upS σ) :=
+  pair_fun (comp_fun (p_funC P) (p_intoC P) h) (q_funC P)
+
+/-- `λ`: the graph `{⟨a, t(⟨x, a⟩)⟩ | a ∈ A(x)}`. -/
+def lamF (A t : Fml) : Fml := fml%[x, y, u] ∀ z, z ∈ y ↔
+  ∃ a, {InT A}⟨x, a, u⟩ ∧ ∃ c, Pair⟨c, x, a⟩ ∧ ∃ b, {t}⟨c, b, u⟩ ∧ Pair⟨z, a, b⟩
+
+/-- **Reindexing under a binder**: `(λ A. t)[σ] = λ A[σ]. t[σ↑]`. No premise says that `A` is a
+type, or that the extended context is a set. -/
+def lam_sub {P σ A A' t t' : Fml} (hσ : FunC P σ) (eA : FEqC P A' (compF A σ))
+    (et : FEqC (upC P) t' (compF t (upS σ))) : FEqC P (lamF A' t') (compF (lamF A t) σ) :=
+  .lem "lam.sub" (by
+  zhave hA := eA
+  zhave ht := et
+  zintro u hu x hx y
+  zobtain ⟨g, hg, hgu⟩ := hσ u hu x hx
+  zhave body : fml% ∀ z, (∃ a, {InT A'}⟨x, a, u⟩ ∧ ∃ c, Pair⟨c, x, a⟩ ∧ ∃ b, {t'}⟨c, b, u⟩ ∧ Pair⟨z, a, b⟩) ↔
+      (∃ a, {InT A}⟨g, a, u⟩ ∧ ∃ c, Pair⟨c, g, a⟩ ∧ ∃ b, {t}⟨c, b, u⟩ ∧ Pair⟨z, a, b⟩)
+  · zintro z; zsplit
+    · zintro k
+      zobtain ⟨a, ha, c, hc, b, hb, hz⟩ := k
+      zunfold InT at ha
+      zobtain ⟨s, hs, has⟩ := ha
+      zhave k1 := hA u hu x hx s hs
+      zobtain ⟨g', hg', hs'⟩ := k1
+      zhave e := hgu g' hg'
+      zexists a; zsplit
+      · zunfold InT
+        zexists s; zsplit
+        · zrw e using fml%[v] {A}⟨v, s, u⟩
+          zexact hs'
+        · zexact has
+      · zhave hP : fml% {upC P}⟨c, u⟩
+        · zunfold upC
+          zexists x; zsplit
+          · zexact hx
+          · zexists a; zexact hc
+        zhave k2 := ht u hu c hP b hb
+        zunfold upS pairF at k2
+        zobtain ⟨d, ⟨g2, ⟨x2, hx2, hg2⟩, a2, ha2, hd⟩, hb2⟩ := k2
+        zhave e1 := fstPair c x a hc x2 hx2
+        zhave e2 := sndPair c x a hc a2 ha2
+        zhave e3 : fml% g2 = g
+        · zapply hgu g2
+          zrw e1 using fml%[v] {σ}⟨v, g2, u⟩
+          zexact hg2
+        zexists d; zsplit
+        · zrw e3 using fml%[v] Pair⟨d, v, a⟩
+          zrw e2 using fml%[v] Pair⟨d, g2, v⟩
+          zexact hd
+        · zexists b; zsplit
+          · zexact hb2
+          · zexact hz
+    · zintro k
+      zobtain ⟨a, ha, d, hd, b, hb, hz⟩ := k
+      zunfold InT at ha
+      zobtain ⟨s, hs, has⟩ := ha
+      zobtain ⟨c, hc⟩ := pairEx x a
+      zexists a; zsplit
+      · zunfold InT
+        zexists s; zsplit
+        · zapply hA u hu x hx s
+          zexists g; zsplit
+          · zexact hg
+          · zexact hs
+        · zexact has
+      · zexists c; zsplit
+        · zexact hc
+        · zexists b; zsplit
+          · zhave hP : fml% {upC P}⟨c, u⟩
+            · zunfold upC
+              zexists x; zsplit
+              · zexact hx
+              · zexists a; zexact hc
+            zapply ht u hu c hP b
+            zunfold upS pairF
+            zexists d; zsplit
+            · zexists g; zsplit
+              · zexists x; zsplit
+                · zapply fstPair c x a hc x; zrfl
+                · zexact hg
+              · zexists a; zsplit
+                · zapply sndPair c x a hc a; zrfl
+                · zexact hd
+            · zexact hb
+          · zexact hz
+  zunfold lamF
+  zsplit
+  · zintro k
+    zexists g; zsplit
+    · zexact hg
+    · zintro z; zsplit
+      · zintro hz; zapply body z; zapply k z; zexact hz
+      · zintro hz; zapply k z; zapply body z; zexact hz
+  · zintro k
+    zobtain ⟨g', hg', k'⟩ := k
+    zhave e := hgu g' hg'
+    zhave k2 : fml% ∀ z, z ∈ y ↔ ∃ a, {InT A}⟨g, a, u⟩ ∧ ∃ c, Pair⟨c, g, a⟩ ∧ ∃ b, {t}⟨c, b, u⟩ ∧ Pair⟨z, a, b⟩
+    · zrw e using fml%[v] ∀ z, z ∈ y ↔ ∃ a, {InT A}⟨v, a, u⟩ ∧ ∃ c, Pair⟨c, v, a⟩ ∧ ∃ b, {t}⟨c, b, u⟩ ∧ Pair⟨z, a, b⟩
+      zexact k'
+    zintro z; zsplit
+    · zintro hz; zapply body z; zapply k2 z; zexact hz
+    · zintro hz; zapply k2 z; zapply body z; zexact hz)
 /-! ### `Type`, `0`, `1` -/
 
-/-- A family that does not depend on `x`: `P⟨y, u⟩`. -/
-def constF (P : Fml) : Fml := fml%[x, y, u] {P}⟨y, u⟩
-@[zsimp] theorem constF_def (P : Fml) : constF P = fml%[x, y, u] {P}⟨y, u⟩ := rfl
+/-- A family that does not depend on `x`: `C⟨y, u⟩`. -/
+def constF (C : Fml) : Fml := fml%[x, y, u] {C}⟨y, u⟩
+@[zsimp] theorem constF_def (C : Fml) : constF C = fml%[x, y, u] {C}⟨y, u⟩ := rfl
 
 /-- A constant family is stable under reindexing. -/
-def const_sub (P : Fml) (hσ : Fun X σ) : FEq X (compF (constF P) σ) (constF P) :=
+def const_sub (C : Fml) (hσ : FunC P σ) : FEqC P (compF (constF C) σ) (constF C) :=
   .lem "const.sub" (by
   zintro u hu d hd y
   zsplit
@@ -416,14 +557,14 @@ def OneF : Fml := constF (fml%[y, u] One⟨y⟩)
 /-- `abort`: no value. -/
 def BotF : Fml := constF (fml%[y, u] ⊥)
 
-def U_fun (X : Fml) : Fun X UF := .lem "U.fun" (by
+def U_fun (P : Fml) : FunC P UF := .lem "U.fun" (by
   zunfold UF
   zintro u _ x _
   zexists u; zsplit
   · zrfl
   · zintro y k; zexact k)
 
-def Emp_fun (X : Fml) : Fun X EmpF := .lem "empty.fun" (by
+def Emp_fun (P : Fml) : FunC P EmpF := .lem "empty.fun" (by
   zunfold EmpF
   zintro u _ x _
   zobtain ⟨e, he⟩ := empEx
@@ -431,7 +572,7 @@ def Emp_fun (X : Fml) : Fun X EmpF := .lem "empty.fun" (by
   · zexact he
   · zintro e' k; zexact empUniq e' e k he)
 
-def One_fun (X : Fml) : Fun X OneF := .lem "unit.fun" (by
+def One_fun (P : Fml) : FunC P OneF := .lem "unit.fun" (by
   zunfold OneF
   zintro u _ x _
   zobtain ⟨o, ho⟩ := oneEx
@@ -440,7 +581,7 @@ def One_fun (X : Fml) : Fun X OneF := .lem "unit.fun" (by
   · zintro o' k; zexact oneUniq o' o k ho)
 
 /-- `0 : Type`: `∅ ∈ u`. -/
-def Emp_intoU (X : Fml) : IntoT X EmpF UF := .lem "empty.intoU" (by
+def Emp_intoU (P : Fml) : IntoTC P EmpF UF := .lem "empty.intoU" (by
   zunfold EmpF UF InT
   zintro u hu x _ y hy
   zexists u; zsplit
@@ -451,7 +592,7 @@ def Emp_intoU (X : Fml) : IntoT X EmpF UF := .lem "empty.intoU" (by
     zexact heu)
 
 /-- `1 : Type`: `{∅} ∈ u`. -/
-def One_intoU (X : Fml) : IntoT X OneF UF := .lem "unit.intoU" (by
+def One_intoU (P : Fml) : IntoTC P OneF UF := .lem "unit.intoU" (by
   zunfold OneF UF InT
   zintro u hu x _ y hy
   zexists u; zsplit
@@ -462,7 +603,7 @@ def One_intoU (X : Fml) : IntoT X OneF UF := .lem "unit.intoU" (by
     zexact hou)
 
 /-- `⋆ : 1`: `∅ ∈ {∅}`. -/
-def star_into (X : Fml) : IntoT X EmpF OneF := .lem "star.into" (by
+def star_into (P : Fml) : IntoTC P EmpF OneF := .lem "star.into" (by
   zunfold EmpF OneF InT
   zintro u _ x _ y hy
   zobtain ⟨o, ho⟩ := oneEx
@@ -472,7 +613,7 @@ def star_into (X : Fml) : IntoT X EmpF OneF := .lem "star.into" (by
     zapply ho y; zexact hy)
 
 /-- The η-rule of `1`: every term of `1` is `⋆`. -/
-def unit_eta (ht : Fun X t) (hm : IntoT X t OneF) : FEq X t EmpF := .lem "unit.eta" (by
+def unit_eta (ht : FunC P t) (hm : IntoTC P t OneF) : FEqC P t EmpF := .lem "unit.eta" (by
   zhave hm' := hm
   zunfold EmpF
   zintro u hu x hx y
@@ -494,8 +635,8 @@ def unit_eta (ht : Fun X t) (hm : IntoT X t OneF) : FEq X t EmpF := .lem "unit.e
     zexact hy')
 
 /-- There is no `γ ∈ Γ` with a term of `0`. -/
-def emp_absurd (ht : Fun X t) (hm : IntoT X t EmpF) :
-    Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ⊥) := .lem "empty.absurd" (by
+def emp_absurd (ht : FunC P t) (hm : IntoTC P t EmpF) :
+    Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ⊥) := .lem "empty.absurd" (by
   zintro u hu x hx
   zobtain ⟨y, hy, _⟩ := ht u hu x hx
   zhave m := hm u hu x hx y hy
@@ -504,12 +645,12 @@ def emp_absurd (ht : Fun X t) (hm : IntoT X t EmpF) :
   zunfold Emp_def at hs
   zexact hs y hys)
 
-def abort_fun (ht : Fun X t) (hm : IntoT X t EmpF) : Fun X BotF := .lem "abort.fun" (by
+def abort_fun (ht : FunC P t) (hm : IntoTC P t EmpF) : FunC P BotF := .lem "abort.fun" (by
   zintro u hu x hx
   zexfalso
   zexact emp_absurd ht hm u hu x hx)
 
-def abort_into (ht : Fun X t) (hm : IntoT X t EmpF) : IntoT X BotF A := .lem "abort.into" (by
+def abort_into (ht : FunC P t) (hm : IntoTC P t EmpF) : IntoTC P BotF A := .lem "abort.into" (by
   zintro u hu x hx y _
   zexfalso
   zexact emp_absurd ht hm u hu x hx)

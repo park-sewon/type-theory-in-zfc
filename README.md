@@ -60,7 +60,7 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
 | `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1` |
 | `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate`, `proof`, the fragment `InFrag`, and `proof_check` |
-| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, and a derivation by `sub` and `wk`: translated and checked |
+| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, and a derivation by `sub` and `wk`: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked |
 | `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
 | `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked; the library, checked |
@@ -77,6 +77,10 @@ route, `tr` and `stmt`); for the checker, `inferL` and `check_sound`.
 - In the CwF, the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions,
   types and terms ZFC-definable families; all laws hold up to ZFC-provable equality (a theorem
   that two formulas have the same values). There are no quotients.
+- The laws of morphisms are stated over a class `P(x)` (a formula), not only over a set: `FunC P f`,
+  `FEqC P f g`, with `Fun X = FunC (In X)` and `FEq X = FEqC (In X)`. Under a binder, `P` becomes
+  `upC P`, the pairs `⟨x, a⟩` with `P(x)` and `a` any set, and `σ` becomes `⟨σ∘p, q⟩`. So the
+  substitution lemma goes under `λx:A` with no premise about `⟦A⟧`.
 - (Older route.) `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
   are equal, and not that they are in `⟦A⟧`.
 - Free variables of an axiom are parameters, read universally.

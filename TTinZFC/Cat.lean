@@ -25,15 +25,27 @@ def In (X : Fml) : Fml := fml%[x, u] ∃ s, {X}⟨s, u⟩ ∧ x ∈ s
 
 /-- `X` defines exactly one set. -/
 abbrev Def (X : Fml) : Type := Thm [] (fml% ∀ u, GUf⟨u⟩ → ∃! x, {X}⟨x, u⟩)
+
+/-! The statements are over a class `P⟨x, u⟩`; over a set `X` they are over the class `In X`. -/
+
+/-- `f` defines a function on the class `P`. -/
+abbrev FunC (P f : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∃! y, {f}⟨x, y, u⟩)
+/-- The values of `f` on `P` are in `Q`. -/
+abbrev IntoC (P f Q : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ → {Q}⟨y, u⟩)
+/-- `f` and `g` have the same values on `P`. -/
+abbrev FEqC (P f g : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ ↔ {g}⟨x, y, u⟩)
+
 /-- `f` defines a function on `X`. -/
-abbrev Fun (X f : Fml) : Type :=
-  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∃! y, {f}⟨x, y, u⟩)
+abbrev Fun (X f : Fml) : Type := FunC (In X) f
 /-- The values of `f` on `X` are in `Y`. -/
-abbrev Into (X f Y : Fml) : Type :=
-  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ → {In Y}⟨y, u⟩)
+abbrev Into (X f Y : Fml) : Type := IntoC (In X) f (In Y)
 /-- `f` and `g` have the same values on `X`. -/
-abbrev FEq (X f g : Fml) : Type :=
-  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ ↔ {g}⟨x, y, u⟩)
+abbrev FEq (X f g : Fml) : Type := FEqC (In X) f g
+
+example (X f g : Fml) : FEq X f g = FEqC (In X) f g := rfl
 
 /-- The identity: `y = x`. -/
 def idF : Fml := fml%[x, y, u] y = x
@@ -44,23 +56,23 @@ def compF (g f : Fml) : Fml := fml%[x, z, u] ∃ y, {f}⟨x, y, u⟩ ∧ {g}⟨y
 @[zsimp] theorem compF_def (g f : Fml) :
     compF g f = fml%[x, z, u] ∃ y, {f}⟨x, y, u⟩ ∧ {g}⟨y, z, u⟩ := rfl
 
-variable {X Y Z : Fml} {f f' g g' h : Fml}
+variable {X P Q R : Fml} {f f' g g' h : Fml}
 
 /-! ### Laws for formulas -/
 
 namespace FEq
-def refl (X f : Fml) : FEq X f f := by
+def refl (P f : Fml) : FEqC P f f := by
   zintro u _ x _ y
   zsplit <;> (zintro k; zexact k)
 
-def symm (e : FEq X f g) : FEq X g f := by
+def symm (e : FEqC P f g) : FEqC P g f := by
   zhave he := e
   zintro u hu x hx y
   zsplit
   · zintro k; zapply he u hu x hx y; zexact k
   · zintro k; zapply he u hu x hx y; zexact k
 
-def trans (e : FEq X f g) (e' : FEq X g h) : FEq X f h := by
+def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := by
   zhave he := e
   zhave he' := e'
   zintro u hu x hx y
@@ -70,7 +82,7 @@ def trans (e : FEq X f g) (e' : FEq X g h) : FEq X f h := by
 end FEq
 
 /-- A function, by an equal formula. -/
-def Fun.congr (e : FEq X f g) (hf : Fun X f) : Fun X g := .lem "fun.congr" (by
+def Fun.congr (e : FEqC P f g) (hf : FunC P f) : FunC P g := .lem "fun.congr" (by
   zhave he := e
   zintro u hu x hx
   zobtain ⟨y, hy, hyu⟩ := hf u hu x hx
@@ -79,22 +91,22 @@ def Fun.congr (e : FEq X f g) (hf : Fun X f) : Fun X g := .lem "fun.congr" (by
   · zintro y' k; zapply hyu y'; zapply he u hu x hx y'; zexact k)
 
 /-- Values in `Y`, by an equal formula. -/
-def Into.congr (e : FEq X f g) (hf : Into X f Y) : Into X g Y := .lem "into.congr" (by
+def Into.congr (e : FEqC P f g) (hf : IntoC P f Q) : IntoC P g Q := .lem "into.congr" (by
   zintro u hu x hx y k
   zapply hf u hu x hx y; zapply e u hu x hx y; zexact k)
 
-def id_fun (X : Fml) : Fun X idF := .lem "id.fun" (by
+def id_fun (P : Fml) : FunC P idF := .lem "id.fun" (by
   zintro u _ x _
   zexists x; zsplit
   · zrfl
   · zintro y k; zexact k)
 
-def id_into (X : Fml) : Into X idF X := .lem "id.into" (by
+def id_into (P : Fml) : IntoC P idF P := .lem "id.into" (by
   zintro u _ x hx y k
-  zrw ← k using fml%[v] {In X}⟨v, u⟩
+  zrw ← k using fml%[v] {P}⟨v, u⟩
   zexact hx)
 
-def comp_fun (hf : Fun X f) (hm : Into X f Y) (hg : Fun Y g) : Fun X (compF g f) :=
+def comp_fun (hf : FunC P f) (hm : IntoC P f Q) (hg : FunC Q g) : FunC P (compF g f) :=
   .lem "comp.fun" (by
   zintro u hu x hx
   zobtain ⟨y, hy, hyu⟩ := hf u hu x hx
@@ -110,12 +122,12 @@ def comp_fun (hf : Fun X f) (hm : Into X f Y) (hg : Fun Y g) : Fun X (compF g f)
     zrw e using fml%[v] {g}⟨v, z', u⟩
     zexact hz')
 
-def comp_into (hf : Into X f Y) (hg : Into Y g Z) : Into X (compF g f) Z := .lem "comp.into" (by
+def comp_into (hf : IntoC P f Q) (hg : IntoC Q g R) : IntoC P (compF g f) R := .lem "comp.into" (by
   zintro u hu x hx z k
   zobtain ⟨y, hy, hz⟩ := k
   zexact hg u hu y (hf u hu x hx y hy) z hz)
 
-def id_comp (X f : Fml) : FEq X (compF idF f) f := .lem "id.comp" (by
+def id_comp (P f : Fml) : FEqC P (compF idF f) f := .lem "id.comp" (by
   zintro u _ x _ y
   zsplit
   · zintro k
@@ -127,7 +139,7 @@ def id_comp (X f : Fml) : FEq X (compF idF f) f := .lem "id.comp" (by
     · zexact k
     · zrfl)
 
-def comp_id (X f : Fml) : FEq X (compF f idF) f := .lem "comp.id" (by
+def comp_id (P f : Fml) : FEqC P (compF f idF) f := .lem "comp.id" (by
   zintro u _ x _ y
   zsplit
   · zintro k
@@ -139,7 +151,7 @@ def comp_id (X f : Fml) : FEq X (compF f idF) f := .lem "comp.id" (by
     · zrfl
     · zexact k)
 
-def assoc (X h g f : Fml) : FEq X (compF h (compF g f)) (compF (compF h g) f) :=
+def assoc (P h g f : Fml) : FEqC P (compF h (compF g f)) (compF (compF h g) f) :=
   .lem "assoc" (by
   zintro u _ x _ w
   zsplit
@@ -159,7 +171,7 @@ def assoc (X h g f : Fml) : FEq X (compF h (compF g f)) (compF (compF h g) f) :=
     · zexact hw)
 
 /-- Composition respects equality on the left. -/
-def comp_congrL (e : FEq Y g g') (hf : Into X f Y) : FEq X (compF g f) (compF g' f) :=
+def comp_congrL (e : FEqC Q g g') (hf : IntoC P f Q) : FEqC P (compF g f) (compF g' f) :=
   .lem "comp.congrL" (by
   zhave he := e
   zhave hf' := hf
@@ -177,7 +189,7 @@ def comp_congrL (e : FEq Y g g') (hf : Into X f Y) : FEq X (compF g f) (compF g'
     · zapply he u hu y (hf' u hu x hx y hy) z; zexact hz)
 
 /-- Composition respects equality on the right. -/
-def comp_congrR (g : Fml) (e : FEq X f f') : FEq X (compF g f) (compF g f') :=
+def comp_congrR (g : Fml) (e : FEqC P f f') : FEqC P (compF g f) (compF g f') :=
   .lem "comp.congrR" (by
   zhave he := e
   zintro u hu x hx z

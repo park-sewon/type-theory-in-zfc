@@ -35,6 +35,7 @@ def den : Raw → Fml
   | .empty => EmpF
   | .unit => OneF
   | .star => EmpF
+  | .lam A t => lamF (den A) (den t)
   | _ => BotF
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
@@ -42,29 +43,64 @@ def ctx : List Raw → Fml
   | [] => unit.fml
   | A :: Γ => extF (ctx Γ) (den A)
 
-/-! ### The substitution lemma -/
+/-! ### The substitution lemma
+
+Over a class `P`, so that it goes under binders without premises: under a binder the class is
+`upC P` and the morphism `upS σ`. The hypotheses for the variables are lifted by `liftRen` and
+`liftSub`, from the renaming lemma, `assoc` and `p ∘ ⟨σ, a⟩ = σ`. -/
 
 section
-variable {X σ : Fml}
+variable {P σ : Fml}
+
+/-- The variable `0` under a binder. -/
+def liftZero (hσ : FunC P σ) : FEqC (upC P) qF (compF qF (upS σ)) :=
+  FEq.symm (q_pair (comp_fun (p_funC P) (p_intoC P) hσ))
+
+/-- The variable `i + 1` under a binder: `v[σ][p] = v[p][σ↑]`. -/
+def liftTail (hσ : FunC P σ) (i : Nat) :
+    FEqC (upC P) (compF (compF (varF i) σ) pF) (compF (varF (i + 1)) (upS σ)) :=
+  FEq.trans (FEq.symm (assoc _ _ _ _))
+    (FEq.trans (FEq.symm (comp_congrR _ (p_pair (σ := compF σ pF) (q_funC P)))) (assoc _ _ _ _))
+
+/-- The hypotheses of a renaming, under a binder. -/
+def liftRen {r : Nat → Nat} (hσ : FunC P σ)
+    (hr : (i : Nat) → FEqC P (varF (r i)) (compF (varF i) σ)) :
+    (i : Nat) → FEqC (upC P) (varF (Fml.up r i)) (compF (varF i) (upS σ))
+  | 0 => liftZero hσ
+  | i + 1 => FEq.trans (comp_congrL (hr i) (p_intoC P)) (liftTail hσ i)
+end
+
+/-- Reindexing `⟦t⟧` along `σ` is `⟦t` renamed by `r⟧`, if it is so for the variables. -/
+def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
+    (hr : (i : Nat) → FEqC P (varF (r i)) (compF (varF i) σ)) :
+    (t : Raw) → FEqC P (den (t.ren r)) (compF (den t) σ)
+  | .var i => hr i
+  | .lam A t => lam_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
+  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _
+  | .app _ _ | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
+  | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
+    FEq.symm (const_sub _ hσ)
+
+/-- The hypotheses of a substitution, under a binder: `s i` weakened is reindexing along `p`. -/
+def liftSub {P σ : Fml} {s : Nat → Raw} (hσ : FunC P σ)
+    (hs : (i : Nat) → FEqC P (den (s i)) (compF (varF i) σ)) :
+    (i : Nat) → FEqC (upC P) (den (TTinZFC.Tm.ups s i)) (compF (varF i) (upS σ))
+  | 0 => liftZero hσ
+  | i + 1 => FEq.trans (renLemma (upC P) pF Nat.succ (p_funC P) (fun _ => FEq.refl _ _) (s i))
+      (FEq.trans (comp_congrL (hs i) (p_intoC P)) (liftTail hσ i))
 
 /-- Reindexing `⟦t⟧` along `σ` is `⟦t[s]⟧`, if it is so for the variables. -/
-def subLemma (s : Nat → Raw) (hσ : Fun X σ) (hs : (i : Nat) → FEq X (den (s i)) (compF (varF i) σ)) :
-    (t : Raw) → FEq X (den (t.sub s)) (compF (den t) σ)
+def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
+    (hs : (i : Nat) → FEqC P (den (s i)) (compF (varF i) σ)) :
+    (t : Raw) → FEqC P (den (t.sub s)) (compF (den t) σ)
   | .var i => hs i
-  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _ | .lam _ _
+  | .lam A t => lam_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
+  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _
   | .app _ _ | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
   | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
     FEq.symm (const_sub _ hσ)
-
-/-- The same for a renaming. -/
-def renLemma (r : Nat → Nat) (hσ : Fun X σ) (hr : (i : Nat) → FEq X (varF (r i)) (compF (varF i) σ)) :
-    (t : Raw) → FEq X (den (t.ren r)) (compF (den t) σ)
-  | .var i => hr i
-  | .univ | .empty | .unit | .star | .prop | .bool | .pi _ _ | .sig _ _ | .id _ _ _ | .lam _ _
-  | .app _ _ | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
-  | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
-    FEq.symm (const_sub _ hσ)
-end
 
 /-- `t` is a term of `A` over `X`. -/
 structure IsTm (X t A : Fml) where
@@ -77,7 +113,7 @@ variable {Γ : List Raw} {A a : Raw}
 /-- Weakening is reindexing along `p`. -/
 def weakLemma (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (t : Raw) :
     FEq (ctx (A :: Γ)) (den t.wk) (compF (den t) pF) :=
-  .lem "weak" (renLemma Nat.succ (p_fun hX hA) (fun _ => FEq.refl _ _) t)
+  .lem "weak" (renLemma _ _ Nat.succ (p_fun hX hA) (fun _ => FEq.refl _ _) t)
 
 /-- `⟨id, a⟩ : Γ → Γ.A`. -/
 def instF (a : Raw) : Fml := pairF idF (den a)
@@ -92,7 +128,7 @@ def inst_into (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (ha : IsTm (ctx Γ
 /-- **The substitution lemma**: `⟦t[a]⟧ = ⟦t⟧[⟨id, a⟩]`. -/
 def instLemma (ha : IsTm (ctx Γ) (den a) (den A)) (t : Raw) :
     FEq (ctx Γ) (den (t.inst a)) (compF (den t) (instF a)) :=
-  .lem "subst" (subLemma (cons a .var) (inst_fun ha) (fun
+  .lem "subst" (subLemma _ _ (cons a .var) (inst_fun ha) (fun
     | 0 => FEq.symm (q_pair (id_fun _))
     | i + 1 => FEq.trans (FEq.symm (comp_id _ _)) (FEq.trans
         (FEq.symm (comp_congrR (varF i) (p_pair ha.ex))) (assoc _ _ _ _))) t)
