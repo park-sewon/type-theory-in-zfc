@@ -1,0 +1,101 @@
+import Coherence.Reindex
+/-!
+# (d) Coherence
+
+Two interpretations of a raw term `t`, one over `X` and `ρ` and one over `Y` and `ρ'`, are equal
+along `σ : Y → X` if `σ` respects the variables (`Respects`: `ρ'` is `ρ` reindexed along `σ`).
+For `σ = id` any two interpretations of `t` over the same `X` and `ρ` are equal (`cohTm`,
+`cohTy`).
+
+The proof is by recursion on `t`. The cases of the formers are the lemmas of reindexing
+(`piCodeStep`, `piTyStep`, `lamStep`, `appStep`). A type `Π A B` has two kinds of
+interpretations, directly by `Π` and by `El` of the code `π`; they are equal by `El_pi`.
+-/
+
+namespace TTinZFC.Coherence
+
+universe u v w u' v' w'
+
+variable {C : ECat.{u, v, w}} {M : ECwF.{u, v, w, u', v', w'} C} (S : UPi M)
+
+section
+variable {X Y : C.Obj}
+
+/-- Any two interpretations in `F` and `G` are equal along `σ`. -/
+abbrev CTm (σ : C.Hom Y X) (F : TmFam M X) (G : TmFam M Y) : Type w' :=
+  (x : F.Carrier) → (y : G.Carrier) → TmH M (G.tm y) (M.subTm (F.tm x) σ)
+
+/-- Any two interpretations in `F` and `G` are equal along `σ`. -/
+abbrev CTy (σ : C.Hom Y X) (F : TyFam M X) (G : TyFam M Y) : Type w' :=
+  (x : F.Carrier) → (y : G.Carrier) → M.TyEq (G.ty y) (M.subTy (F.ty x) σ)
+
+/-- All interpretations as types, from the four cases: two by `El` are equal if the codes are. -/
+def CTy.full (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} {D : TyFam M X} {D' : TyFam M Y}
+    (c : CTm σ F G) (dd : CTy σ D D') (de : CTy σ D (G.el S)) (ed : CTy σ (F.el S) D') :
+    CTy σ (D.sum (F.el S)) (D'.sum (G.el S))
+  | .inl x, .inl y => dd x y
+  | .inl x, .inr y => de x y
+  | .inr x, .inl y => ed x y
+  | .inr x, .inr y => elSub S σ (TmH.convSub y.2 x.2 (c x.1 y.1))
+
+/-- `El (π a b) = Π (El a) (El b)`, for a code converted to `U`. -/
+def elPi {a : M.Tm Y (S.U Y)} {b : M.Tm (M.ext Y (S.El a)) (S.U _)} (e : M.TyEq (S.U Y) (S.U Y)) :
+    M.TyEq (S.El (M.conv e (S.pi a b))) (S.Pi (S.El a) (S.El b)) :=
+  M.tyTrans (S.El_congr (TmH.toEq (TmH.conv e _))) (S.El_pi a b)
+
+end
+
+/-- **Coherence**, by recursion on the raw term. -/
+def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) → (ρ' : Env M Y) →
+    Respects σ ρ ρ' → CTm σ (ITm S t X ρ) (ITm S t Y ρ') × CTy σ (ITy S t X ρ) (ITy S t Y ρ')
+  | .var i, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.var i) X ρ) (ITm S (.var i) Y ρ') := fun x _ => (R.2 i x.down.down).2
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .univ, _, _, σ, _, _, _ =>
+    (fun x => x.elim,
+      CTy.full S σ (fun x => x.elim) (fun _ _ => M.tySymm (S.U_sub σ)) (fun _ y => y.1.elim)
+        (fun x => x.1.elim))
+  | .pi A B, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.pi A B) X ρ) (ITm S (.pi A B) Y ρ') := fun x y =>
+      let ha := TmH.convSub y.ea x.ea ((coh A σ ρ ρ' R).1 x.a y.a)
+      let E := elSub S σ ha
+      piCodeStep S σ ha E (TmH.convSub y.eb x.eb ((coh B _ _ _ (R.up E)).1 x.b y.b))
+    (c, CTy.full S σ c
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 x.a y.a
+        piTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.b y.b))
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 x.a (.inr ⟨y.1.a, y.1.ea⟩)
+        M.tyTrans (elPi S y.2)
+          (piTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.b (.inr ⟨y.1.b, y.1.eb⟩))))
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 (.inr ⟨x.1.a, x.1.ea⟩) y.a
+        M.tyTrans (piTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 (.inr ⟨x.1.b, x.1.eb⟩) y.b))
+          (tySub (M.tySymm (elPi S x.2)) σ)))
+  | .lam A B t, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.lam A B t) X ρ) (ITm S (.lam A B t) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.a y.a
+      lamStep S σ eA (TmH.convSub y.e x.e ((coh t _ _ _ (R.up eA)).1 x.t y.t))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .app A B f a, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.app A B f a) X ρ) (ITm S (.app A B f a) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      appStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.B y.B)
+        (TmH.convSub y.ef x.ef ((coh f σ ρ ρ' R).1 x.f y.f))
+        (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+
+/-- **(d) Coherence.** -/
+def coherence : CoherenceStatement S := fun {_ _} σ {ρ ρ'} R t => coh S t σ ρ ρ' R
+
+/-- Any two interpretations of `t` as a term over the same `X` and `ρ` are equal. -/
+def cohTm {X : C.Obj} {ρ : Env M X} (t : Raw) (x y : (ITm S t X ρ).Carrier) :
+    TmH M ((ITm S t X ρ).tm y) ((ITm S t X ρ).tm x) :=
+  TmH.trans ((coh S t (C.id X) ρ ρ (Respects.id ρ)).1 x y) (TmH.subId _)
+
+/-- Any two interpretations of `t` as a type over the same `X` and `ρ` are equal. -/
+def cohTy {X : C.Obj} {ρ : Env M X} (t : Raw) (x y : (ITy S t X ρ).Carrier) :
+    M.TyEq ((ITy S t X ρ).ty y) ((ITy S t X ρ).ty x) :=
+  M.tyTrans ((coh S t (C.id X) ρ ρ (Respects.id ρ)).2 x y) (M.subTy_id _)
+
+end TTinZFC.Coherence
