@@ -1,17 +1,26 @@
 import TTinZFC.TypeTheory
 import TTinZFC.TTModel
 /-!
-# Interpretation of the annotated syntax in a CwF with a universe and Π
+# Interpretation of the annotated syntax in a CwF with the type formers
 
 For an arbitrary `M : ECwF C` with `S : TTModel M`.
+
+The interpretation of type theory in a category with families follows M. Hofmann, "Syntax and
+Semantics of Dependent Types", in A. M. Pitts and P. Dybjer (eds.), *Semantics and Logics of
+Computation*, Cambridge University Press, 1997, and T. Streicher, *Semantics of Type Theory:
+Correctness, Completeness and Independence Results*, Birkhäuser, 1991. The raw terms are
+interpreted by recursion on their structure, without regard to derivability, with the annotations
+that the operations of the CwF need. The interpretation of a substitution is reindexing (c), and
+two interpretations of the same raw term are equal (d), so that a derivation, by recursion on it,
+gives an interpretation of its judgement (e). Instead of a partial function, `interp` gives the type
+of all interpretations of a raw term, which may be empty.
 
 * (a) For a raw term `t`, an object `X` and an environment `ρ` (a type and a value over `X` for
   each variable), `interp S t X ρ` gives the type of interpretations of `t` as a term (a type over
   `X` and a term of it) and the type of its direct interpretations as a type. The interpretations
   of `t` as a type (`ITy`) are the direct ones and those by `El` of an interpretation as a term of
-  `U`. Equality of types is
-  data and cannot be decided, so an interpretation records the equalities of types that it uses,
-  and no function is partial.
+  `U`. Equality of types is data and cannot be decided, so an interpretation records the
+  equalities of types that it uses, and no function is partial.
 * (b) Equality of interpretations: `TmH`, terms of equal types that are equal along an equality
   of the types.
 * Laws derived from those of the CwF, used in (c)–(e): reindexing preserves `TmH`, morphisms into
@@ -386,7 +395,8 @@ def wrecFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.e
   tm c := S.wrec ((FC c.A c.B).ty c.C) (M.conv c.ed ((Fd c.A c.B c.C).tm c.d)) (M.conv c.ew (Fw.tm c.w))
 
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
-direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
+direct interpretations as a type (second component). Only `Type`, `0`, `1`, `2`, `Prop`, `Π A B`,
+`Σ A B`, `Id A a b` and `W A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
   | .var i, X, ρ => (varFam ρ i, emptyTy X)
   | .univ, X, _ => (emptyFam X, ⟨PUnit, fun _ => S.U X⟩)

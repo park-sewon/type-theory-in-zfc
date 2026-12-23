@@ -2,6 +2,10 @@ import TTinZFC.Coherence
 /-!
 # (e) Soundness
 
+The soundness of the interpretation of type theory in a category with families, as in Hofmann,
+"Syntax and Semantics of Dependent Types", and Streicher, *Semantics of Type Theory*
+(`Interpretation.lean`), for an arbitrary `M : ECwF C` with `S : TTModel M`.
+
 A derivation of `Γ ⊢ j` gives an interpretation of `Γ` and one of `j` over it
 (`SoundnessStatement`). It is derived from a stronger statement (`SoundG`): `Γ` has an
 interpretation, and `j` has one over *every* interpretation of `Γ`. For each rule there is a lemma
