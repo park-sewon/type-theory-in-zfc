@@ -174,6 +174,49 @@ def idCodeStep (σ : C.Hom Y X) {A : M.Tm X (S.U X)} {A' : M.Tm Y (S.U Y)}
       (TmH.convR _ hb)))
     (TmH.symm (S.idU_sub A a b σ))
 
+/-- `PLift` along `σ`. -/
+def pliftStep (σ : C.Hom Y X) {P : M.Tm X (S.PropT X)} {P' : M.Tm Y (S.PropT Y)}
+    (hP : TmH M P' (M.subTm P σ)) : TmH M (S.PLift P') (M.subTm (S.PLift P) σ) :=
+  TmH.trans (TmH.ofEq (S.plift_congr (TmH.toEq (TmH.convR (S.PropT_sub σ) hP))))
+    (TmH.symm (S.plift_sub P σ))
+
+/-- The type of proofs of `P`, along `σ`. -/
+def elPliftStep (σ : C.Hom Y X) {P : M.Tm X (S.PropT X)} {P' : M.Tm Y (S.PropT Y)}
+    (hP : TmH M P' (M.subTm P σ)) : M.TyEq (S.El (S.PLift P')) (M.subTy (S.El (S.PLift P)) σ) :=
+  elSub S σ (pliftStep S σ hP)
+
+/-- `(El (PLift P))[σ] = El (PLift P[σ])`. -/
+def elPliftSub (P : M.Tm X (S.PropT X)) (σ : C.Hom Y X) :
+    M.TyEq (M.subTy (S.El (S.PLift P)) σ) (S.El (S.PLift (M.conv (S.PropT_sub σ) (M.subTm P σ)))) :=
+  M.tySymm (elPliftStep S σ (TmH.conv _ _))
+
+/-- `∀` along `σ`. -/
+def allStep (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (eA : M.TyEq A' (M.subTy A σ))
+    {P : M.Tm (M.ext X A) (S.PropT _)} {P' : M.Tm (M.ext Y A') (S.PropT _)}
+    (hP : TmH M P' (M.subTm P (liftE σ eA))) : TmH M (S.all A' P') (M.subTm (S.all A P) σ) :=
+  TmH.trans
+    (TmH.ofEq (S.all_congr eA (TmH.trans hP (TmH.trans (TmH.subHom P (liftE_lift σ eA))
+      (TmH.trans (TmH.subComp P _ _) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))))
+    (TmH.symm (S.all_sub A P σ))
+
+/-- `⊥` along `σ`. -/
+def botStep (σ : C.Hom Y X) : TmH M (botP S (X := Y)) (M.subTm (botP S (X := X)) σ) :=
+  allStep S σ (M.tySymm (S.PropT_sub σ))
+    (TmH.trans (TmH.conv _ _) (TmH.trans (TmH.symm (liftE_q σ _)) (TmH.sub (TmH.symm (TmH.conv _ _)) _)))
+
+/-- Two proofs of equal propositions are equal. -/
+def prfH {Z : C.Obj} {T T' : M.Ty Z} {P : M.Tm Z (S.PropT Z)} (e : M.TyEq T T')
+    (e' : M.TyEq T' (S.El (S.PLift P))) (s : M.Tm Z T) (s' : M.Tm Z T') : TmH M s s' :=
+  TmH.trans (TmH.symm (TmH.conv (M.tyTrans e e') s))
+    (TmH.trans (TmH.ofEq (S.irr _ _)) (TmH.conv e' s'))
+
+/-- Proofs along `σ`: a proof over `Y` is equal to every proof over `X`, reindexed, if their types
+are equal. -/
+def prfStep (σ : C.Hom Y X) {T : M.Ty X} {T' : M.Ty Y} (eT : M.TyEq T' (M.subTy T σ))
+    {P : M.Tm Y (S.PropT Y)} (e' : M.TyEq T' (S.El (S.PLift P))) (s : M.Tm X T) (s' : M.Tm Y T') :
+    TmH M s' (M.subTm s σ) :=
+  prfH S eT (M.tyTrans (M.tySymm eT) e') s' (M.subTm s σ)
+
 /-- `El` along `σ`: an interpretation as a term of `U`, reindexed, decodes to the reindexed
 type. -/
 def elStep (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} (x : (F.el S).Carrier) (y : G.Carrier)
@@ -364,10 +407,54 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
       let ep := M.tyTrans rp.2.1 (M.tyTrans (tySub x.ep σ) (M.tySymm (sigTyStep S σ rA.2 rB.2)))
       ⟨⟨rA.1, rB.1, rp.1, ep⟩, sndStep S σ rA.2 rB.2 (TmH.convSub ep x.ep rp.2)⟩,
      fun x => x.elim)
-  | .prop, _, _, _, _, _, _, _
-  | .plift _, _, _, _, _, _, _, _
-  | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _
-  | .allE _ _ _ _, _, _, _, _, _, _, _ | .exf _, _, _, _, _, _, _, _
+  | .prop, _, _, σ, _, _, _, _ =>
+    (fun _ => ⟨⟨⟩, TmH.symm (S.propU_sub σ)⟩, fun _ => ⟨.inl ⟨⟩, M.tySymm (S.PropT_sub σ)⟩)
+  | .plift p, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rp := (reindexK K p σ s ρ ρ' h).1 x.p
+      let ep := M.tyTrans rp.2.1 (M.tyTrans (tySub x.ep σ) (S.PropT_sub σ))
+      ⟨⟨rp.1, ep⟩, pliftStep S σ (TmH.convSub ep x.ep rp.2)⟩,
+     fun x => x.elim)
+  | .all A P, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let rP := (reindexK K P _ _ _ _ (K.up h rA.2)).1 x.P
+      let eP := M.tyTrans rP.2.1 (M.tyTrans (tySub x.eP _) (S.PropT_sub _))
+      ⟨⟨rA.1, rP.1, eP⟩, allStep S σ rA.2 (TmH.convSub eP x.eP rP.2)⟩,
+     fun x => x.elim)
+  | .allI A P t, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let h' := K.up h rA.2
+      let rP := (reindexK K P _ _ _ _ h').1 x.P
+      let rt := (reindexK K t _ _ _ _ h').1 x.t
+      let eP := M.tyTrans rP.2.1 (M.tyTrans (tySub x.eP _) (S.PropT_sub _))
+      let hP := TmH.convSub eP x.eP rP.2
+      let et := M.tyTrans rt.2.1 (M.tyTrans (tySub x.et _) (M.tySymm (elPliftStep S _ hP)))
+      ⟨⟨rA.1, rP.1, eP, rt.1, et⟩,
+        prfStep S σ (elPliftStep S σ (allStep S σ rA.2 hP)) (M.tyRefl _) _ _⟩,
+     fun x => x.elim)
+  | .allE A P k a, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let rP := (reindexK K P _ _ _ _ (K.up h rA.2)).1 x.P
+      let rk := (reindexK K k σ s ρ ρ' h).1 x.h
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let eP := M.tyTrans rP.2.1 (M.tyTrans (tySub x.eP _) (S.PropT_sub _))
+      let hP := TmH.convSub eP x.eP rP.2
+      let ek := M.tyTrans rk.2.1
+        (M.tyTrans (tySub x.eh σ) (M.tySymm (elPliftStep S σ (allStep S σ rA.2 hP))))
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
+      ⟨⟨rA.1, rP.1, eP, rk.1, ek, ra.1, ea⟩,
+        prfStep S σ (M.tySymm (secStepTy σ rA.2 (elPliftStep S _ hP) (TmH.convSub ea x.ea ra.2)))
+          (elPliftSub S _ _) _ _⟩,
+     fun x => x.elim)
+  | .exf k, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rk := (reindexK K k σ s ρ ρ' h).1 x.h
+      let ek := M.tyTrans rk.2.1 (M.tyTrans (tySub x.eh σ) (M.tySymm (elPliftStep S σ (botStep S σ))))
+      ⟨⟨rk.1, ek⟩, S.exf_sub σ (TmH.convSub ek x.eh rk.2)⟩,
+     fun x => x.elim)
   | .W _ _, _, _, _, _, _, _, _ | .sup _ _ _ _, _, _, _, _, _, _, _
   | .wrec _ _ _ _ _, _, _, _, _, _, _, _ => (fun x => x.elim, fun x => x.elim)
 

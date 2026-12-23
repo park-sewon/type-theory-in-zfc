@@ -73,6 +73,46 @@ def idView {X : C.Obj} {ρ : Env M X} {A a b : Raw} :
   | .inl y => ⟨y.A, y.a, y.ea, y.b, y.eb, M.tyRefl _⟩
   | .inr y => ⟨.inr ⟨y.1.A, y.1.eA⟩, y.1.a, y.1.ea, y.1.b, y.1.eb, elId S y.2⟩
 
+/-- The interpretations of `Prop` as a type are `Prop`. -/
+def propView {X : C.Obj} {ρ : Env M X} :
+    (y : (ITy S .prop X ρ).Carrier) → M.TyEq ((ITy S .prop X ρ).ty y) (S.PropT X)
+  | .inl _ => M.tyRefl _
+  | .inr y => M.tyTrans (elConv S y.2) (S.El_prop X)
+
+/-- `El (PLift Q)`, through conversions. -/
+def pliftEl {X : C.Obj} (e : M.TyEq (S.U X) (S.U X)) (e' : M.TyEq (S.PropT X) (S.PropT X))
+    (Q : M.Tm X (S.PropT X)) : M.TyEq (S.El (M.conv e (S.PLift (M.conv e' Q)))) (S.El (S.PLift Q)) :=
+  M.tyTrans (elConv S e) (S.El_congr (S.plift_congr (TmH.toEq (TmH.conv e' Q))))
+
+/-- The interpretations of `plift P` as a type are `El (PLift P)`. -/
+def pliftView {X : C.Obj} {ρ : Env M X} {P : Raw} :
+    (y : (ITy S (.plift P) X ρ).Carrier) → (xP : (ITm S P X ρ).Carrier) →
+      (eP : M.TyEq ((ITm S P X ρ).ty xP) (S.PropT X)) →
+      M.TyEq ((ITy S (.plift P) X ρ).ty y) (S.El (S.PLift (M.conv eP ((ITm S P X ρ).tm xP))))
+  | .inl y, _, _ => y.elim
+  | .inr y, xP, eP => M.tyTrans (elConv S y.2) (S.El_congr (S.plift_congr
+      (TmH.toEq (TmH.convL y.1.ep (TmH.convR eP (cohTm S P xP y.1.p))))))
+
+/-- The interpretation of `plift P` as a type from one of `P`. -/
+abbrev pliftOf {X : C.Obj} {ρ : Env M X} {P : Raw} (xP : (ITm S P X ρ).Carrier)
+    (eP : M.TyEq ((ITm S P X ρ).ty xP) (S.PropT X)) : (ITy S (.plift P) X ρ).Carrier :=
+  .inr ⟨⟨xP, eP⟩, M.tyRefl _⟩
+
+/-- An interpretation of `∀ p : Prop. p` is `⊥`. -/
+def botTm {X : C.Obj} {ρ : Env M X} (x : (ITm S Raw.bot X ρ).Carrier) :
+    TmH M ((ITm S Raw.bot X ρ).tm x) (botP S) :=
+  let e := propView S x.A
+  TmH.ofEq (S.all_congr e (TmH.trans (TmH.conv _ _)
+    (TmH.trans (TmH.symm (extEq_q e)) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))
+
+/-- The interpretations of `plift ⊥` as a type are `El (PLift ⊥)`. -/
+def botView {X : C.Obj} {ρ : Env M X} :
+    (y : (ITy S (.plift Raw.bot) X ρ).Carrier) →
+      M.TyEq ((ITy S (.plift Raw.bot) X ρ).ty y) (S.El (S.PLift (botP S)))
+  | .inl y => y.elim
+  | .inr y => M.tyTrans (elConv S y.2)
+      (S.El_congr (S.plift_congr (TmH.toEq (TmH.convL y.1.ep (botTm S y.1.p)))))
+
 /-- The section of an interpretation of `a` interprets the substitution `a, 0, 1, …`. -/
 def Interprets.single {X : C.Obj} {ρ : Env M X} {a : Raw} (xa : (ITm S a X ρ).Carrier)
     {A : M.Ty X} (E : M.TyEq ((ITm S a X ρ).ty xa) A) :
@@ -138,6 +178,26 @@ def caseTy {X : C.Obj} {ρ : Env M X} {B k : Raw} (b : M.Tm X (S.Bool X))
     (e : M.TyEq T ((ITy S (B.inst k) X ρ).ty y)) :
     M.TyEq T (M.subTy ((ITy S B _ _).ty yB) (sec M b)) :=
   M.tyTrans (instTy S yB xk ek y e) (tyHom _ (secCongr (TmH.convL ek (hk xk))))
+
+/-- From `P ≡ P' : Prop` over `X.A` and `A ≡ A'`: interpretations of `P` and of `P'` over `X.A'`,
+equal along `extEq` and along `liftE id`. -/
+def allEqData {X : C.Obj} {ρ : Env M X} {A A' P P' : Raw} (yA : (ITy S A X ρ).Carrier)
+    (yA' : (ITy S A' X ρ).Carrier) (eA : M.TyEq ((ITy S A X ρ).ty yA) ((ITy S A' X ρ).ty yA'))
+    (d : JI S _ (ρ.ext ((ITy S A X ρ).ty yA)) (.eqtm P P' .prop)) :
+    (xP : (ITm S P _ (ρ.ext ((ITy S A X ρ).ty yA))).Carrier) ×
+      (eP : M.TyEq ((ITm S P _ _).ty xP) (S.PropT _)) ×
+      (xP' : (ITm S P' _ (ρ.ext ((ITy S A' X ρ).ty yA'))).Carrier) ×
+      (eP' : M.TyEq ((ITm S P' _ _).ty xP') (S.PropT _)) ×
+      TmH M (M.conv eP ((ITm S P _ _).tm xP)) (M.subTm (M.conv eP' ((ITm S P' _ _).tm xP')) (extEq M eA)) ×
+      TmH M (M.conv eP' ((ITm S P' _ _).tm xP'))
+        (M.subTm (M.conv eP ((ITm S P _ _).tm xP)) (liftE (C.id X) (swapE eA))) :=
+  let ⟨xP, xP'', zP, eP, hP⟩ := d
+  let tP := (transport S (Respects.up (Respects.id ρ) (swapE eA)) P').1 xP''
+  let eP1 := M.tyTrans eP (propView S zP)
+  let eP2 := M.tyTrans tP.2.1 (M.tyTrans (tySub (M.tyTrans (M.tySymm hP.1) eP1) _) (S.PropT_sub _))
+  ⟨xP, eP1, tP.1, eP2,
+    TmH.convL eP1 (TmH.trans hP (TmH.trans (swapTmEq eA tP.2) (TmH.sub (TmH.symm (TmH.conv eP2 _)) _))),
+    TmH.convL eP2 (TmH.trans tP.2 (TmH.sub (TmH.trans (TmH.symm hP) (TmH.symm (TmH.conv eP1 _))) _))⟩
 
 /-! ## The rules
 
@@ -699,6 +759,112 @@ def sigEta {Γ A B p} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B
     ⟨xq, xp, .inl ⟨yA, yB⟩, M.tyRefl _,
       TmH.trans (S.pair_congr (M.tyRefl _) (extEqRefl _ _) (TmH.conv _ _) (TmH.conv _ _))
         (TmH.trans (TmH.ofEq (S.sig_eta _)) (TmH.conv ep' _))⟩)
+
+/-! ### Prop -/
+
+def prop : SoundG S [] (.tm .prop .univ) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def plift {Γ p} (rp : SoundG S Γ (.tm p .prop)) : SoundG S Γ (.tm (.plift p) .univ) :=
+  (rp.1, fun c =>
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    ⟨⟨xp, M.tyTrans ep (propView S yp)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def all {Γ A P} (rA : SoundG S Γ (.ty A)) (rP : SoundG S (A :: Γ) (.tm P .prop)) :
+    SoundG S Γ (.tm (.all A P) .prop) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let ⟨xP, yP, eP⟩ := rP.2 ⟨c, yA⟩
+    ⟨⟨yA, xP, M.tyTrans eP (propView S yP)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def allEq {Γ A A' P P'} (rA : SoundG S Γ (.eqty A A')) (rP : SoundG S (A :: Γ) (.eqtm P P' .prop)) :
+    SoundG S Γ (.eqtm (.all A P) (.all A' P') .prop) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨xP, eP, xP', eP', hP, _⟩ := allEqData S yA yA' eA (rP.2 ⟨c, yA⟩)
+    ⟨⟨yA, xP, eP⟩, ⟨yA', xP', eP'⟩, .inl ⟨⟩, M.tyRefl _, TmH.ofEq (S.all_congr eA hP)⟩)
+
+def allI {Γ A P t} (rA : SoundG S Γ (.ty A)) (rP : SoundG S (A :: Γ) (.tm P .prop))
+    (rt : SoundG S (A :: Γ) (.tm t (.plift P))) :
+    SoundG S Γ (.tm (.allI A P t) (.plift (.all A P))) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let ⟨xP, yP, eP⟩ := rP.2 ⟨c, yA⟩
+    let eP' := M.tyTrans eP (propView S yP)
+    let ⟨xt, yt, et⟩ := rt.2 ⟨c, yA⟩
+    let xall : (ITm S (.all A P) _ _).Carrier := ⟨yA, xP, eP'⟩
+    ⟨⟨yA, xP, eP', xt, M.tyTrans et (pliftView S yt xP eP')⟩, pliftOf S xall (M.tyRefl _),
+      M.tySymm (pliftEl S _ _ _)⟩)
+
+def allIEq {Γ A A' P P' t t'} (rA : SoundG S Γ (.eqty A A'))
+    (rP : SoundG S (A :: Γ) (.eqtm P P' .prop)) (rt : SoundG S (A :: Γ) (.eqtm t t' (.plift P))) :
+    SoundG S Γ (.eqtm (.allI A P t) (.allI A' P' t') (.plift (.all A P))) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨xP, eP, xP', eP', hP, hP'⟩ := allEqData S yA yA' eA (rP.2 ⟨c, yA⟩)
+    let ⟨xt, xt'', zt, et, ht⟩ := rt.2 ⟨c, yA⟩
+    let et1 := M.tyTrans et (pliftView S zt xP eP)
+    let tt := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) t').1 xt''
+    let et2 := M.tyTrans tt.2.1 (M.tyTrans (tySub (M.tyTrans (M.tySymm ht.1) et1) _)
+      (M.tySymm (elPliftStep S _ hP')))
+    let xall : (ITm S (.all A P) _ _).Carrier := ⟨yA, xP, eP⟩
+    ⟨⟨yA, xP, eP, xt, et1⟩, ⟨yA', xP', eP', tt.1, et2⟩, pliftOf S xall (M.tyRefl _),
+      M.tySymm (pliftEl S _ _ _),
+      prfH S (S.El_congr (S.plift_congr (S.all_congr eA hP))) (M.tyRefl _) _ _⟩)
+
+def allE {Γ A P h a} (rP : SoundG S (A :: Γ) (.tm P .prop))
+    (rh : SoundG S Γ (.tm h (.plift (.all A P)))) (ra : SoundG S Γ (.tm a A)) :
+    SoundG S Γ (.tm (.allE A P h a) (.plift (P.inst a))) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let ⟨xP, yP, eP⟩ := rP.2 ⟨c, ya⟩
+    let eP' := M.tyTrans eP (propView S yP)
+    let xall : (ITm S (.all A P) _ _).Carrier := ⟨ya, xP, eP'⟩
+    let ⟨xh, yh, eh⟩ := rh.2 c
+    let eh' := M.tyTrans eh (M.tyTrans (pliftView S yh xall (M.tyRefl _))
+      (S.El_congr (S.plift_congr (TmH.toEq (TmH.conv _ _)))))
+    let rPa := (reindexing S _ _ (Interprets.single S xa ea) P).1 xP
+    let ePa := M.tyTrans rPa.2.1 (M.tyTrans (tySub eP' _) (S.PropT_sub _))
+    ⟨⟨ya, xP, eP', xh, eh', xa, ea⟩, pliftOf S rPa.1 ePa,
+      M.tyTrans (M.tySymm (elPliftStep S _ (TmH.convSub ePa eP' rPa.2))) (M.tySymm (elConv S _))⟩)
+
+def allEEq {Γ A A' P P' h h' a a'} (rA : SoundG S Γ (.eqty A A'))
+    (rP : SoundG S (A :: Γ) (.eqtm P P' .prop)) (rh : SoundG S Γ (.eqtm h h' (.plift (.all A P))))
+    (ra : SoundG S Γ (.eqtm a a' A)) :
+    SoundG S Γ (.eqtm (.allE A P h a) (.allE A' P' h' a') (.plift (P.inst a))) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨xP, eP, xP', eP', hP, _⟩ := allEqData S yA yA' eA (rP.2 ⟨c, yA⟩)
+    let xall : (ITm S (.all A P) _ _).Carrier := ⟨yA, xP, eP⟩
+    let ⟨xh, xh', zh, eh, hh⟩ := rh.2 c
+    let eh1 := M.tyTrans eh (M.tyTrans (pliftView S zh xall (M.tyRefl _))
+      (S.El_congr (S.plift_congr (TmH.toEq (TmH.conv _ _)))))
+    let eh2 := M.tyTrans (M.tySymm hh.1)
+      (M.tyTrans eh1 (S.El_congr (S.plift_congr (S.all_congr eA hP))))
+    let ⟨xa, xa', za, ea, ha⟩ := ra.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA za)
+    let ea2 := M.tyTrans (M.tySymm ha.1) (M.tyTrans ea1 eA)
+    let rPa := (reindexing S _ _ (Interprets.single S xa ea1) P).1 xP
+    let ePa := M.tyTrans rPa.2.1 (M.tyTrans (tySub eP _) (S.PropT_sub _))
+    ⟨⟨yA, xP, eP, xh, eh1, xa, ea1⟩, ⟨yA', xP', eP', xh', eh2, xa', ea2⟩, pliftOf S rPa.1 ePa,
+      M.tyTrans (M.tySymm (elPliftStep S _ (TmH.convSub ePa eP rPa.2))) (M.tySymm (elConv S _)),
+      prfH S (appTyCongr eA (elPliftStep S _ hP) (TmH.convL ea1 (TmH.convR ea2 ha)))
+        (elPliftSub S _ _) _ _⟩)
+
+def irr {Γ p s t} (rp : SoundG S Γ (.tm p .prop)) (rs : SoundG S Γ (.tm s (.plift p)))
+    (rt : SoundG S Γ (.tm t (.plift p))) : SoundG S Γ (.eqtm s t (.plift p)) :=
+  (rp.1, fun c =>
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    let ep' := M.tyTrans ep (propView S yp)
+    let ⟨xs, ys, es⟩ := rs.2 c
+    let ⟨xt, yt, et⟩ := rt.2 c
+    let et' := M.tyTrans et (pliftView S yt xp ep')
+    ⟨xs, xt, ys, es,
+      prfH S (M.tyTrans (M.tyTrans es (pliftView S ys xp ep')) (M.tySymm et')) et' _ _⟩)
+
+def exf {Γ h} (rh : SoundG S Γ (.tm h (.plift Raw.bot))) : SoundG S Γ (.tm (.exf h) .empty) :=
+  (rh.1, fun c =>
+    let ⟨xh, yh, eh⟩ := rh.2 c
+    ⟨⟨xh, M.tyTrans eh (botView S yh)⟩, .inl ⟨⟩, M.tyRefl _⟩)
 
 end Sound
 

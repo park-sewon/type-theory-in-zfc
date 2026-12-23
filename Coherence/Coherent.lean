@@ -195,9 +195,35 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
       sndStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.B y.B)
         (TmH.convSub y.ep x.ep ((coh p σ ρ ρ' R).1 x.p y.p))
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
-  | .prop, _, _, σ, _, _, _
-  | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
-  | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
+  | .prop, X, Y, σ, _, _, _ =>
+    cohCode S σ (S.PropT_sub σ) (S.propU_sub σ) (S.El_prop X) (S.El_prop Y)
+  | .plift p, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.plift p) X ρ) (ITm S (.plift p) Y ρ') := fun x y =>
+      pliftStep S σ (TmH.convSub y.ep x.ep ((coh p σ ρ ρ' R).1 x.p y.p))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .all A P, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.all A P) X ρ) (ITm S (.all A P) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      allStep S σ eA (TmH.convSub y.eP x.eP ((coh P _ _ _ (R.up eA)).1 x.P y.P))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .allI A P t, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.allI A P t) X ρ) (ITm S (.allI A P t) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      let hP := TmH.convSub y.eP x.eP ((coh P _ _ _ (R.up eA)).1 x.P y.P)
+      prfStep S σ (elPliftStep S σ (allStep S σ eA hP)) (M.tyRefl _) _ _
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .allE A P k a, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.allE A P k a) X ρ) (ITm S (.allE A P k a) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      let hP := TmH.convSub y.eP x.eP ((coh P _ _ _ (R.up eA)).1 x.P y.P)
+      let ha := TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a)
+      prfStep S σ (M.tySymm (secStepTy σ eA (elPliftStep S _ hP) ha)) (elPliftSub S _ _) _ _
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .exf k, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.exf k) X ρ) (ITm S (.exf k) Y ρ') := fun x y =>
+      S.exf_sub σ (TmH.convSub y.eh x.eh ((coh k σ ρ ρ' R).1 x.h y.h))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .W _ _, _, _, σ, _, _, _
   | .sup _ _ _ _, _, _, σ, _, _, _ | .wrec _ _ _ _ _, _, _, σ, _, _, _ =>
     (fun x => x.elim,
       CTy.full S σ (fun x => x.elim) (fun x => x.elim) (fun x => x.elim) (fun x => x.1.elim))

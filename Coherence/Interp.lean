@@ -262,6 +262,78 @@ def sndFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ex
   ty c := M.subTy ((FB c.A).ty c.B) (sec M (S.fst (M.conv c.ep (Fp.tm c.p))))
   tm c := S.snd (M.conv c.ep (Fp.tm c.p))
 
+/-- `⊥ = ∀ p : Prop. p`. -/
+abbrev botP {X : C.Obj} : M.Tm X (S.PropT X) :=
+  S.all (S.PropT X) (M.conv (S.PropT_sub (M.p (S.PropT X))) (M.q (S.PropT X)))
+
+/-- An interpretation of the code `plift p`: `p` with an equality of its type with `Prop`. -/
+structure PliftC {X : C.Obj} (Fp : TmFam M X) : Type w' where
+  p : Fp.Carrier
+  ep : M.TyEq (Fp.ty p) (S.PropT X)
+
+def pliftFam {X : C.Obj} (Fp : TmFam M X) : TmFam M X where
+  Carrier := PliftC S Fp
+  ty _ := S.U X
+  tm c := S.PLift (M.conv c.ep (Fp.tm c.p))
+
+/-- An interpretation of `all A P`: `A` as a type, and `P` over `X.A` with an equality of its
+type with `Prop`. -/
+structure AllC {X : C.Obj} (FA : TyFam M X) (FP : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a))) :
+    Type w' where
+  A : FA.Carrier
+  P : (FP A).Carrier
+  eP : M.TyEq ((FP A).ty P) (S.PropT _)
+
+def allFam {X : C.Obj} (FA : TyFam M X) (FP : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a))) :
+    TmFam M X where
+  Carrier := AllC S FA FP
+  ty _ := S.PropT X
+  tm c := S.all (FA.ty c.A) (M.conv c.eP ((FP c.A).tm c.P))
+
+/-- An interpretation of `allI A P t`: `A`, `P` as for `all A P`, and `t` over `X.A` with an
+equality of its type with `El (PLift P)`. -/
+structure AllIC {X : C.Obj} (FA : TyFam M X) (FP Ft : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a))) :
+    Type w' where
+  A : FA.Carrier
+  P : (FP A).Carrier
+  eP : M.TyEq ((FP A).ty P) (S.PropT _)
+  t : (Ft A).Carrier
+  et : M.TyEq ((Ft A).ty t) (S.El (S.PLift (M.conv eP ((FP A).tm P))))
+
+def allIFam {X : C.Obj} (FA : TyFam M X) (FP Ft : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a))) :
+    TmFam M X where
+  Carrier := AllIC S FA FP Ft
+  ty c := S.El (S.PLift (S.all (FA.ty c.A) (M.conv c.eP ((FP c.A).tm c.P))))
+  tm c := S.allI (M.conv c.et ((Ft c.A).tm c.t))
+
+/-- An interpretation of `allE A P h a`: `A`, `P` as for `all A P`, `h` with an equality of its
+type with `El (PLift (all A P))`, and `a` with an equality of its type with `A`. -/
+structure AllEC {X : C.Obj} (FA : TyFam M X) (FP : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a)))
+    (Fh Fa : TmFam M X) : Type w' where
+  A : FA.Carrier
+  P : (FP A).Carrier
+  eP : M.TyEq ((FP A).ty P) (S.PropT _)
+  h : Fh.Carrier
+  eh : M.TyEq (Fh.ty h) (S.El (S.PLift (S.all (FA.ty A) (M.conv eP ((FP A).tm P)))))
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (FA.ty A)
+
+def allEFam {X : C.Obj} (FA : TyFam M X) (FP : (a : FA.Carrier) → TmFam M (M.ext X (FA.ty a)))
+    (Fh Fa : TmFam M X) : TmFam M X where
+  Carrier := AllEC S FA FP Fh Fa
+  ty c := M.subTy (S.El (S.PLift (M.conv c.eP ((FP c.A).tm c.P)))) (sec M (M.conv c.ea (Fa.tm c.a)))
+  tm c := S.allE (M.conv c.eh (Fh.tm c.h)) (M.conv c.ea (Fa.tm c.a))
+
+/-- An interpretation of `exf h`: `h` with an equality of its type with `El (PLift ⊥)`. -/
+structure ExfC {X : C.Obj} (Fh : TmFam M X) : Type w' where
+  h : Fh.Carrier
+  eh : M.TyEq (Fh.ty h) (S.El (S.PLift (botP S)))
+
+def exfFam {X : C.Obj} (Fh : TmFam M X) : TmFam M X where
+  Carrier := ExfC S Fh
+  ty _ := S.Empty X
+  tm c := S.exf (M.conv c.eh (Fh.tm c.h))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
@@ -311,9 +383,19 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
     (sndFam S (full S (interp A X ρ))
       (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA)))) (interp p X ρ).1,
      emptyTy X)
-  | .prop, X, _
-  | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
-  | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
+  | .prop, X, _ => (cstTm (S.U X) (S.propU X), cstTy (S.PropT X))
+  | .plift p, X, ρ => (pliftFam S (interp p X ρ).1, emptyTy X)
+  | .all A P, X, ρ =>
+    (allFam S (full S (interp A X ρ)) (fun xA => (interp P _ (ρ.ext ((full S (interp A X ρ)).ty xA))).1),
+     emptyTy X)
+  | .allI A P t, X, ρ =>
+    (allIFam S (full S (interp A X ρ)) (fun xA => (interp P _ (ρ.ext ((full S (interp A X ρ)).ty xA))).1)
+      (fun xA => (interp t _ (ρ.ext ((full S (interp A X ρ)).ty xA))).1), emptyTy X)
+  | .allE A P h a, X, ρ =>
+    (allEFam S (full S (interp A X ρ)) (fun xA => (interp P _ (ρ.ext ((full S (interp A X ρ)).ty xA))).1)
+      (interp h X ρ).1 (interp a X ρ).1, emptyTy X)
+  | .exf h, X, ρ => (exfFam S (interp h X ρ).1, emptyTy X)
+  | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
 
 /-- The interpretations of `t` as a term. -/
