@@ -1496,27 +1496,29 @@ section
 variable {Γ Δ : Obj}
 
 /-- `W A B`. -/
-def WT (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ := ⟨wF A.fml B.fml, W_fun Γ.ex A.ex B.ex⟩
+def WT (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ :=
+  ⟨wF A.fml B.fml, .delay fun _ => W_fun Γ.ex A.ex B.ex⟩
 /-- `W A B : Type`, for `A : Type` and `B : Type` over `Γ.A`. -/
 def WT.U (A : Tm Γ (U Γ)) (B : Tm (ext Γ (El A)) (U _)) : Tm Γ (U Γ) :=
-  ⟨wF A.fml B.fml, W_fun Γ.ex A.ex B.ex, W_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
+  ⟨wF A.fml B.fml, .delay fun _ => W_fun Γ.ex A.ex B.ex,
+    .delay fun _ => W_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
 /-- `sup a f : W A B`, for `a : A` and `f : B[⟨id, a⟩] → W A B`. -/
 def WT.sup {A : Ty Γ} {B : Ty (ext Γ A)} (a : Tm Γ A)
     (f : Tm Γ (Pi (B.sub (inst a)) ((WT A B).sub (p _)))) : Tm Γ (WT A B) :=
-  ⟨supF a.fml f.fml, sup_fun Γ.ex A.ex B.ex a.ex a.mem f.ex f.mem,
-    sup_into Γ.ex A.ex B.ex a.ex a.mem f.mem⟩
+  ⟨supF a.fml f.fml, .delay fun _ => sup_fun Γ.ex A.ex B.ex a.ex a.mem f.ex f.mem,
+    .delay fun _ => sup_into Γ.ex A.ex B.ex a.ex a.mem f.mem⟩
 
 /-- **Congruence** of `W`, and **stability under reindexing**: `(W A B)[σ] = W A[σ] B[σ↑]` and
 `(sup a f)[σ] = sup a[σ] f[σ]`. The recursion is reindexed by `rec_sub`. -/
 def WT.congr {A A' : Ty Γ} (eA : TyEq A A') (B : Ty (ext Γ A)) (B' : Ty (ext Γ A'))
-    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (WT A B) (WT A' B') :=
+    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (WT A B) (WT A' B') := .delay fun _ =>
   comp_congrR WOp (lam_congr Γ.ex A.ex eA eB)
 def WT.sub (A : Ty Γ) (B : Ty (ext Γ A)) (σ : Hom Δ Γ) :
-    TyEq ((WT A B).sub σ) (WT (A.sub σ) (B.sub (upH σ A))) :=
+    TyEq ((WT A B).sub σ) (WT (A.sub σ) (B.sub (upH σ A))) := .delay fun _ =>
   FEq.symm (op_sub WOp (lam_sub σ.ex (FEq.refl _ _) (FEq.refl _ _)))
 def WT.sup_sub {A : Ty Γ} {B : Ty (ext Γ A)} (a : Tm Γ A)
     (f : Tm Γ (Pi (B.sub (inst a)) ((WT A B).sub (p _)))) (σ : Hom Δ Γ) :
-    FEq Δ.fml ((WT.sup a f).sub σ).fml (supF (a.sub σ).fml (f.sub σ).fml) :=
+    FEq Δ.fml ((WT.sup a f).sub σ).fml (supF (a.sub σ).fml (f.sub σ).fml) := .delay fun _ =>
   FEq.symm (op_sub SupOp (pair_sub σ.ex (FEq.refl _ _) (FEq.refl _ _)))
 end
 

@@ -225,10 +225,23 @@ macro_rules
 
 /-! ### Checked proofs -/
 
-/-- A proof of `φ` from `Γ`. It checks whatever lemmas are taken as already checked. -/
-structure Thm (Γ : List Fml) (φ : Fml) where
-  pf : Pf
-  ok : ∀ V, inferL V Γ pf = some φ
+/-- Forcing a thunk made from `f` gives `f ()`. -/
+@[simp] theorem thunk_get_mk {α : Type} (f : Unit → α) : (Thunk.mk f).get = f () := rfl
+
+/-- A proof of `φ` from `Γ`. It checks whatever lemmas are taken as already checked. The proof
+term is lazy (`Thunk`): it is computed when it is first needed, and only once. `Thm` is a subtype
+and not a structure with the parameters `Γ, φ`: a constructor takes its parameters as data, so
+the compiled code would compute the statement `φ` of every proof, even of those never used. In a
+subtype, `φ` only occurs in the proposition, which is erased. Proofs are made with `Subtype.mk`. -/
+def Thm (Γ : List Fml) (φ : Fml) : Type := {lz : Thunk Pf // ∀ V, inferL V Γ lz.get = some φ}
+
+/-- The lazy proof term. -/
+abbrev Thm.lz {Γ : List Fml} {φ : Fml} (t : Thm Γ φ) : Thunk Pf := Subtype.val t
+/-- The proof term checks. -/
+theorem Thm.ok {Γ : List Fml} {φ : Fml} (t : Thm Γ φ) : ∀ V, inferL V Γ t.lz.get = some φ :=
+  Subtype.property t
+/-- The proof term. -/
+abbrev Thm.pf {Γ : List Fml} {φ : Fml} (t : Thm Γ φ) : Pf := t.lz.get
 
 /-- A hypothesis, by name: a token for a formula in the context. -/
 def Hyp (_ : Fml) : Prop := True
@@ -236,57 +249,79 @@ def Hyp (_ : Fml) : Prop := True
 namespace Thm
 variable {Γ Δ : List Fml} {φ ψ χ : Fml}
 
-def ax (a : Ax) (l : List Nat) : Thm Γ (a.fml.put l) := ⟨.ax a l, fun _ => rfl⟩
-def hyp (h : φ ∈ Γ) : Thm Γ φ := ⟨.hyp φ, fun _ => by simp [inferL, h]⟩
-def impI (p : Thm (φ :: Γ) ψ) : Thm Γ (.imp φ ψ) := ⟨.impI φ p.pf, fun V => by simp [inferL, p.ok V]⟩
+def ax (a : Ax) (l : List Nat) : Thm Γ (a.fml.put l) :=
+  Subtype.mk (.mk fun _ => .ax a l) fun _ => rfl
+def hyp (h : φ ∈ Γ) : Thm Γ φ := Subtype.mk (.mk fun _ => .hyp φ) fun _ => by simp [inferL, h]
+def impI (p : Thm (φ :: Γ) ψ) : Thm Γ (.imp φ ψ) :=
+  Subtype.mk (.mk fun _ => .impI φ p.pf) fun V => by simp [inferL, p.ok V]
 def impE (p : Thm Γ (.imp φ ψ)) (q : Thm Γ φ) : Thm Γ ψ :=
-  ⟨.impE p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
-def raa (p : Thm (neg φ :: Γ) .bot) : Thm Γ φ := ⟨.raa φ p.pf, fun V => by simp [inferL, p.ok V]⟩
-def efq (p : Thm Γ .bot) : Thm Γ φ := ⟨.efq φ p.pf, fun V => by simp [inferL, p.ok V]⟩
+  Subtype.mk (.mk fun _ => .impE p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
+def raa (p : Thm (neg φ :: Γ) .bot) : Thm Γ φ :=
+  Subtype.mk (.mk fun _ => .raa φ p.pf) fun V => by simp [inferL, p.ok V]
+def efq (p : Thm Γ .bot) : Thm Γ φ :=
+  Subtype.mk (.mk fun _ => .efq φ p.pf) fun V => by simp [inferL, p.ok V]
 /-- `∀I`: the body is proved for the fresh variable. -/
 def allI (k : (x : Nat) → Thm Γ (φ.inst x)) : Thm Γ (.all φ) :=
-  ⟨.allI φ (k (fresh Γ φ)).pf, fun V => by simp only [inferL, (k _).ok V, ite_true]⟩
+  Subtype.mk (.mk fun _ => .allI φ (k (fresh Γ φ)).pf)
+    fun V => by simp only [inferL, thunk_get_mk, (k _).ok V, ite_true]
 def allE (j : Nat) (p : Thm Γ (.all φ)) : Thm Γ (φ.inst j) :=
-  ⟨.allE j p.pf, fun V => by simp [inferL, p.ok V]⟩
-def eqI (i : Nat) : Thm Γ (.eq i i) := ⟨.eqI i, fun _ => rfl⟩
+  Subtype.mk (.mk fun _ => .allE j p.pf) fun V => by simp [inferL, p.ok V]
+def eqI (i : Nat) : Thm Γ (.eq i i) := Subtype.mk (.mk fun _ => .eqI i) fun _ => rfl
 def eqE {i j : Nat} (φ : Fml) (p : Thm Γ (.eq i j)) (q : Thm Γ (φ.inst i)) : Thm Γ (φ.inst j) :=
-  ⟨.eqE φ p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
+  Subtype.mk (.mk fun _ => .eqE φ p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
 def andI (p : Thm Γ φ) (q : Thm Γ ψ) : Thm Γ (.and φ ψ) :=
-  ⟨.andI p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
-def andL (p : Thm Γ (.and φ ψ)) : Thm Γ φ := ⟨.andL p.pf, fun V => by simp [inferL, p.ok V]⟩
-def andR (p : Thm Γ (.and φ ψ)) : Thm Γ ψ := ⟨.andR p.pf, fun V => by simp [inferL, p.ok V]⟩
-def orL (p : Thm Γ φ) : Thm Γ (.or φ ψ) := ⟨.orL ψ p.pf, fun V => by simp [inferL, p.ok V]⟩
-def orR (p : Thm Γ ψ) : Thm Γ (.or φ ψ) := ⟨.orR φ p.pf, fun V => by simp [inferL, p.ok V]⟩
+  Subtype.mk (.mk fun _ => .andI p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
+def andL (p : Thm Γ (.and φ ψ)) : Thm Γ φ :=
+  Subtype.mk (.mk fun _ => .andL p.pf) fun V => by simp [inferL, p.ok V]
+def andR (p : Thm Γ (.and φ ψ)) : Thm Γ ψ :=
+  Subtype.mk (.mk fun _ => .andR p.pf) fun V => by simp [inferL, p.ok V]
+def orL (p : Thm Γ φ) : Thm Γ (.or φ ψ) :=
+  Subtype.mk (.mk fun _ => .orL ψ p.pf) fun V => by simp [inferL, p.ok V]
+def orR (p : Thm Γ ψ) : Thm Γ (.or φ ψ) :=
+  Subtype.mk (.mk fun _ => .orR φ p.pf) fun V => by simp [inferL, p.ok V]
 def orE (p : Thm Γ (.or φ ψ)) (q : Thm (φ :: Γ) χ) (r : Thm (ψ :: Γ) χ) : Thm Γ χ :=
-  ⟨.orE p.pf q.pf r.pf, fun V => by simp [inferL, p.ok V, q.ok V, r.ok V]⟩
+  Subtype.mk (.mk fun _ => .orE p.pf q.pf r.pf) fun V => by simp [inferL, p.ok V, q.ok V, r.ok V]
 def iffI (p : Thm Γ (.imp φ ψ)) (q : Thm Γ (.imp ψ φ)) : Thm Γ (.iff φ ψ) :=
-  ⟨.iffI p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
+  Subtype.mk (.mk fun _ => .iffI p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
 def iffMp (p : Thm Γ (.iff φ ψ)) (q : Thm Γ φ) : Thm Γ ψ :=
-  ⟨.iffMp p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
+  Subtype.mk (.mk fun _ => .iffMp p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
 def iffMpr (p : Thm Γ (.iff φ ψ)) (q : Thm Γ ψ) : Thm Γ φ :=
-  ⟨.iffMpr p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
+  Subtype.mk (.mk fun _ => .iffMpr p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
 def exI (j : Nat) (p : Thm Γ (φ.inst j)) : Thm Γ (.ex φ) :=
-  ⟨.exI φ j p.pf, fun V => by simp [inferL, p.ok V]⟩
+  Subtype.mk (.mk fun _ => .exI φ j p.pf) fun V => by simp [inferL, p.ok V]
 /-- `∃E`: the conclusion is proved for the fresh variable. -/
 def exE (p : Thm Γ (.ex φ)) (k : (x : Nat) → Thm (φ.inst x :: Γ) ψ) : Thm Γ ψ :=
-  ⟨.exE ψ p.pf (k (fresh (ψ :: Γ) φ)).pf, fun V => by simp [inferL, p.ok V, (k _).ok V]⟩
+  Subtype.mk (.mk fun _ => .exE ψ p.pf (k (fresh (ψ :: Γ) φ)).pf)
+    fun V => by simp [inferL, p.ok V, (k _).ok V]
 def cut (p : Thm Γ φ) (q : Thm (φ :: Γ) ψ) : Thm Γ ψ :=
-  ⟨.cut φ p.pf q.pf, fun V => by simp [inferL, p.ok V, q.ok V]⟩
+  Subtype.mk (.mk fun _ => .cut φ p.pf q.pf) fun V => by simp [inferL, p.ok V, q.ok V]
 def wk (h : ∀ ψ ∈ Δ, ψ ∈ Γ) (p : Thm Δ φ) : Thm Γ φ :=
-  ⟨.wk Δ p.pf, fun V => by simpa [inferL, p.ok V] using h⟩
+  Subtype.mk (.mk fun _ => .wk Δ p.pf) fun V => by simpa [inferL, p.ok V] using h
 def ren (l : List Nat) (k : Nat) (h : ∀ ψ ∈ Δ, ψ.at_ l k ∈ Γ) (p : Thm Δ φ) :
     Thm Γ (φ.at_ l k) :=
-  ⟨.ren l k Δ p.pf, fun V => by simpa [inferL, p.ok V] using h⟩
+  Subtype.mk (.mk fun _ => .ren l k Δ p.pf) fun V => by simpa [inferL, p.ok V] using h
 /-- A proof without hypotheses, in any context: weakening. -/
 def closed (p : Thm [] φ) : Thm Γ φ := wk (fun _ h => by simp at h) p
-/-- The lemma `n`, proved by `p`. -/
-def lem (n : String) (p : Thm [] φ) : Thm Γ φ :=
-  ⟨.lem n φ p.pf, fun V => by simp [inferL, p.ok V]⟩
+/-- The lemma `n`, proved by `p`. It is inlined with its arguments unevaluated
+(`macro_inline`), so that neither the statement nor the proof of a lemma is computed before the
+proof term is needed. The proof is computed once (`b`) and with maximal sharing
+(`ShareCommon.shareCommon'`, the identity in the logic): its formulas are copies of a few large
+formulas, and sharing them reduces the memory of the large proofs by about two thirds. -/
+@[macro_inline] def lem (n : String) (p : Thm [] φ) : Thm Γ φ :=
+  Subtype.mk (.mk fun _ =>
+      let b : Thunk Pf := .mk fun _ => ShareCommon.shareCommon' p.pf
+      .lem n φ fun _ => b.get)
+    fun V => by simp [inferL, ShareCommon.shareCommon', p.ok V]
 
 /-- Change the conclusion to an equal formula. Adds no step. -/
-def cast (e : φ = ψ) (p : Thm Γ φ) : Thm Γ ψ := ⟨p.pf, e ▸ p.ok⟩
+def cast (e : φ = ψ) (p : Thm Γ φ) : Thm Γ ψ := Subtype.mk p.lz (e ▸ p.ok)
+/-- The proof `p ()`, with everything it needs computed only when its proof term is needed. A
+lemma computes its statement and proof lazily, but its arguments are computed by its caller;
+`delay` defers them too. -/
+@[macro_inline] def delay (p : Unit → Thm Γ φ) : Thm Γ φ :=
+  Subtype.mk (.mk fun _ => (p ()).pf) (p ()).ok
 /-- Change the first hypothesis to an equal formula. Adds no step. -/
-def castHyp (e : φ = ψ) (p : Thm (ψ :: Γ) χ) : Thm (φ :: Γ) χ := ⟨p.pf, e ▸ p.ok⟩
+def castHyp (e : φ = ψ) (p : Thm (ψ :: Γ) χ) : Thm (φ :: Γ) χ := Subtype.mk p.lz (e ▸ p.ok)
 
 /-! Rules that name their hypotheses. -/
 

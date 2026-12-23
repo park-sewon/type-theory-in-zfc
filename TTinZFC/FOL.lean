@@ -21,7 +21,7 @@ inductive Fml where
   | bot
   | imp (φ ψ : Fml)
   | all (φ : Fml)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Hashable
 
 namespace Fml
 
@@ -40,6 +40,51 @@ def ren : (Nat → Nat) → Fml → Fml
   | _, bot => bot
   | r, imp φ ψ => imp (ren r φ) (ren r ψ)
   | r, all φ => all (ren (up r) φ)
+
+/-- `r` under `d` binders. -/
+def upN (r : Nat → Nat) : Nat → Nat → Nat
+  | 0 => r
+  | d + 1 => up (upN r d)
+
+theorem upN_apply (r : Nat → Nat) (d i : Nat) :
+    upN r d i = if i < d then i else r (i - d) + d := by
+  induction d generalizing i with
+  | zero => simp [upN]
+  | succ d ih =>
+    cases i with
+    | zero => simp [upN, up, cons]
+    | succ i =>
+      simp only [upN, up, cons, ih]
+      by_cases h : i < d
+      · have : i + 1 < d + 1 := by omega
+        simp [h, this]
+      · have : ¬ i + 1 < d + 1 := by omega
+        have e : i + 1 - (d + 1) = i - d := by omega
+        simp only [h, this, ite_false, e]; omega
+
+/-- Renaming under `d` binders, with the depth as a number: the variables below `d` are bound,
+the others are renamed by `r` and shifted by `d`. It computes `ren` without a closure per
+binder (`ren_eq_renFast`). -/
+def renAt (r : Nat → Nat) : Nat → Fml → Fml
+  | d, mem i j => mem (if i < d then i else r (i - d) + d) (if j < d then j else r (j - d) + d)
+  | d, eq i j => eq (if i < d then i else r (i - d) + d) (if j < d then j else r (j - d) + d)
+  | _, bot => bot
+  | d, imp φ ψ => imp (renAt r d φ) (renAt r d ψ)
+  | d, all φ => all (renAt r (d + 1) φ)
+
+theorem renAt_eq (r : Nat → Nat) (d : Nat) (φ : Fml) : renAt r d φ = ren (upN r d) φ := by
+  induction φ generalizing d with
+  | mem i j => simp only [renAt, ren, upN_apply]
+  | eq i j => simp only [renAt, ren, upN_apply]
+  | bot => rfl
+  | imp φ ψ h1 h2 => simp only [renAt, ren, h1, h2]
+  | all φ ih => simp only [renAt, ren, ih]; rfl
+
+/-- `ren`, computed by `renAt`. -/
+def renFast (r : Nat → Nat) (φ : Fml) : Fml := renAt r 0 φ
+
+@[csimp] theorem ren_eq_renFast : @ren = @renFast := by
+  funext r φ; simp only [renFast, renAt_eq]; rfl
 
 /-- `φ[j]`: variable `0` becomes `j`. -/
 abbrev inst (φ : Fml) (j : Nat) : Fml := φ.ren (cons j id)

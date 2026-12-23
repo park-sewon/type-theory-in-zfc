@@ -1,4 +1,5 @@
 import TTinZFC.ZFC
+import Std.Data.HashSet
 /-!
 # ZFC proofs as data
 
@@ -10,9 +11,10 @@ The calculus differs from `Prf` in three ways, all justified by `Prf`:
   formulas involved; the checker computes it (`fresh`), so a proof term does not name it. So
   hypotheses are never renamed, and a hypothesis is given by its formula.
 * `∧, ∨, ↔, ∃` have their own rules, which conclude the encoded formulas `Fml.and`, etc.
-* A lemma `lem n φ p` is a proof `p` of `φ` without hypotheses, under the name `n`. The proof is
-  part of the term, so a proof term is self-contained; a lemma is shared in memory wherever it is
-  used, and `check` checks it once.
+* A lemma `lem n φ p` is a proof `p ()` of `φ` without hypotheses, under the name `n`. The proof
+  is part of the term, so a proof term is self-contained; it is a function of `()`, so that it is
+  computed only where it is used, and `check` computes and checks it once for each name and
+  statement.
 There are also rules for weakening and for renaming a whole proof.
 
 An axiom step `ax a l` names the axiom `a`; for a schema, `a` carries the formula. The variables
@@ -143,9 +145,10 @@ inductive Pf where
   | wk (Δ : List Fml) (p : Pf)
   /-- `p`, with the hypotheses `Δ`, renamed by `at_ l k` -/
   | ren (l : List Nat) (k : Nat) (Δ : List Fml) (p : Pf)
-  /-- the lemma `n : φ`, proved by `p` without hypotheses -/
-  | lem (n : String) (φ : Fml) (p : Pf)
-  deriving Repr, Inhabited
+  /-- the lemma `n : φ`, proved by `p ()` without hypotheses. The proof is a function, so that it
+  is computed only for the first use of the lemma, which is the one that `check` checks. -/
+  | lem (n : String) (φ : Fml) (p : Unit → Pf)
+  deriving Inhabited
 
 /-- Lemmas already checked. -/
 abbrev Cache := List (String × Fml)
@@ -206,7 +209,8 @@ def inferL (V : Cache) : List Fml → Pf → Option Fml
   | Γ, .cut φ p q => if inferL V Γ p = some φ then inferL V (φ :: Γ) q else none
   | Γ, .wk Δ p => if Δ.all (· ∈ Γ) then inferL V Δ p else none
   | Γ, .ren l k Δ p => if Δ.all (·.at_ l k ∈ Γ) then (inferL V Δ p).map (·.at_ l k) else none
-  | _, .lem n φ p => if (n, φ) ∈ V then some φ else if inferL V [] p = some φ then some φ else none
+  | _, .lem n φ p =>
+    if (n, φ) ∈ V then some φ else if inferL V [] (p ()) = some φ then some φ else none
 
 /-! ### Soundness -/
 
@@ -406,24 +410,33 @@ theorem inferL_sound {V : Cache} (hV : ∀ n φ, (n, φ) ∈ V → Prf ZFC [] φ
     intro Γ φ h; simp only [inferL] at h; split at h
     · simp only [Option.some.injEq] at h; subst h; exact (hV _ _ ‹_›).weak fun _ h => by cases h
     · split at h
-      · simp only [Option.some.injEq] at h; subst h; exact (ih ‹_›).weak fun _ h => by cases h
+      · simp only [Option.some.injEq] at h; subst h; exact (ih () ‹_›).weak fun _ h => by cases h
       · cases h
 
 end CheckSound
 
 /-! ### The checker -/
 
-/-- The lemmas used in a proof, each once, each after the lemmas its proof uses. -/
-def collect : Pf → Array (String × Fml × Pf) → Array (String × Fml × Pf)
+/-- The lemmas used in a proof, each statement once, each after the lemmas its proof uses; with
+the set of their names and statements. A lemma whose proof uses the same lemma for the same
+statement is kept once, with the inner proof. -/
+def collectIn : Pf → Array (String × Fml × Pf) × Std.HashSet (String × Fml) →
+    Array (String × Fml × Pf) × Std.HashSet (String × Fml)
   | .lem n φ p, acc =>
-    if acc.any (fun (m, ψ, _) => m == n && ψ == φ) then acc else (collect p acc).push (n, φ, p)
+    if acc.2.contains (n, φ) then acc else
+      let q := p ()
+      let acc := collectIn q acc
+      if acc.2.contains (n, φ) then acc else (acc.1.push (n, φ, q), acc.2.insert (n, φ))
   | .impI _ p, acc | .raa _ p, acc | .efq _ p, acc | .allI _ p, acc | .allE _ p, acc
   | .andL p, acc | .andR p, acc | .orL _ p, acc | .orR _ p, acc | .exI _ _ p, acc
-  | .wk _ p, acc | .ren _ _ _ p, acc => collect p acc
+  | .wk _ p, acc | .ren _ _ _ p, acc => collectIn p acc
   | .impE p q, acc | .eqE _ p q, acc | .andI p q, acc | .iffI p q, acc | .iffMp p q, acc
-  | .iffMpr p q, acc | .exE _ p q, acc | .cut _ p q, acc => collect q (collect p acc)
-  | .orE p q r, acc => collect r (collect q (collect p acc))
+  | .iffMpr p q, acc | .exE _ p q, acc | .cut _ p q, acc => collectIn q (collectIn p acc)
+  | .orE p q r, acc => collectIn r (collectIn q (collectIn p acc))
   | .ax .., acc | .hyp _, acc | .eqI _, acc => acc
+
+/-- The lemmas used in a proof, each statement once, each after the lemmas its proof uses. -/
+def collect (p : Pf) : Array (String × Fml × Pf) := (collectIn p (#[], {})).1
 
 /-- Check the lemmas in order; keep those that check. -/
 def verify (l : List (String × Fml × Pf)) : Cache :=
@@ -448,30 +461,36 @@ theorem verify_ok (l : List (String × Fml × Pf)) : ∀ n φ, (n, φ) ∈ verif
 
 /-- **The checker.** Each lemma is checked once. -/
 def check (p : Pf) (Γ : List Fml) (φ : Fml) : Bool :=
-  decide (inferL (verify (collect p #[]).toList) Γ p = some φ)
+  decide (inferL (verify (collect p).toList) Γ p = some φ)
 
 /-- **The checker is sound.** -/
 theorem check_sound {p : Pf} {Γ : List Fml} {φ : Fml} (h : check p Γ φ = true) : Prf ZFC Γ φ :=
   inferL_sound (verify_ok _) p (of_decide_eq_true h)
 
-/-! ### Size -/
+/-! ### Size
 
-/-- The number of steps and lemmas; each lemma is counted once. -/
-def Pf.size : Pf → StateM (List (String × Fml)) Nat
-  | .lem n φ p => do
-    if (← get).contains (n, φ) then pure 1 else
-      modify ((n, φ) :: ·); pure ((← p.size) + 1)
+**Steps and lemmas.** The *lemmas* of a proof are the lemmas whose proofs `check` checks: those
+of `collect`, one for each name and statement. The *steps* of a proof are the steps that `check`
+checks: the rule applications of the main proof and of the proof of each of its lemmas, where a
+use of a lemma is one step (`Pf.own`). Every count of steps and lemmas in this project is made
+with these definitions: by `checkSize`, and by `Print.stepsByLemma` for the steps of each lemma. -/
+
+/-- The steps of a proof, without those of the lemmas it uses: a use of a lemma is one step. -/
+def Pf.own : Pf → Nat
   | .impI _ p | .raa _ p | .efq _ p | .allI _ p | .allE _ p | .andL p | .andR p | .orL _ p
-  | .orR _ p | .exI _ _ p | .wk _ p | .ren _ _ _ p => do pure ((← p.size) + 1)
+  | .orR _ p | .exI _ _ p | .wk _ p | .ren _ _ _ p => own p + 1
   | .impE p q | .eqE _ p q | .andI p q | .iffI p q | .iffMp p q | .iffMpr p q | .exE _ p q
-  | .cut _ p q => do pure ((← p.size) + (← q.size) + 1)
-  | .orE p q r => do pure ((← p.size) + (← q.size) + (← r.size) + 1)
-  | .ax .. | .hyp _ | .eqI _ => pure 1
+  | .cut _ p q => own p + own q + 1
+  | .orE p q r => own p + own q + own r + 1
+  | .ax .. | .hyp _ | .eqI _ | .lem .. => 1
 
-/-- The number of steps, each lemma counted once (a lemma's use is a step). -/
-def Pf.steps (p : Pf) : Nat := (p.size.run []).1
+/-- **The checker, with the size of the proof**: whether the proof checks (`check`), and its
+numbers of steps and of lemmas. The proof of each lemma is computed once. -/
+def checkSize (p : Pf) (Γ : List Fml) (φ : Fml) : Bool × Nat × Nat :=
+  let l := (collect p).toList
+  (decide (inferL (verify l) Γ p = some φ), l.foldl (fun s (_, _, q) => s + q.own) p.own, l.length)
 
-/-- The number of distinct lemmas. -/
-def Pf.lemmas (p : Pf) : Nat := (p.size.run []).2.length
+theorem checkSize_check (p : Pf) (Γ : List Fml) (φ : Fml) : (checkSize p Γ φ).1 = check p Γ φ :=
+  rfl
 
 end TTinZFC

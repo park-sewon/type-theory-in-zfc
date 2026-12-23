@@ -151,21 +151,22 @@ variable {Γ : Obj}
 
 /-- `Id A a b`. -/
 def Id {A : Ty Γ} (a b : Tm Γ A) : Ty Γ :=
-  ⟨compF IdOp (pairF a.fml b.fml), op_fun IdOp_op (pair_fun a.ex b.ex)⟩
+  ⟨compF IdOp (pairF a.fml b.fml), .delay fun _ => op_fun IdOp_op (pair_fun a.ex b.ex)⟩
 /-- `refl : Id A a a`. -/
-def Id.refl {A : Ty Γ} (a : Tm Γ A) : Tm Γ (Id a a) := ⟨EmpF, Emp_fun _, refl_into a.ex⟩
+def Id.refl {A : Ty Γ} (a : Tm Γ A) : Tm Γ (Id a a) :=
+  ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => refl_into a.ex⟩
 /-- **Reflection**: `a = b` for an element of `Id A a b`. -/
-def Id.reflect {A : Ty Γ} {a b : Tm Γ A} (q : Tm Γ (Id a b)) : TmEq a b :=
+def Id.reflect {A : Ty Γ} {a b : Tm Γ A} (q : Tm Γ (Id a b)) : TmEq a b := .delay fun _ =>
   id_reflect a.ex b.ex q.ex q.mem
 /-- **UIP**: every element of `Id A a b` is `refl`. -/
-def Id.uip {A : Ty Γ} {a b : Tm Γ A} (q : Tm Γ (Id a b)) : FEq Γ.fml q.fml EmpF :=
+def Id.uip {A : Ty Γ} {a b : Tm Γ A} (q : Tm Γ (Id a b)) : FEq Γ.fml q.fml EmpF := .delay fun _ =>
   id_uip q.ex q.mem
 /-- **Congruence** of `Id`. -/
 def Id.congr {A : Ty Γ} {a a' b b' : Tm Γ A} (ea : TmEq a a') (eb : TmEq b b') :
-    TyEq (Id a b) (Id a' b') := comp_congrR IdOp (pair_congr ea eb)
+    TyEq (Id a b) (Id a' b') := .delay fun _ => comp_congrR IdOp (pair_congr ea eb)
 /-- **Stability under reindexing**: `(Id A a b)[σ] = Id A[σ] a[σ] b[σ]`. -/
 def Id.sub {Δ : Obj} {A : Ty Γ} (a b : Tm Γ A) (σ : Hom Δ Γ) :
-    TyEq ((Id a b).sub σ) (Id (a.sub σ) (b.sub σ)) :=
+    TyEq ((Id a b).sub σ) (Id (a.sub σ) (b.sub σ)) := .delay fun _ =>
   FEq.symm (op_sub IdOp (pair_sub σ.ex (FEq.refl _ _) (FEq.refl _ _)))
 end
 

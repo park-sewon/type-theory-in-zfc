@@ -61,24 +61,32 @@ variable {X P Q R : Fml} {f f' g g' h : Fml}
 /-! ### Laws for formulas -/
 
 namespace FEq
-def refl (P f : Fml) : FEqC P f f := by
+def refl' (P f : Fml) : FEqC P f f := by
   zintro u _ x _ y
   zsplit <;> (zintro k; zexact k)
 
-def symm (e : FEqC P f g) : FEqC P g f := .lem "eq.symm" (by
+def symm' (e : FEqC P f g) : FEqC P g f := .lem "eq.symm" (by
   zhave he := e
   zintro u hu x hx y
   zsplit
   · zintro k; zapply he u hu x hx y; zexact k
   · zintro k; zapply he u hu x hx y; zexact k)
 
-def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := .lem "eq.trans" (by
+def trans' (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := .lem "eq.trans" (by
   zhave he := e
   zhave he' := e'
   zintro u hu x hx y
   zsplit
   · zintro k; zapply he' u hu x hx y; zapply he u hu x hx y; zexact k
   · zintro k; zapply he u hu x hx y; zapply he' u hu x hx y; zexact k)
+
+/-! `refl`, `symm` and `trans` are used everywhere, with formulas computed from objects, such as
+`In Γ.fml`. They are inlined and delayed (`Thm.delay`), so that these formulas are computed only
+when the proof term is needed. -/
+@[macro_inline] def refl (P f : Fml) : FEqC P f f := .delay fun _ => refl' P f
+@[macro_inline] def symm (e : FEqC P f g) : FEqC P g f := .delay fun _ => symm' e
+@[macro_inline] def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h :=
+  .delay fun _ => trans' e e'
 end FEq
 
 /-- The value of a function is unique: `f⟨x, y⟩` and `f⟨x, y'⟩` give `y' = y`. -/
@@ -261,19 +269,21 @@ abbrev EqH {X Y : Obj} (f g : Hom X Y) : Type := FEq X.fml f.fml g.fml
 section
 variable {X Y Z W : Obj}
 
-def id (X : Obj) : Hom X X := ⟨idF, id_fun _, id_into _⟩
+def id (X : Obj) : Hom X X := ⟨idF, .delay fun _ => id_fun _, .delay fun _ => id_into _⟩
 def comp (g : Hom Y Z) (f : Hom X Y) : Hom X Z :=
-  ⟨compF g.fml f.fml, comp_fun f.ex f.mem g.ex, comp_into f.mem g.mem⟩
+  ⟨compF g.fml f.fml, .delay fun _ => comp_fun f.ex f.mem g.ex,
+    .delay fun _ => comp_into f.mem g.mem⟩
 
 @[zsimp] theorem id_fml (X : Obj) : (id X).fml = idF := rfl
 @[zsimp] theorem comp_fml (g : Hom Y Z) (f : Hom X Y) : (comp g f).fml = compF g.fml f.fml := rfl
 
-def EqH.id_comp (f : Hom X Y) : EqH (comp (id Y) f) f := Cat.id_comp _ _
-def EqH.comp_id (f : Hom X Y) : EqH (comp f (id X)) f := Cat.comp_id _ _
+def EqH.id_comp (f : Hom X Y) : EqH (comp (id Y) f) f := .delay fun _ => Cat.id_comp _ _
+def EqH.comp_id (f : Hom X Y) : EqH (comp f (id X)) f := .delay fun _ => Cat.comp_id _ _
 def EqH.assoc (h : Hom Z W) (g : Hom Y Z) (f : Hom X Y) :
-    EqH (comp h (comp g f)) (comp (comp h g) f) := Cat.assoc _ _ _ _
+    EqH (comp h (comp g f)) (comp (comp h g) f) := .delay fun _ => Cat.assoc _ _ _ _
 def EqH.comp_congr {g g' : Hom Y Z} {f f' : Hom X Y} (eg : EqH g g') (ef : EqH f f') :
-    EqH (comp g f) (comp g' f') := FEq.trans (comp_congrL eg f.mem) (comp_congrR _ ef)
+    EqH (comp g f) (comp g' f') :=
+  .delay fun _ => FEq.trans (comp_congrL eg f.mem) (comp_congrR _ ef)
 end
 
 /-! ### The terminal object `{∅}` -/

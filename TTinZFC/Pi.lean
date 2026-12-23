@@ -848,18 +848,22 @@ section
 variable {Γ Δ : Obj}
 
 /-- `Π A B`. -/
-def Pi (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ := ⟨piF A.fml B.fml, pi_fun Γ.ex A.ex B.ex⟩
+def Pi (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ :=
+  ⟨piF A.fml B.fml, .delay fun _ => pi_fun Γ.ex A.ex B.ex⟩
 /-- `Π A B : Type`, for `A : Type` and `B : Type` over `Γ.A`. -/
 def Pi.U (A : Tm Γ (U Γ)) (B : Tm (ext Γ (El A)) (U _)) : Tm Γ (U Γ) :=
-  ⟨piF A.fml B.fml, pi_fun Γ.ex A.ex B.ex, pi_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
+  ⟨piF A.fml B.fml, .delay fun _ => pi_fun Γ.ex A.ex B.ex,
+    .delay fun _ => pi_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
 /-- `λ t : Π A B`, for `t : B` over `Γ.A`. -/
 def lam {A : Ty Γ} {B : Ty (ext Γ A)} (t : Tm (ext Γ A) B) : Tm Γ (Pi A B) :=
-  ⟨lamF A.fml t.fml, lam_fun Γ.ex A.ex t.ex, lam_into Γ.ex A.ex B.ex t.ex t.mem⟩
+  ⟨lamF A.fml t.fml, .delay fun _ => lam_fun Γ.ex A.ex t.ex,
+    .delay fun _ => lam_into Γ.ex A.ex B.ex t.ex t.mem⟩
 /-- `⟨id, a⟩ : Γ → Γ.A`. -/
 def inst {A : Ty Γ} (a : Tm Γ A) : Hom Γ (ext Γ A) := pair (Cat.id Γ) (a.conv (FEq.symm A.sub_id))
 /-- `app f a : B[⟨id, a⟩]`. -/
 def app {A : Ty Γ} {B : Ty (ext Γ A)} (f : Tm Γ (Pi A B)) (a : Tm Γ A) : Tm Γ (B.sub (inst a)) :=
-  ⟨appF f.fml a.fml, app_fun A.ex f.ex f.mem a.ex a.mem, app_into A.ex f.mem a.mem⟩
+  ⟨appF f.fml a.fml, .delay fun _ => app_fun A.ex f.ex f.mem a.ex a.mem,
+    .delay fun _ => app_into A.ex f.mem a.mem⟩
 
 /-- `σ↑ : Δ.A[σ] → Γ.A`. Its formula is `upS σ`. -/
 def upH (σ : Hom Δ Γ) (A : Ty Γ) : Hom (ext Δ (A.sub σ)) (ext Γ A) :=
@@ -867,31 +871,31 @@ def upH (σ : Hom Δ Γ) (A : Ty Γ) : Hom (ext Δ (A.sub σ)) (ext Γ A) :=
 
 /-- **β**: `app (λ t) a = t[⟨id, a⟩]`. -/
 def Pi.beta {A : Ty Γ} {B : Ty (ext Γ A)} (t : Tm (ext Γ A) B) (a : Tm Γ A) :
-    TmEq (app (lam t) a) (t.sub (inst a)) := pi_beta (lam t).ex a.mem
+    TmEq (app (lam t) a) (t.sub (inst a)) := .delay fun _ => pi_beta (lam t).ex a.mem
 
 /-- **η**: `λ app(f[p], q) = f`. -/
 def Pi.eta {A : Ty Γ} {B : Ty (ext Γ A)} (f : Tm Γ (Pi A B)) :
-    FEq Γ.fml (lamF A.fml (appF (f.sub (p A)).fml qF)) f.fml :=
+    FEq Γ.fml (lamF A.fml (appF (f.sub (p A)).fml qF)) f.fml := .delay fun _ =>
   pi_eta Γ.ex A.ex f.ex f.mem (FEq.refl _ _)
 
 /-- **Congruence** of `Π` and `λ`: along `A = A'`, with `B = B'` and `t = t'` on `Γ.A`. -/
 def Pi.congr {A A' : Ty Γ} (eA : TyEq A A') (B : Ty (ext Γ A)) (B' : Ty (ext Γ A'))
-    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (Pi A B) (Pi A' B') :=
+    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (Pi A B) (Pi A' B') := .delay fun _ =>
   pi_congr Γ.ex A.ex eA eB
 def lam.congr {A A' : Ty Γ} {B : Ty (ext Γ A)} {B' : Ty (ext Γ A')} (eA : TyEq A A')
     (t : Tm (ext Γ A) B) (t' : Tm (ext Γ A') B') (et : FEq (ext Γ A).fml t.fml t'.fml) :
-    TmEq (lam t) (lam t') := lam_congr Γ.ex A.ex eA et
+    TmEq (lam t) (lam t') := .delay fun _ => lam_congr Γ.ex A.ex eA et
 
 /-- **Stability under reindexing**: `(Π A B)[σ] = Π A[σ] B[σ↑]`, `(λ t)[σ] = λ t[σ↑]`, and
 `(app f a)[σ] = app f[σ] a[σ]`. -/
 def Pi.sub (A : Ty Γ) (B : Ty (ext Γ A)) (σ : Hom Δ Γ) :
-    TyEq ((Pi A B).sub σ) (Pi (A.sub σ) (B.sub (upH σ A))) :=
+    TyEq ((Pi A B).sub σ) (Pi (A.sub σ) (B.sub (upH σ A))) := .delay fun _ =>
   FEq.symm (pi_sub σ.ex (FEq.refl _ _) (FEq.refl _ _))
 def lam.sub {A : Ty Γ} {B : Ty (ext Γ A)} (t : Tm (ext Γ A) B) (σ : Hom Δ Γ) :
-    TmEq ((lam t).sub σ) (lam (t.sub (upH σ A))) :=
+    TmEq ((lam t).sub σ) (lam (t.sub (upH σ A))) := .delay fun _ =>
   FEq.symm (lam_sub σ.ex (FEq.refl _ _) (FEq.refl _ _))
 def app.sub {A : Ty Γ} {B : Ty (ext Γ A)} (f : Tm Γ (Pi A B)) (a : Tm Γ A) (σ : Hom Δ Γ) :
-    TmEq ((app f a).sub σ) (app ((f.sub σ).conv (Pi.sub A B σ)) (a.sub σ)) :=
+    TmEq ((app f a).sub σ) (app ((f.sub σ).conv (Pi.sub A B σ)) (a.sub σ)) := .delay fun _ =>
   FEq.symm (app_sub σ.ex (FEq.refl _ _) (FEq.refl _ _))
 end
 

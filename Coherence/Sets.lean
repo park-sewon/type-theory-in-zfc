@@ -144,27 +144,28 @@ def setsFormers : Formers CwF.sets where
   Unit := CwF.Unit
   Unit_sub := CwF.Unit_sub
   star := CwF.star
-  unit_eta t := CwF.unit_eta t.ex t.mem
+  unit_eta t := .delay fun _ => CwF.unit_eta t.ex t.mem
   unitU := CwF.unitU
   El_unit _ := FEq.refl _ _
   unitU_sub σ := ⟨CwF.U_sub σ, CwF.unitU_sub σ⟩
   -- 2
   Bool := CwF.BoolT
-  Bool_sub σ := CwF.const_sub _ σ.ex
+  Bool_sub σ := .delay fun _ => CwF.const_sub _ σ.ex
   tt := CwF.BoolT.tt
   ff := CwF.BoolT.ff
-  tt_sub σ := ⟨CwF.const_sub _ σ.ex, CwF.const_sub _ σ.ex⟩
-  ff_sub σ := ⟨CwF.const_sub _ σ.ex, CwF.const_sub _ σ.ex⟩
+  tt_sub σ := ⟨.delay fun _ => CwF.const_sub _ σ.ex, .delay fun _ => CwF.const_sub _ σ.ex⟩
+  ff_sub σ := ⟨.delay fun _ => CwF.const_sub _ σ.ex, .delay fun _ => CwF.const_sub _ σ.ex⟩
   ite T c t e := CwF.BoolT.ite (C := T) c t e
   ite_congr eT ec ht he :=
     ⟨CwF.sets.subTy_congr eT (secCongr (M := CwF.sets) (TmH.ofEq ec)), iteFCongr ec ht.2 he.2⟩
   ite_sub {_ _ _ _ _ _} σ {_ _ _} hc ht he :=
-    ⟨CwF.sets.tySymm (secStepTy σ _ (CwF.sets.tyRefl _) hc), CwF.ite_sub σ.ex hc.2 ht.2 he.2⟩
-  ite_tt _ t e := CwF.ite_tt t.fml e.fml
-  ite_ff _ t e := CwF.ite_ff t.fml e.fml
+    ⟨CwF.sets.tySymm (secStepTy σ _ (CwF.sets.tyRefl _) hc),
+      .delay fun _ => CwF.ite_sub σ.ex hc.2 ht.2 he.2⟩
+  ite_tt _ t e := .delay fun _ => CwF.ite_tt t.fml e.fml
+  ite_ff _ t e := .delay fun _ => CwF.ite_ff t.fml e.fml
   boolU := CwF.BoolT.U
   El_bool _ := FEq.refl _ _
-  boolU_sub σ := ⟨CwF.U_sub σ, CwF.const_sub _ σ.ex⟩
+  boolU_sub σ := ⟨CwF.U_sub σ, .delay fun _ => CwF.const_sub _ σ.ex⟩
   -- Σ
   Sig := CwF.Sig
   Sig_congr := bindCongr CwF.Sig CwF.Sig.congr
@@ -172,12 +173,16 @@ def setsFormers : Formers CwF.sets where
   pair := CwF.Sig.pair
   fst := CwF.Sig.fst
   snd := CwF.Sig.snd
-  pair_congr e hB ha hb := ⟨bindCongr CwF.Sig CwF.Sig.congr e hB, CwF.pair_congr ha.2 hb.2⟩
-  fst_congr e _ hp := ⟨e, Cat.comp_congrR CwF.pF hp.2⟩
+  pair_congr e hB ha hb :=
+    ⟨bindCongr CwF.Sig CwF.Sig.congr e hB, .delay fun _ => CwF.pair_congr ha.2 hb.2⟩
+  fst_congr e _ hp := ⟨e, .delay fun _ => Cat.comp_congrR CwF.pF hp.2⟩
   snd_congr e hB hp :=
-    ⟨appTyCongr e hB (⟨e, Cat.comp_congrR CwF.pF hp.2⟩ : TmH CwF.sets (CwF.Sig.fst _) (CwF.Sig.fst _)),
-      Cat.comp_congrR CwF.qF hp.2⟩
-  pair_sub {_ _ A B _ _} σ {_ _} ha hb := ⟨FEq.symm (CwF.Sig.sub A B σ), CwF.pair_sub σ.ex ha.2 hb.2⟩
+    ⟨appTyCongr e hB
+        (⟨e, .delay fun _ => Cat.comp_congrR CwF.pF hp.2⟩ :
+          TmH CwF.sets (CwF.Sig.fst _) (CwF.Sig.fst _)),
+      .delay fun _ => Cat.comp_congrR CwF.qF hp.2⟩
+  pair_sub {_ _ A B _ _} σ {_ _} ha hb :=
+    ⟨FEq.symm (CwF.Sig.sub A B σ), .delay fun _ => CwF.pair_sub σ.ex ha.2 hb.2⟩
   fst_sub _ _ := ⟨FEq.refl _ _, FEq.symm (Cat.assoc _ _ _ _)⟩
   snd_sub {_ _ A B} p σ :=
     ⟨secStepTy σ (CwF.sets.tyRefl _) (tyHom B (lift_liftE σ A))
@@ -197,34 +202,36 @@ def setsFormers : Formers CwF.sets where
   sig_sub a b σ := ⟨CwF.U_sub σ, bindSubTy CwF.Sig CwF.Sig.congr CwF.Sig.sub a b σ⟩
   -- Id
   Id := CwF.Id
-  Id_congr _ ha hb := Cat.comp_congrR CwF.IdOp (CwF.pair_congr ha.2 hb.2)
+  Id_congr _ ha hb := .delay fun _ => Cat.comp_congrR CwF.IdOp (CwF.pair_congr ha.2 hb.2)
   Id_sub := CwF.Id.sub
   refl := CwF.Id.refl
   reflect := CwF.Id.reflect
-  uip p := ⟨Cat.comp_congrR CwF.IdOp (CwF.pair_congr (FEq.refl _ _) (FEq.symm (CwF.Id.reflect p))),
+  uip p := ⟨.delay fun _ => Cat.comp_congrR CwF.IdOp
+      (CwF.pair_congr (FEq.refl _ _) (FEq.symm (CwF.Id.reflect p))),
     CwF.Id.uip p⟩
-  idU _ x y := ⟨_, (CwF.Id x y).ex, CwF.id_intoU _⟩
+  idU _ x y := ⟨_, (CwF.Id x y).ex, .delay fun _ => CwF.id_intoU _⟩
   El_id _ _ _ := FEq.refl _ _
-  idU_congr _ hx hy := Cat.comp_congrR CwF.IdOp (CwF.pair_congr hx.2 hy.2)
+  idU_congr _ hx hy := .delay fun _ => Cat.comp_congrR CwF.IdOp (CwF.pair_congr hx.2 hy.2)
   idU_sub _ x y σ := ⟨CwF.U_sub σ, CwF.Id.sub x y σ⟩
   -- Prop
   PropT := CwF.PropT
-  PropT_sub σ := CwF.const_sub _ σ.ex
+  PropT_sub σ := .delay fun _ => CwF.const_sub _ σ.ex
   propU := CwF.PropT.U
   El_prop _ := FEq.refl _ _
-  propU_sub σ := ⟨CwF.U_sub σ, CwF.const_sub _ σ.ex⟩
+  propU_sub σ := ⟨CwF.U_sub σ, .delay fun _ => CwF.const_sub _ σ.ex⟩
   PLift := CwF.PLift
   plift_congr e := e
   plift_sub _ σ := ⟨CwF.U_sub σ, FEq.refl _ _⟩
   all := CwF.All
   all_congr {Γ A _ _ P'} e h :=
-    Cat.comp_congrR CwF.AllOp (CwF.lam_congr Γ.ex A.ex e (FEq.trans h.2 (extEqFml e P'.fml)))
-  all_sub _ _ σ := ⟨CwF.const_sub _ σ.ex,
+    .delay fun _ =>
+      Cat.comp_congrR CwF.AllOp (CwF.lam_congr Γ.ex A.ex e (FEq.trans h.2 (extEqFml e P'.fml)))
+  all_sub _ _ σ := ⟨.delay fun _ => CwF.const_sub _ σ.ex,
     FEq.symm (CwF.op_sub CwF.AllOp (CwF.lam_sub σ.ex (FEq.refl _ _) (FEq.refl _ _)))⟩
   allI := CwF.All.intro
   allE := CwF.All.elim
   irr := CwF.PLift.irr
-  exf h := CwF.abort (CwF.Empty _) ⟨_, h.ex, CwF.bot_empty h.mem⟩
+  exf h := CwF.abort (CwF.Empty _) ⟨_, h.ex, .delay fun _ => CwF.bot_empty h.mem⟩
   exf_congr _ := FEq.refl _ _
   exf_sub {_ _ _} σ {_} _ := ⟨FEq.symm (CwF.Empty_sub σ), FEq.symm (CwF.const_sub _ σ.ex)⟩
   -- W
@@ -233,7 +240,8 @@ def setsFormers : Formers CwF.sets where
   W_sub := CwF.WT.sub
   sup := CwF.WT.sup
   sup_congr e hB ha hf :=
-    ⟨bindCongr CwF.WT CwF.WT.congr e hB, Cat.comp_congrR CwF.SupOp (CwF.pair_congr ha.2 hf.2)⟩
+    ⟨bindCongr CwF.WT CwF.WT.congr e hB,
+      .delay fun _ => Cat.comp_congrR CwF.SupOp (CwF.pair_congr ha.2 hf.2)⟩
   sup_sub {_ _ A B a f} σ {_ _} ha hf := ⟨FEq.symm (CwF.WT.sub A B σ),
     FEq.trans (Cat.comp_congrR CwF.SupOp (CwF.pair_congr ha.2 hf.2))
       (FEq.symm (CwF.WT.sup_sub a f σ))⟩
@@ -262,7 +270,8 @@ its β rule is `rec_betaR`. -/
 def setsModel : TTModel CwF.sets where
   toFormers := setsFormers
   wrec {_ A B} T d w := ⟨CwF.recF A.fml B.fml d.fml w.fml,
-    (whOf A B T).rec_fun d.ex d.mem w.ex w.mem, (whOf A B T).rec_into d.ex d.mem w.mem⟩
+    .delay fun _ => (whOf A B T).rec_fun d.ex d.mem w.ex w.mem,
+    .delay fun _ => (whOf A B T).rec_into d.ex d.mem w.mem⟩
   wrec_sub {_ _} σ {_ _ A' B'} eA eB eW {_ T'} eT _ _ {_ d' _ w'} hd hw :=
     ⟨CwF.sets.tySymm (secStepTy σ eW eT hw),
       FEq.trans ((whOf A' B' T').rec_eq d'.ex d'.mem hd.2 eA eB w'.mem)

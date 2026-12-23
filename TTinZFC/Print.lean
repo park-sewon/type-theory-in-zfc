@@ -346,7 +346,7 @@ def lemma (n : String) (φ : Fml) (p : Pf) : M Unit := do
 
 /-- The printed proof, with its lemmas first. -/
 def pf (p : Pf) : String :=
-  let lems := (collect p #[]).toList
+  let lems := (collect p).toList
   -- a name used for several formulas gets a number
   let names := lems.foldl (fun acc (n, φ, _) =>
     let k := (acc.filter fun ((m, _), _) => m == n).length
@@ -367,7 +367,8 @@ def lemmaNames (l : List (String × Fml)) : List ((String × Fml) × String) :=
 
 /-- The lemmas a proof uses itself, not those inside other lemmas, with their proofs. -/
 def topLemmas : Pf → Array (String × Fml × Pf) → Array (String × Fml × Pf)
-  | .lem n φ q, acc => if acc.any (fun (m, ψ, _) => m == n && ψ == φ) then acc else acc.push (n, φ, q)
+  | .lem n φ q, acc =>
+    if acc.any (fun (m, ψ, _) => m == n && ψ == φ) then acc else acc.push (n, φ, q ())
   | .impI _ p, acc | .raa _ p, acc | .efq _ p, acc | .allI _ p, acc | .allE _ p, acc
   | .andL p, acc | .andR p, acc | .orL _ p, acc | .orR _ p, acc | .exI _ _ p, acc
   | .wk _ p, acc | .ren _ _ _ p, acc => topLemmas p acc
@@ -378,7 +379,7 @@ def topLemmas : Pf → Array (String × Fml × Pf) → Array (String × Fml × P
 
 /-- The main proof of `p`: the proof of `p`, if `p` is a lemma. -/
 def mainOf : Pf → Pf
-  | .lem _ _ q => q
+  | .lem _ _ q => q ()
   | p => p
 
 /-- **A summary of a proof**: the abbreviations `ex` with their meaning, the lemmas that the main
@@ -407,7 +408,7 @@ def summary (ex : List Tmpl) (p : Pf) : String :=
 
 /-- The full proof, with every lemma and its proof, and the abbreviations `ex`. -/
 def full (ex : List Tmpl) (p : Pf) : String :=
-  let lems := (collect p #[]).toList
+  let lems := (collect p).toList
   let names := lemmaNames (lems.map fun (n, φ, _) => (n, φ))
   let m : M Unit := do
     modify fun st => { st with extra := ex, lems := names }
@@ -594,7 +595,7 @@ partial def cproof : Pf → List Fml → List (Fml × R) → Nat → M (Option R
       pure (some { φ := ψ, line := some k })
 
 /-- The lemmas used anywhere in `p`, with their proofs. -/
-def allLemmas (p : Pf) : List (String × Fml × Pf) := (collect p #[]).toList
+def allLemmas (p : Pf) : List (String × Fml × Pf) := (collect p).toList
 
 /-- **A readable proof**: the abbreviations `ex` with their meaning, the lemmas used by the main
 proof and by the lemmas `shown`, by statement, then the lemmas `shown` with their proofs, and the
@@ -632,17 +633,8 @@ def readable (ex : List Tmpl) (shown : List String) (p : Pf) : String :=
   if used.isEmpty then String.ofList (body.toList.drop 1)
   else "\n".intercalate ("abbreviations" :: used.map (·.2)) ++ "\n" ++ body
 
-/-- The steps of a proof, without those of the lemmas it uses. -/
-def own : Pf → Nat
-  | .impI _ p | .raa _ p | .efq _ p | .allI _ p | .allE _ p | .andL p | .andR p | .orL _ p
-  | .orR _ p | .exI _ _ p | .wk _ p | .ren _ _ _ p => own p + 1
-  | .impE p q | .eqE _ p q | .andI p q | .iffI p q | .iffMp p q | .iffMpr p q | .exE _ p q
-  | .cut _ p q => own p + own q + 1
-  | .orE p q r => own p + own q + own r + 1
-  | .ax .. | .hyp _ | .eqI _ | .lem .. => 1
-
 /-- Steps of each lemma, and of the main proof, each without the lemmas it uses. -/
 def stepsByLemma (p : Pf) : List (String × Nat) :=
-  ((collect p #[]).toList.map fun (n, _, q) => (n, own q)) ++ [("main", own p)]
+  ((collect p).toList.map fun (n, _, q) => (n, q.own)) ++ [("main", p.own)]
 
 end TTinZFC.Print

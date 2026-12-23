@@ -35,7 +35,7 @@ example : (Tm.lam .unit (.var 1)).inst .star = .lam .unit .star := rfl
 /-- Whether the proof of a derivation checks, and its steps and lemmas. -/
 def report {Γ : List Raw} {j : J} (d : Der Γ j) : Bool × Nat × Nat :=
   let t := proof d
-  (check t.pf [] (judg Γ j), t.pf.steps, t.pf.lemmas)
+  checkSize t.pf [] (judg Γ j)
 
 #eval report dStar
 #eval report dEta
@@ -287,7 +287,7 @@ end
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))
 /-- Whether a closed theorem's proof checks, and its steps. -/
-def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.pf.steps)
+def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := let (b, s, _) := checkSize t.pf [] φ; (b, s)
 #eval thmReport substLam
 
 /-! ### The library and the laws of the CwF, checked -/

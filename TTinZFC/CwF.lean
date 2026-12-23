@@ -85,12 +85,14 @@ def sub_intoT (hσ : IntoC P σ Q) (ht : IntoTC Q t A) : IntoTC P (compF t σ) (
 section
 variable {Γ Δ : Obj}
 
-def Ty.sub (A : Ty Γ) (σ : Hom Δ Γ) : Ty Δ := ⟨compF A.fml σ.fml, comp_fun σ.ex σ.mem A.ex⟩
+def Ty.sub (A : Ty Γ) (σ : Hom Δ Γ) : Ty Δ :=
+  ⟨compF A.fml σ.fml, .delay fun _ => comp_fun σ.ex σ.mem A.ex⟩
 def Tm.sub {A : Ty Γ} (t : Tm Γ A) (σ : Hom Δ Γ) : Tm Δ (A.sub σ) :=
-  ⟨compF t.fml σ.fml, comp_fun σ.ex σ.mem t.ex, sub_intoT σ.mem t.mem⟩
+  ⟨compF t.fml σ.fml, .delay fun _ => comp_fun σ.ex σ.mem t.ex,
+    .delay fun _ => sub_intoT σ.mem t.mem⟩
 /-- A term of an equal type. -/
 def Tm.conv {A B : Ty Γ} (t : Tm Γ A) (e : FEq Γ.fml A.fml B.fml) : Tm Γ B :=
-  ⟨t.fml, t.ex, t.mem.congrTy e⟩
+  ⟨t.fml, t.ex, .delay fun _ => t.mem.congrTy e⟩
 
 @[zsimp] theorem Ty.sub_fml (A : Ty Γ) (σ : Hom Δ Γ) : (A.sub σ).fml = compF A.fml σ.fml := rfl
 @[zsimp] theorem Tm.sub_fml {A : Ty Γ} (t : Tm Γ A) (σ : Hom Δ Γ) :
@@ -257,15 +259,18 @@ def pair_into (hX : Def X) (hA : Fun X A) (hσ : FunC Q σ) (hσm : IntoC Q σ (
     · zexact hc)
 
 /-- `Γ.A`, with `p`, `q` and pairing. -/
-def ext (Γ : Obj) (A : Ty Γ) : Obj := ⟨extF Γ.fml A.fml, ext_def Γ.ex A.ex⟩
+def ext (Γ : Obj) (A : Ty Γ) : Obj := ⟨extF Γ.fml A.fml, .delay fun _ => ext_def Γ.ex A.ex⟩
 
 section
 variable {Γ Δ : Obj} {A : Ty Γ}
 
-def p (A : Ty Γ) : Hom (ext Γ A) Γ := ⟨pF, p_fun Γ.ex A.ex, p_into Γ.ex A.ex⟩
-def q (A : Ty Γ) : Tm (ext Γ A) (A.sub (p A)) := ⟨qF, q_fun Γ.ex A.ex, q_into Γ.ex A.ex⟩
+def p (A : Ty Γ) : Hom (ext Γ A) Γ :=
+  ⟨pF, .delay fun _ => p_fun Γ.ex A.ex, .delay fun _ => p_into Γ.ex A.ex⟩
+def q (A : Ty Γ) : Tm (ext Γ A) (A.sub (p A)) :=
+  ⟨qF, .delay fun _ => q_fun Γ.ex A.ex, .delay fun _ => q_into Γ.ex A.ex⟩
 def pair (σ : Hom Δ Γ) (a : Tm Δ (A.sub σ)) : Hom Δ (ext Γ A) :=
-  ⟨pairF σ.fml a.fml, pair_fun σ.ex a.ex, pair_into Γ.ex A.ex σ.ex σ.mem a.mem⟩
+  ⟨pairF σ.fml a.fml, .delay fun _ => pair_fun σ.ex a.ex,
+    .delay fun _ => pair_into Γ.ex A.ex σ.ex σ.mem a.mem⟩
 
 @[zsimp] theorem ext_fml (A : Ty Γ) : (ext Γ A).fml = extF Γ.fml A.fml := rfl
 @[zsimp] theorem p_fml (A : Ty Γ) : (p A).fml = pF := rfl
@@ -731,33 +736,37 @@ def abort_into (ht : FunC P t) (hm : IntoTC P t EmpF) : IntoTC P BotF A := .lem 
 section
 variable {Γ Δ : Obj}
 
-def U (Γ : Obj) : Ty Γ := ⟨UF, U_fun _⟩
-def Empty (Γ : Obj) : Ty Γ := ⟨EmpF, Emp_fun _⟩
-def Unit (Γ : Obj) : Ty Γ := ⟨OneF, One_fun _⟩
+def U (Γ : Obj) : Ty Γ := ⟨UF, .delay fun _ => U_fun _⟩
+def Empty (Γ : Obj) : Ty Γ := ⟨EmpF, .delay fun _ => Emp_fun _⟩
+def Unit (Γ : Obj) : Ty Γ := ⟨OneF, .delay fun _ => One_fun _⟩
 /-- `0 : Type`. -/
-def emptyU (Γ : Obj) : Tm Γ (U Γ) := ⟨EmpF, Emp_fun _, Emp_intoU _⟩
+def emptyU (Γ : Obj) : Tm Γ (U Γ) := ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => Emp_intoU _⟩
 /-- `1 : Type`. -/
-def unitU (Γ : Obj) : Tm Γ (U Γ) := ⟨OneF, One_fun _, One_intoU _⟩
-def star (Γ : Obj) : Tm Γ (Unit Γ) := ⟨EmpF, Emp_fun _, star_into _⟩
+def unitU (Γ : Obj) : Tm Γ (U Γ) := ⟨OneF, .delay fun _ => One_fun _, .delay fun _ => One_intoU _⟩
+def star (Γ : Obj) : Tm Γ (Unit Γ) := ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => star_into _⟩
 /-- A term of `Type` is a type. -/
 def El (a : Tm Γ (U Γ)) : Ty Γ := ⟨a.fml, a.ex⟩
 def abort (C : Ty Γ) (t : Tm Γ (Empty Γ)) : Tm Γ C :=
-  ⟨BotF, abort_fun t.ex t.mem, abort_into t.ex t.mem⟩
+  ⟨BotF, .delay fun _ => abort_fun t.ex t.mem, .delay fun _ => abort_into t.ex t.mem⟩
 
 /-! Stability under reindexing. `El a` and `a` have the same formula, so `El(a)[σ] = El(a[σ])`
 holds by `FEq.refl`. -/
 
-def U_sub (σ : Hom Δ Γ) : FEq Δ.fml ((U Γ).sub σ).fml (U Δ).fml := const_sub _ σ.ex
-def Empty_sub (σ : Hom Δ Γ) : FEq Δ.fml ((Empty Γ).sub σ).fml (Empty Δ).fml := const_sub _ σ.ex
-def Unit_sub (σ : Hom Δ Γ) : FEq Δ.fml ((Unit Γ).sub σ).fml (Unit Δ).fml := const_sub _ σ.ex
-def emptyU_sub (σ : Hom Δ Γ) : FEq Δ.fml ((emptyU Γ).sub σ).fml (emptyU Δ).fml :=
+def U_sub (σ : Hom Δ Γ) : FEq Δ.fml ((U Γ).sub σ).fml (U Δ).fml := .delay fun _ => const_sub _ σ.ex
+def Empty_sub (σ : Hom Δ Γ) : FEq Δ.fml ((Empty Γ).sub σ).fml (Empty Δ).fml :=
+  .delay fun _ => const_sub _ σ.ex
+def Unit_sub (σ : Hom Δ Γ) : FEq Δ.fml ((Unit Γ).sub σ).fml (Unit Δ).fml :=
+  .delay fun _ => const_sub _ σ.ex
+def emptyU_sub (σ : Hom Δ Γ) : FEq Δ.fml ((emptyU Γ).sub σ).fml (emptyU Δ).fml := .delay fun _ =>
   const_sub _ σ.ex
-def unitU_sub (σ : Hom Δ Γ) : FEq Δ.fml ((unitU Γ).sub σ).fml (unitU Δ).fml := const_sub _ σ.ex
-def star_sub (σ : Hom Δ Γ) : FEq Δ.fml ((star Γ).sub σ).fml (star Δ).fml := const_sub _ σ.ex
+def unitU_sub (σ : Hom Δ Γ) : FEq Δ.fml ((unitU Γ).sub σ).fml (unitU Δ).fml :=
+  .delay fun _ => const_sub _ σ.ex
+def star_sub (σ : Hom Δ Γ) : FEq Δ.fml ((star Γ).sub σ).fml (star Δ).fml :=
+  .delay fun _ => const_sub _ σ.ex
 def abort_sub (C : Ty Γ) (t : Tm Γ (Empty Γ)) (σ : Hom Δ Γ) (t' : Tm Δ (Empty Δ)) :
-    FEq Δ.fml ((abort C t).sub σ).fml (abort (C.sub σ) t').fml := const_sub _ σ.ex
+    FEq Δ.fml ((abort C t).sub σ).fml (abort (C.sub σ) t').fml := .delay fun _ => const_sub _ σ.ex
 def El_sub (a : Tm Γ (U Γ)) (σ : Hom Δ Γ) : FEq Δ.fml ((El a).sub σ).fml (a.sub σ).fml :=
-  FEq.refl _ _
+  .delay fun _ => FEq.refl _ _
 end
 
 /-! ### The laws of reindexing, for types and terms -/
@@ -765,24 +774,26 @@ end
 section
 variable {Γ Δ Θ : Obj}
 
-def Ty.sub_id (A : Ty Γ) : FEq Γ.fml (A.sub (id Γ)).fml A.fml := comp_id _ _
+def Ty.sub_id (A : Ty Γ) : FEq Γ.fml (A.sub (id Γ)).fml A.fml := .delay fun _ => comp_id _ _
 def Ty.sub_comp (A : Ty Γ) (σ : Hom Δ Γ) (τ : Hom Θ Δ) :
-    FEq Θ.fml (A.sub (comp σ τ)).fml ((A.sub σ).sub τ).fml := assoc _ _ _ _
-def Tm.sub_id {A : Ty Γ} (t : Tm Γ A) : FEq Γ.fml (t.sub (id Γ)).fml t.fml := comp_id _ _
+    FEq Θ.fml (A.sub (comp σ τ)).fml ((A.sub σ).sub τ).fml := .delay fun _ => assoc _ _ _ _
+def Tm.sub_id {A : Ty Γ} (t : Tm Γ A) : FEq Γ.fml (t.sub (id Γ)).fml t.fml :=
+  .delay fun _ => comp_id _ _
 def Tm.sub_comp {A : Ty Γ} (t : Tm Γ A) (σ : Hom Δ Γ) (τ : Hom Θ Δ) :
-    FEq Θ.fml (t.sub (comp σ τ)).fml ((t.sub σ).sub τ).fml := assoc _ _ _ _
+    FEq Θ.fml (t.sub (comp σ τ)).fml ((t.sub σ).sub τ).fml := .delay fun _ => assoc _ _ _ _
 /-- `p ∘ ⟨σ, a⟩ = σ`. -/
 def EqH.p_pair {A : Ty Γ} (σ : Hom Δ Γ) (a : Tm Δ (A.sub σ)) : EqH (comp (p A) (pair σ a)) σ :=
-  CwF.p_pair a.ex
+  .delay fun _ => CwF.p_pair a.ex
 /-- `q[⟨σ, a⟩] = a`. -/
 def q_pair' {A : Ty Γ} (σ : Hom Δ Γ) (a : Tm Δ (A.sub σ)) :
-    FEq Δ.fml ((q A).sub (pair σ a)).fml a.fml := CwF.q_pair σ.ex
+    FEq Δ.fml ((q A).sub (pair σ a)).fml a.fml := .delay fun _ => CwF.q_pair σ.ex
 /-- `⟨p, q⟩ = id`. -/
-def EqH.pair_pq (A : Ty Γ) : EqH (pair (p A) (q A)) (id (ext Γ A)) := CwF.pair_pq Γ.ex A.ex
+def EqH.pair_pq (A : Ty Γ) : EqH (pair (p A) (q A)) (id (ext Γ A)) :=
+  .delay fun _ => CwF.pair_pq Γ.ex A.ex
 /-- `⟨σ, a⟩ ∘ τ = ⟨σ ∘ τ, a[τ]⟩`. -/
 def EqH.pair_comp {A : Ty Γ} (σ : Hom Δ Γ) (a : Tm Δ (A.sub σ)) (τ : Hom Θ Δ) :
     EqH (comp (pair σ a) τ) (pair (comp σ τ) ((a.sub τ).conv (FEq.symm (A.sub_comp σ τ)))) :=
-  CwF.pair_comp τ.ex
+  .delay fun _ => CwF.pair_comp τ.ex
 end
 
 /-! ### The instance
@@ -800,10 +811,10 @@ variable {Γ Δ : Obj}
 
 /-- Reindexing respects equality. -/
 def Ty.sub_congr {A A' : Ty Γ} {σ σ' : Hom Δ Γ} (eA : TyEq A A') (eσ : EqH σ σ') :
-    TyEq (A.sub σ) (A'.sub σ') :=
+    TyEq (A.sub σ) (A'.sub σ') := .delay fun _ =>
   FEq.trans (comp_congrL eA σ.mem) (comp_congrR _ eσ)
 def Tm.sub_congr {A : Ty Γ} {t s : Tm Γ A} {σ σ' : Hom Δ Γ} (e : TmEq t s) (eσ : EqH σ σ') :
-    TmEq (t.sub σ) (s.sub σ') :=
+    TmEq (t.sub σ) (s.sub σ') := .delay fun _ =>
   FEq.trans (comp_congrL e σ.mem) (comp_congrR _ eσ)
 end
 
@@ -815,8 +826,8 @@ def setsCat : ECat.{0, 0, 0} where
   id := Cat.id
   comp := Cat.comp
   refl _ := FEq.refl _ _
-  symm := FEq.symm
-  trans := FEq.trans
+  symm e := FEq.symm e
+  trans e e' := FEq.trans e e'
   id_comp := EqH.id_comp
   comp_id := EqH.comp_id
   assoc := EqH.assoc
@@ -829,11 +840,11 @@ def sets : ECwF.{0, 0, 0, 0, 0, 0} setsCat where
   Tm := Tm
   TmEq := TmEq
   tyRefl _ := FEq.refl _ _
-  tySymm := FEq.symm
-  tyTrans := FEq.trans
+  tySymm e := FEq.symm e
+  tyTrans e e' := FEq.trans e e'
   tmRefl _ := FEq.refl _ _
-  tmSymm := FEq.symm
-  tmTrans := FEq.trans
+  tmSymm e := FEq.symm e
+  tmTrans e e' := FEq.trans e e'
   subTy := Ty.sub
   subTm := Tm.sub
   conv e t := t.conv e

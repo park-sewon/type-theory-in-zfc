@@ -228,18 +228,20 @@ variable {Γ : Obj}
 def PropT (Γ : Obj) : Ty Γ := BoolT Γ
 def PropT.U (Γ : Obj) : Tm Γ (U Γ) := BoolT.U Γ
 /-- `PLift p : Type`. -/
-def PLift (p : Tm Γ (PropT Γ)) : Tm Γ (U Γ) := ⟨p.fml, p.ex, prop_intoU p.mem⟩
+def PLift (p : Tm Γ (PropT Γ)) : Tm Γ (U Γ) := ⟨p.fml, p.ex, .delay fun _ => prop_intoU p.mem⟩
 /-- `∀ x:A. P : Prop`. -/
 def All (A : Ty Γ) (P : Tm (ext Γ A) (PropT _)) : Tm Γ (PropT Γ) :=
-  ⟨allF A.fml P.fml, op_fun AllOp_op (lam_fun Γ.ex A.ex P.ex), all_intoProp _⟩
+  ⟨allF A.fml P.fml, .delay fun _ => op_fun AllOp_op (lam_fun Γ.ex A.ex P.ex),
+    .delay fun _ => all_intoProp _⟩
 /-- Introduction and elimination: `∅ : PLift (∀ x:A. P)` and `∅ : PLift P[⟨id, a⟩]`. -/
 def All.intro {A : Ty Γ} {P : Tm (ext Γ A) (PropT _)} (t : Tm (ext Γ A) (El (PLift P))) :
-    Tm Γ (El (PLift (All A P))) := ⟨EmpF, Emp_fun _, all_intro Γ.ex A.ex P.ex P.mem t.ex t.mem⟩
+    Tm Γ (El (PLift (All A P))) :=
+  ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => all_intro Γ.ex A.ex P.ex P.mem t.ex t.mem⟩
 def All.elim {A : Ty Γ} {P : Tm (ext Γ A) (PropT _)} (k : Tm Γ (El (PLift (All A P))))
     (a : Tm Γ A) : Tm Γ ((El (PLift P)).sub (inst a)) :=
-  ⟨EmpF, Emp_fun _, all_elim Γ.ex A.ex P.ex k.ex k.mem a.ex a.mem⟩
+  ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => all_elim Γ.ex A.ex P.ex k.ex k.mem a.ex a.mem⟩
 /-- **Proof irrelevance**. -/
-def PLift.irr {p : Tm Γ (PropT Γ)} (s t : Tm Γ (El (PLift p))) : TmEq s t :=
+def PLift.irr {p : Tm Γ (PropT Γ)} (s t : Tm Γ (El (PLift p))) : TmEq s t := .delay fun _ =>
   prop_irr p.mem s.ex s.mem t.ex t.mem
 end
 

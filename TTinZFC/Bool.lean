@@ -241,15 +241,19 @@ section
 variable {Γ : Obj}
 
 /-- `2`. -/
-def BoolT (Γ : Obj) : Ty Γ := ⟨BoolF, Bool_fun _⟩
+def BoolT (Γ : Obj) : Ty Γ := ⟨BoolF, .delay fun _ => Bool_fun _⟩
 /-- `2 : Type`, `tt : 2` and `ff : 2`. -/
-def BoolT.U (Γ : Obj) : Tm Γ (U Γ) := ⟨BoolF, Bool_fun _, Bool_intoU _⟩
-def BoolT.tt (Γ : Obj) : Tm Γ (BoolT Γ) := ⟨OneF, One_fun _, tt_into _⟩
-def BoolT.ff (Γ : Obj) : Tm Γ (BoolT Γ) := ⟨EmpF, Emp_fun _, ff_into _⟩
+def BoolT.U (Γ : Obj) : Tm Γ (U Γ) :=
+  ⟨BoolF, .delay fun _ => Bool_fun _, .delay fun _ => Bool_intoU _⟩
+def BoolT.tt (Γ : Obj) : Tm Γ (BoolT Γ) :=
+  ⟨OneF, .delay fun _ => One_fun _, .delay fun _ => tt_into _⟩
+def BoolT.ff (Γ : Obj) : Tm Γ (BoolT Γ) :=
+  ⟨EmpF, .delay fun _ => Emp_fun _, .delay fun _ => ff_into _⟩
 /-- `ite c t e : C[⟨id, c⟩]`. -/
 def BoolT.ite {C : Ty (ext Γ (BoolT Γ))} (c : Tm Γ (BoolT Γ)) (t : Tm Γ (C.sub (inst (BoolT.tt Γ))))
     (e : Tm Γ (C.sub (inst (BoolT.ff Γ)))) : Tm Γ (C.sub (inst c)) :=
-  ⟨IteF c.fml t.fml e.fml, ite_fun c.ex t.ex e.ex, ite_into c.mem t.mem e.mem⟩
+  ⟨IteF c.fml t.fml e.fml, .delay fun _ => ite_fun c.ex t.ex e.ex,
+    .delay fun _ => ite_into c.mem t.mem e.mem⟩
 end
 
 end TTinZFC.CwF

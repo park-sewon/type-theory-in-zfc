@@ -298,34 +298,37 @@ section
 variable {Γ Δ : Obj}
 
 /-- `Σ A B`. -/
-def Sig (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ := ⟨sigF A.fml B.fml, sig_fun Γ.ex A.ex B.ex⟩
+def Sig (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ :=
+  ⟨sigF A.fml B.fml, .delay fun _ => sig_fun Γ.ex A.ex B.ex⟩
 /-- `Σ A B : Type`, for `A : Type` and `B : Type` over `Γ.A`. -/
 def Sig.U (A : Tm Γ (U Γ)) (B : Tm (ext Γ (El A)) (U _)) : Tm Γ (U Γ) :=
-  ⟨sigF A.fml B.fml, sig_fun Γ.ex A.ex B.ex, sig_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
+  ⟨sigF A.fml B.fml, .delay fun _ => sig_fun Γ.ex A.ex B.ex,
+    .delay fun _ => sig_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
 /-- `⟨a, b⟩ : Σ A B`, for `a : A` and `b : B[⟨id, a⟩]`. -/
 def Sig.pair {A : Ty Γ} {B : Ty (ext Γ A)} (a : Tm Γ A) (b : Tm Γ (B.sub (inst a))) :
     Tm Γ (Sig A B) :=
-  ⟨pairF a.fml b.fml, pair_fun a.ex b.ex, pair_intoSig a.ex a.mem b.mem (Sig A B).ex⟩
+  ⟨pairF a.fml b.fml, .delay fun _ => pair_fun a.ex b.ex,
+    .delay fun _ => pair_intoSig a.ex a.mem b.mem (Sig A B).ex⟩
 /-- `fst p : A` and `snd p : B[⟨id, fst p⟩]`. -/
 def Sig.fst {A : Ty Γ} {B : Ty (ext Γ A)} (p : Tm Γ (Sig A B)) : Tm Γ A :=
-  ⟨compF pF p.fml, fst_fun p.ex p.mem, fst_into p.mem⟩
+  ⟨compF pF p.fml, .delay fun _ => fst_fun p.ex p.mem, .delay fun _ => fst_into p.mem⟩
 def Sig.snd {A : Ty Γ} {B : Ty (ext Γ A)} (p : Tm Γ (Sig A B)) : Tm Γ (B.sub (inst (Sig.fst p))) :=
-  ⟨compF qF p.fml, snd_fun p.ex p.mem, snd_into p.mem⟩
+  ⟨compF qF p.fml, .delay fun _ => snd_fun p.ex p.mem, .delay fun _ => snd_into p.mem⟩
 
 /-- **β** and **η**. -/
 def Sig.fstB {A : Ty Γ} {B : Ty (ext Γ A)} (a : Tm Γ A) (b : Tm Γ (B.sub (inst a))) :
-    TmEq (Sig.fst (Sig.pair a b)) a := p_pair b.ex
+    TmEq (Sig.fst (Sig.pair a b)) a := .delay fun _ => p_pair b.ex
 def Sig.sndB {A : Ty Γ} {B : Ty (ext Γ A)} (a : Tm Γ A) (b : Tm Γ (B.sub (inst a))) :
-    TmEq (Sig.snd (Sig.pair a b)) b := q_pair a.ex
+    TmEq (Sig.snd (Sig.pair a b)) b := .delay fun _ => q_pair a.ex
 def Sig.eta {A : Ty Γ} {B : Ty (ext Γ A)} (p : Tm Γ (Sig A B)) :
-    TmEq (Sig.pair (Sig.fst p) (Sig.snd p)) p := sig_eta p.ex p.mem
+    TmEq (Sig.pair (Sig.fst p) (Sig.snd p)) p := .delay fun _ => sig_eta p.ex p.mem
 
 /-- **Congruence** of `Σ`, and **stability under reindexing**: `(Σ A B)[σ] = Σ A[σ] B[σ↑]`. -/
 def Sig.congr {A A' : Ty Γ} (eA : TyEq A A') (B : Ty (ext Γ A)) (B' : Ty (ext Γ A'))
-    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (Sig A B) (Sig A' B') :=
+    (eB : FEq (ext Γ A).fml B.fml B'.fml) : TyEq (Sig A B) (Sig A' B') := .delay fun _ =>
   comp_congrR SigOp (lam_congr Γ.ex A.ex eA eB)
 def Sig.sub (A : Ty Γ) (B : Ty (ext Γ A)) (σ : Hom Δ Γ) :
-    TyEq ((Sig A B).sub σ) (Sig (A.sub σ) (B.sub (upH σ A))) :=
+    TyEq ((Sig A B).sub σ) (Sig (A.sub σ) (B.sub (upH σ A))) := .delay fun _ =>
   FEq.symm (op_sub SigOp (lam_sub σ.ex (FEq.refl _ _) (FEq.refl _ _)))
 end
 
