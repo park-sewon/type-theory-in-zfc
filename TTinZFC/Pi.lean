@@ -768,15 +768,13 @@ def pi_eta (hX : Def X) (hA : Fun X A) (hf : Fun X f) (hfm : IntoT X f (piF A B)
 
 /-! ### `Π` in the universe -/
 
-/-- **`Π A B : Type`** for `A : Type` and `B : Type` over `Γ.A`: `Π(γ)` is a set of functions from
-`A(γ) ∈ u` to `⋃_{z ∈ A(γ)} B(⟨γ, z⟩) ∈ u`, so it is in `u` (`guUnion`, `guFun`). -/
-def pi_intoU (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X A) B)
-    (hBU : IntoT (extF X A) B UF) : IntoT X (piF A B) UF := .lem "pi.intoU" (by
-  zintro u hu x hx S hS
-  zunfold UF InT
-  zexists u; zsplit
-  · zrfl
-  zobtain ⟨a, ha, hau⟩ := hA u hu x hx
+/-- For `A : Type` and `B : Type` over `Γ.A`: `A(γ) ∈ u`, and the values `B(⟨γ, z⟩)` for
+`z ∈ A(γ)` are subsets of a set `⋃_{z ∈ A(γ)} B(⟨γ, z⟩) ∈ u` (`guUnion`). -/
+def body_union (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X A) B)
+    (hBU : IntoT (extF X A) B UF) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ a,
+    {A}⟨x, a, u⟩ → a ∈ u ∧ ∃ w ∈ u, ∀ z ∈ a, ∀ c, Pair⟨c, x, z⟩ → ∀ b, {InT B}⟨c, b, u⟩ → b ∈ w) :=
+  .lem "body.union" (by
+  zintro u hu x hx a ha
   zhave haU : fml% a ∈ u
   · zhave k := hAU u hu x hx a ha
     zunfold InT UF at k
@@ -801,6 +799,32 @@ def pi_intoU (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X 
       · zexact hs
       · zexact hsu
   zobtain ⟨w, hwu, hw⟩ := guUnion (fml%[z, s] ∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s, u⟩) u hu a haU hF
+  zsplit
+  · zexact haU
+  zexists w; zsplit
+  · zexact hwu
+  zintro z hz c hc b hb
+  zunfold InT at hb
+  zobtain ⟨s, hs, hbs⟩ := hb
+  zapply hw b
+  zexists z; zsplit
+  · zexact hz
+  · zexists s; zsplit
+    · zexists c; zsplit
+      · zexact hc
+      · zexact hs
+    · zexact hbs)
+
+/-- **`Π A B : Type`** for `A : Type` and `B : Type` over `Γ.A`: `Π(γ)` is a set of functions from
+`A(γ) ∈ u` to `⋃_{z ∈ A(γ)} B(⟨γ, z⟩) ∈ u`, so it is in `u` (`guFun`). -/
+def pi_intoU (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X A) B)
+    (hBU : IntoT (extF X A) B UF) : IntoT X (piF A B) UF := .lem "pi.intoU" (by
+  zintro u hu x hx S hS
+  zunfold UF InT
+  zexists u; zsplit
+  · zrfl
+  zobtain ⟨a, ha, hau⟩ := hA u hu x hx
+  zobtain ⟨haU, w, hwu, hw⟩ := body_union hX hA hAU hB hBU u hu x hx a ha
   zapply guFun u hu a haU w hwu S
   zintro g hg
   zunfold piF at hS
@@ -816,16 +840,7 @@ def pi_intoU (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X 
   · zexact hfn
   · zintro z hz b hb
     zobtain ⟨c, hc, hbB⟩ := hv z hz b hb
-    zunfold InT at hbB
-    zobtain ⟨s, hs, hbs⟩ := hbB
-    zapply hw b
-    zexists z; zsplit
-    · zexact hz
-    · zexists s; zsplit
-      · zexists c; zsplit
-        · zexact hc
-        · zexact hs
-      · zexact hbs)
+    zexact hw z hz c hc b hbB)
 
 /-! ### `Π`, `λ` and `app` in the CwF -/
 

@@ -1,4 +1,4 @@
-import TTinZFC.Bool
+import TTinZFC.Sig
 import TTinZFC.TT
 /-!
 # The interpretation of the type theory in the category with families
@@ -45,6 +45,10 @@ def den : Raw → Fml
   | .pi A B => piF (den A) (den B)
   | .lam A t => lamF (den A) (den t)
   | .app f a => appF (den f) (den a)
+  | .sig A B => sigF (den A) (den B)
+  | .pair a b => pairF (den a) (den b)
+  | .fst p => compF pF (den p)
+  | .snd p => compF qF (den p)
   | .id _ a b => compF IdOp (pairF (den a) (den b))
   | .refl => EmpF
   | .abort _ => BotF
@@ -95,6 +99,11 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (renLemma P σ r hσ hr A)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
   | .app f a => app_sub hσ (renLemma P σ r hσ hr f) (renLemma P σ r hσ hr a)
+  | .sig A B => op_sub SigOp (lam_sub hσ (renLemma P σ r hσ hr A)
+      (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) B))
+  | .pair a b => pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr b)
+  | .fst p => op_sub pF (renLemma P σ r hσ hr p)
+  | .snd p => op_sub qF (renLemma P σ r hσ hr p)
   | .id _ a b => op_sub IdOp (pair_sub hσ (renLemma P σ r hσ hr a) (renLemma P σ r hσ hr b))
   | .ite c t e => ite_sub hσ (renLemma P σ r hσ hr c) (renLemma P σ r hσ hr t)
       (renLemma P σ r hσ hr e)
@@ -119,6 +128,11 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (subLemma P σ s hσ hs A)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
   | .app f a => app_sub hσ (subLemma P σ s hσ hs f) (subLemma P σ s hσ hs a)
+  | .sig A B => op_sub SigOp (lam_sub hσ (subLemma P σ s hσ hs A)
+      (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) B))
+  | .pair a b => pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs b)
+  | .fst p => op_sub pF (subLemma P σ s hσ hs p)
+  | .snd p => op_sub qF (subLemma P σ s hσ hs p)
   | .id _ a b => op_sub IdOp (pair_sub hσ (subLemma P σ s hσ hs a) (subLemma P σ s hσ hs b))
   | .ite c t e => ite_sub hσ (subLemma P σ s hσ hs c) (subLemma P σ s hσ hs t)
       (subLemma P σ s hσ hs e)
@@ -437,6 +451,57 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
     let e := pi_eta hX hA b.ex b.mem (weakLemma hX hA f)
     let e' := FEq.symm e
     ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
+  | _, _, .sig dA dB =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, TB⟩ := translate dB
+    ⟨hX, ⟨Sig TA.cty TB.over, rfl⟩⟩
+  | _, _, .sigU dA dB =>
+    let ⟨hX, _, a⟩ := translate dA
+    let ⟨_, _, b⟩ := translate dB
+    ⟨hX, ⟨U _, rfl⟩, ⟨⟨_, sig_fun hX a.ex b.ex, sig_intoU hX a.ex a.mem b.ex b.mem⟩, rfl⟩⟩
+  | _, _, .sigEq dA dB =>
+    let ⟨hX, TA, TA', eA⟩ := translate dA
+    let ⟨_, TB, TB', eB⟩ := translate dB
+    let eA := STy.eqv TA TA' eA
+    let eB := STy.eqv TB TB' eB
+    let T := Sig TA.cty TB.over
+    let e : FEq _ T.fml (sigF (den _) (den _)) := comp_congrR SigOp (lam_congr hX TA.ex eA eB)
+    ⟨hX, ⟨T, rfl⟩, .of T e, e⟩
+  | _, _, .pair (B := B) dB da db =>
+    let ⟨_, SB⟩ := translate dB
+    let ⟨hX, TA, a⟩ := translate da
+    let ⟨_, _, b⟩ := translate db
+    let e := instLemma ⟨a.ex, a.mem⟩ B
+    let T := Sig TA.cty SB.over
+    ⟨hX, ⟨T, rfl⟩, ⟨⟨_, pair_fun a.ex b.ex, pair_intoSig a.ex a.mem (b.mem.congrTy e) T.ex⟩, rfl⟩⟩
+  | _, _, .fst dA _ dp =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨hX, _, p⟩ := translate dp
+    ⟨hX, SA.canon, ⟨⟨_, fst_fun p.ex p.mem, fst_into p.mem⟩, rfl⟩⟩
+  | _, _, .snd (B := B) dA dB dp =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨_, SB⟩ := translate dB
+    let ⟨hX, _, p⟩ := translate dp
+    let TA : Ty (obj _ hX) := SA.over
+    let TB : Ty (ext _ TA) := SB.over
+    let f₀ : CwF.Tm _ TA := ⟨_, fst_fun p.ex p.mem, fst_into p.mem⟩
+    let e := instLemma ⟨f₀.ex, f₀.mem⟩ B
+    ⟨hX, .of (TB.sub (inst f₀)) (FEq.symm e),
+      ⟨⟨_, snd_fun p.ex p.mem, (snd_into p.mem).congrTy (FEq.symm e)⟩, rfl⟩⟩
+  | _, _, .fstB _ da db =>
+    let ⟨hX, T, a⟩ := translate da
+    let ⟨_, _, b⟩ := translate db
+    let e := p_pair (σ := den _) b.ex
+    ⟨hX, T.canon, ⟨⟨_, Fun.congr (FEq.symm e) a.ex, a.mem.congr (FEq.symm e)⟩, rfl⟩, a.canon T, e⟩
+  | _, _, .sndB _ da db =>
+    let ⟨_, _, a⟩ := translate da
+    let ⟨hX, T, b⟩ := translate db
+    let e := q_pair (a := den _) a.ex
+    ⟨hX, T.canon, ⟨⟨_, Fun.congr (FEq.symm e) b.ex, b.mem.congr (FEq.symm e)⟩, rfl⟩, b.canon T, e⟩
+  | _, _, .sigEta _ _ dp =>
+    let ⟨hX, T, p⟩ := translate dp
+    let e := sig_eta p.ex p.mem
+    ⟨hX, T.canon, ⟨⟨_, Fun.congr (FEq.symm e) p.ex, p.mem.congr (FEq.symm e)⟩, rfl⟩, p.canon T, e⟩
   | _, _, .id _ da db =>
     let ⟨hX, _, a⟩ := translate da
     let ⟨_, _, b⟩ := translate db

@@ -3,8 +3,9 @@ import TTinZFC.FOL
 # The type theory
 
 Raw terms, and one inductive family of derivations. Types are Russell style: `A : Type` is a type.
-Types: one universe `Type`, which contains `0`, `1`, `2` and `Id`, dependent products `Π` with β and η,
-the booleans `2` with `ite`, and identity types `Id` with equality reflection.
+Types: `0`, `1`, the booleans `2` with `ite`, dependent products `Π` and sums `Σ` with β and η,
+identity types `Id` with equality reflection, and one universe `Type`, which contains `0`, `1`, `2`
+and is closed under `Π`, `Σ` and `Id`.
 -/
 
 namespace TTinZFC
@@ -12,8 +13,9 @@ namespace TTinZFC
 inductive Tm where
   | var (i : Nat)
   | univ | empty | unit | bool
-  | pi (A B : Tm) | id (A a b : Tm)
+  | pi (A B : Tm) | sig (A B : Tm) | id (A a b : Tm)
   | lam (A t : Tm) | app (f a : Tm)
+  | pair (a b : Tm) | fst (p : Tm) | snd (p : Tm)
   | star | refl | abort (t : Tm)
   | tt | ff | ite (c t e : Tm)
   deriving DecidableEq, Repr
@@ -24,9 +26,11 @@ def ren : (Nat → Nat) → Tm → Tm
   | r, var i => var (r i)
   | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
   | r, pi A B => pi (ren r A) (ren (Fml.up r) B)
+  | r, sig A B => sig (ren r A) (ren (Fml.up r) B)
   | r, id A a b => id (ren r A) (ren r a) (ren r b)
   | r, lam A t => lam (ren r A) (ren (Fml.up r) t)
   | r, app f a => app (ren r f) (ren r a)
+  | r, pair a b => pair (ren r a) (ren r b) | r, fst p => fst (ren r p) | r, snd p => snd (ren r p)
   | _, star => star | _, refl => refl | r, abort t => abort (ren r t)
   | _, tt => tt | _, ff => ff | r, ite c t e => ite (ren r c) (ren r t) (ren r e)
 
@@ -39,9 +43,11 @@ def sub : (Nat → Tm) → Tm → Tm
   | s, var i => s i
   | _, univ => univ | _, empty => empty | _, unit => unit | _, bool => bool
   | s, pi A B => pi (sub s A) (sub (ups s) B)
+  | s, sig A B => sig (sub s A) (sub (ups s) B)
   | s, id A a b => id (sub s A) (sub s a) (sub s b)
   | s, lam A t => lam (sub s A) (sub (ups s) t)
   | s, app f a => app (sub s f) (sub s a)
+  | s, pair a b => pair (sub s a) (sub s b) | s, fst p => fst (sub s p) | s, snd p => snd (sub s p)
   | _, star => star | _, refl => refl | s, abort t => abort (sub s t)
   | _, tt => tt | _, ff => ff | s, ite c t e => ite (sub s c) (sub s t) (sub s e)
 
@@ -106,6 +112,23 @@ inductive Der : List Tm → J → Type where
       Der Γ (.eqtm (app (lam A t) a) (t.inst a) (B.inst a))
   | eta {Γ A B f} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm f (pi A B)) →
       Der Γ (.eqtm (lam A (app f.wk (var 0))) f (pi A B))
+  -- Σ
+  | sig {Γ A B} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.ty (sig A B))
+  | sigU {Γ A B} : Der Γ (.tm A univ) → Der (A :: Γ) (.tm B univ) → Der Γ (.tm (sig A B) univ)
+  | sigEq {Γ A A' B B'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqty B B') →
+      Der Γ (.eqty (sig A B) (sig A' B'))
+  | pair {Γ A B a b} : Der (A :: Γ) (.ty B) → Der Γ (.tm a A) → Der Γ (.tm b (B.inst a)) →
+      Der Γ (.tm (pair a b) (sig A B))
+  | fst {Γ A B p} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm p (sig A B)) →
+      Der Γ (.tm (fst p) A)
+  | snd {Γ A B p} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm p (sig A B)) →
+      Der Γ (.tm (snd p) (B.inst (fst p)))
+  | fstB {Γ A B a b} : Der (A :: Γ) (.ty B) → Der Γ (.tm a A) → Der Γ (.tm b (B.inst a)) →
+      Der Γ (.eqtm (fst (pair a b)) a A)
+  | sndB {Γ A B a b} : Der (A :: Γ) (.ty B) → Der Γ (.tm a A) → Der Γ (.tm b (B.inst a)) →
+      Der Γ (.eqtm (snd (pair a b)) b (B.inst a))
+  | sigEta {Γ A B p} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.tm p (sig A B)) →
+      Der Γ (.eqtm (pair (fst p) (snd p)) p (sig A B))
   -- Id
   | id {Γ A a b} : Der Γ (.ty A) → Der Γ (.tm a A) → Der Γ (.tm b A) → Der Γ (.ty (id A a b))
   | idU {Γ A a b} : Der Γ (.tm A univ) → Der Γ (.tm a A) → Der Γ (.tm b A) →

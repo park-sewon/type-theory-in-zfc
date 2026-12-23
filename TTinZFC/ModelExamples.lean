@@ -146,6 +146,51 @@ def dPiU : Der [.univ] (.tm (.pi (.var 0) (.var 1)) .univ) :=
 
 #eval report dPiU
 
+/-! ## `Σ` -/
+
+section
+open TTinZFC.Tm
+
+/-- `Σ x:A. B x`, in the context `[B : A → Type, A : Type]`. -/
+abbrev sigAB : Raw := sig (var 1) (app (var 1) (var 0))
+
+/-- (e) The first projection: `⊢ λA. λB. λp. fst p : Π A:Type. Π B:A → Type. (Σ x:A. B x) → A`. -/
+def dFst : Der [] (.tm (lam univ (lam (pi (var 0) univ) (lam sigAB (fst (var 0)))))
+    (pi univ (pi (pi (var 0) univ) (pi sigAB (var 2))))) :=
+  have u1 : Der [univ] (.ty univ) := .wk .univ .univ
+  have tyF : Der [univ] (.ty (pi (var 0) univ)) := .pi tyA1 (.wk tyA1 u1)
+  have tA2 : Der [pi (var 0) univ, univ] (.ty (var 1)) := .wk tyF tyA1
+  have tA3 : Der [var 1, pi (var 0) univ, univ] (.ty (var 2)) := .wk tA2 tA2
+  have u3 : Der [var 1, pi (var 0) univ, univ] (.ty univ) := .wk tA2 (.wk tyF u1)
+  have B3 : Der [var 1, pi (var 0) univ, univ] (.tm (var 1) (pi (var 2) univ)) :=
+    .wk tA2 (.var tyF)
+  have Bx : Der [var 1, pi (var 0) univ, univ] (.tm (app (var 1) (var 0)) univ) :=
+    .app tA3 (.wk tA3 u3) B3 (.var tA2)
+  have tyS : Der [pi (var 0) univ, univ] (.ty sigAB) := .sig tA2 (.el Bx)
+  -- the premises of `fst`, in the context `[p : Σ x:A. B x, B, A]`
+  have tA3' : Der [sigAB, pi (var 0) univ, univ] (.ty (var 2)) := .wk tyS tA2
+  have tA4 : Der [var 2, sigAB, pi (var 0) univ, univ] (.ty (var 3)) := .wk tA3' tA3'
+  have u4 : Der [var 2, sigAB, pi (var 0) univ, univ] (.ty univ) := .wk tA3' (.wk tyS (.wk tyF u1))
+  have B4 : Der [var 2, sigAB, pi (var 0) univ, univ] (.tm (var 2) (pi (var 3) univ)) :=
+    .wk tA3' (.wk tyS (.var tyF))
+  have Bx4 : Der [var 2, sigAB, pi (var 0) univ, univ] (.tm (app (var 2) (var 0)) univ) :=
+    .app tA4 (.wk tA4 u4) B4 (.var tA3')
+  .lam .univ (.lam tyF (.lam tyS (.fst tA3' (.el Bx4) (.var tyS))))
+end
+
+#eval report dFst
+
+/-- `⊢ snd ⟨⋆, ⋆⟩ ≡ ⋆ : 1`, and `⊢ ⟨fst p, snd p⟩ ≡ p : 1 × 1` for `p = ⟨⋆, ⋆⟩`. -/
+def dSndB : Der [] (.eqtm (.snd (.pair .star .star)) .star .unit) :=
+  .sndB (A := .unit) (.el (.wk (.el .unit) .unit)) .star .star
+def dSigEta : Der [] (.eqtm (.pair (.fst (.pair .star .star)) (.snd (.pair .star .star)))
+    (.pair .star .star) (.sig .unit .unit)) :=
+  .sigEta (.el .unit) (.el (.wk (.el .unit) .unit))
+    (.pair (.el (.wk (.el .unit) .unit)) .star .star)
+
+#eval report dSndB
+#eval report dSigEta
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))
