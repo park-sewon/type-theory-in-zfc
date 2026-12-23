@@ -1,4 +1,5 @@
 import TTinZFC.Cat
+import TTinZFC.Struct
 /-!
 # The category with families on the category of sets
 
@@ -711,5 +712,82 @@ def EqH.pair_comp {A : Ty Γ} (σ : Hom Δ Γ) (a : Tm Δ (A.sub σ)) (τ : Hom 
     EqH (comp (pair σ a) τ) (pair (comp σ τ) ((a.sub τ).conv (FEq.symm (A.sub_comp σ τ)))) :=
   CwF.pair_comp τ.ex
 end
+
+/-! ### The instance
+
+The category of sets and the category with families on it, as instances of the structures of
+`Struct.lean`. Equality of types and of terms is equality of formulas on `Γ` (`TyEq`, `TmEq`). -/
+
+/-- Equal types: their formulas have the same values on `Γ`. -/
+abbrev TyEq {Γ : Obj} (A B : Ty Γ) : Type := FEq Γ.fml A.fml B.fml
+/-- Equal terms: their formulas have the same values on `Γ`. -/
+abbrev TmEq {Γ : Obj} {A B : Ty Γ} (t : Tm Γ A) (s : Tm Γ B) : Type := FEq Γ.fml t.fml s.fml
+
+section
+variable {Γ Δ : Obj}
+
+/-- Reindexing respects equality. -/
+def Ty.sub_congr {A A' : Ty Γ} {σ σ' : Hom Δ Γ} (eA : TyEq A A') (eσ : EqH σ σ') :
+    TyEq (A.sub σ) (A'.sub σ') :=
+  FEq.trans (comp_congrL eA σ.mem) (comp_congrR _ eσ)
+def Tm.sub_congr {A : Ty Γ} {t s : Tm Γ A} {σ σ' : Hom Δ Γ} (e : TmEq t s) (eσ : EqH σ σ') :
+    TmEq (t.sub σ) (s.sub σ') :=
+  FEq.trans (comp_congrL e σ.mem) (comp_congrR _ eσ)
+end
+
+/-- The category of sets, an E-category. -/
+def setsCat : ECat.{0, 0, 0} where
+  Obj := Obj
+  Hom := Hom
+  Eq := EqH
+  id := Cat.id
+  comp := Cat.comp
+  refl _ := FEq.refl _ _
+  symm := FEq.symm
+  trans := FEq.trans
+  id_comp := EqH.id_comp
+  comp_id := EqH.comp_id
+  assoc := EqH.assoc
+  comp_congr := EqH.comp_congr
+
+/-- The category with families on the category of sets. -/
+def sets : ECwF.{0, 0, 0, 0, 0, 0} setsCat where
+  Ty := Ty
+  TyEq := TyEq
+  Tm := Tm
+  TmEq := TmEq
+  tyRefl _ := FEq.refl _ _
+  tySymm := FEq.symm
+  tyTrans := FEq.trans
+  tmRefl _ := FEq.refl _ _
+  tmSymm := FEq.symm
+  tmTrans := FEq.trans
+  subTy := Ty.sub
+  subTm := Tm.sub
+  conv e t := t.conv e
+  subTy_id := Ty.sub_id
+  subTy_comp := Ty.sub_comp
+  subTm_id := Tm.sub_id
+  subTm_comp := Tm.sub_comp
+  conv_refl _ _ := FEq.refl _ _
+  conv_trans _ _ _ := FEq.refl _ _
+  conv_congr _ := fun e => e
+  subTy_congr := Ty.sub_congr
+  subTm_congr := Tm.sub_congr
+  one := unit
+  bang := bang
+  bang_uniq := bang_uniq
+  ext := ext
+  p := p
+  q := q
+  pair := pair
+  p_pair := EqH.p_pair
+  q_pair := q_pair'
+  pair_pq := EqH.pair_pq
+  pair_comp := EqH.pair_comp
+  pair_congr := CwF.pair_congr
+
+example : sets.Ty = Ty := rfl
+example (Γ : Obj) (A B : Ty Γ) : sets.TyEq A B = FEq Γ.fml A.fml B.fml := rfl
 
 end TTinZFC.CwF

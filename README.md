@@ -57,9 +57,10 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Thm.lean` | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
 | `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
 | `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, and the image and the graph of a definable function |
+| `Struct.lean` | categories with families, abstractly (no ZFC): a category whose homs carry an equivalence (`ECat`), and a CwF over it (`ECwF`), with all laws and congruences up to the equivalences |
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
-| `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1` |
-| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate`, `proof`, the fragment `InFrag`, and `proof_check` |
+| `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1`; the instances `setsCat : ECat` and `sets : ECwF setsCat` |
+| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate` (into objects, types and terms of `sets`), `proof`, the fragment `InFrag`, and `proof_check` |
 | `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, and a derivation by `sub` and `wk`: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked |
 | `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |

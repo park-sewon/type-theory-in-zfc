@@ -7,8 +7,10 @@ Raw terms and contexts are interpreted by formulas, built from exactly the formu
 operations (`den`, `ctx`). Variable `i` is `snd(fst^i γ)`: `q` reindexed `i` times along `p`.
 Outside the fragment a term is interpreted by `⊥`.
 
-A derivation supplies the theorems that make these formulas a context, types and terms (`Sem`).
-`translate` computes them by recursion on the derivation, and `Sem.toThm` gives a ZFC theorem of
+The meaning of a derivation (`Sem`) is data of the category with families `CwF.sets`: an object
+with formula `⟦Γ⟧`, and types and terms of the CwF whose formulas are `⟦A⟧` and `⟦t⟧`.
+`translate` computes it by recursion on the derivation, with the operations of the CwF (`ext`,
+`p`, `q`, `pair`, reindexing, `conv`, `El`, `abort`, `⋆`), and `Sem.toThm` gives a ZFC theorem of
 the closed formula `judg Γ j`: for `Γ ⊢ t : A`, `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. ⟦t⟧(γ, y) ∧ y ∈ ⟦A⟧(γ)`.
 
 The fragment: the structural rules (`var`, `wk`, `sub`), the equality rules, `Type` (`univ`,
@@ -57,7 +59,7 @@ def liftZero (hσ : FunC P σ) : FEqC (upC P) qF (compF qF (upS σ)) :=
   FEq.symm (q_pair (comp_fun (p_funC P) (p_intoC P) hσ))
 
 /-- The variable `i + 1` under a binder: `v[σ][p] = v[p][σ↑]`. -/
-def liftTail (hσ : FunC P σ) (i : Nat) :
+def liftTail (i : Nat) :
     FEqC (upC P) (compF (compF (varF i) σ) pF) (compF (varF (i + 1)) (upS σ)) :=
   FEq.trans (FEq.symm (assoc _ _ _ _))
     (FEq.trans (FEq.symm (comp_congrR _ (p_pair (σ := compF σ pF) (q_funC P)))) (assoc _ _ _ _))
@@ -67,7 +69,7 @@ def liftRen {r : Nat → Nat} (hσ : FunC P σ)
     (hr : (i : Nat) → FEqC P (varF (r i)) (compF (varF i) σ)) :
     (i : Nat) → FEqC (upC P) (varF (Fml.up r i)) (compF (varF i) (upS σ))
   | 0 => liftZero hσ
-  | i + 1 => FEq.trans (comp_congrL (hr i) (p_intoC P)) (liftTail hσ i)
+  | i + 1 => FEq.trans (comp_congrL (hr i) (p_intoC P)) (liftTail i)
 end
 
 /-- Reindexing `⟦t⟧` along `σ` is `⟦t` renamed by `r⟧`, if it is so for the variables. -/
@@ -88,7 +90,7 @@ def liftSub {P σ : Fml} {s : Nat → Raw} (hσ : FunC P σ)
     (i : Nat) → FEqC (upC P) (den (TTinZFC.Tm.ups s i)) (compF (varF i) (upS σ))
   | 0 => liftZero hσ
   | i + 1 => FEq.trans (renLemma (upC P) pF Nat.succ (p_funC P) (fun _ => FEq.refl _ _) (s i))
-      (FEq.trans (comp_congrL (hs i) (p_intoC P)) (liftTail hσ i))
+      (FEq.trans (comp_congrL (hs i) (p_intoC P)) (liftTail i))
 
 /-- Reindexing `⟦t⟧` along `σ` is `⟦t[s]⟧`, if it is so for the variables. -/
 def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
@@ -121,10 +123,6 @@ def instF (a : Raw) : Fml := pairF idF (den a)
 def inst_fun (ha : IsTm (ctx Γ) (den a) (den A)) : Fun (ctx Γ) (instF a) :=
   pair_fun (id_fun _) ha.ex
 
-def inst_into (hX : Def (ctx Γ)) (hA : Fun (ctx Γ) (den A)) (ha : IsTm (ctx Γ) (den a) (den A)) :
-    Into (ctx Γ) (instF a) (ctx (A :: Γ)) :=
-  pair_into hX hA (id_fun _) (id_into _) (ha.mem.congrTy (FEq.symm (comp_id _ _)))
-
 /-- **The substitution lemma**: `⟦t[a]⟧ = ⟦t⟧[⟨id, a⟩]`. -/
 def instLemma (ha : IsTm (ctx Γ) (den a) (den A)) (t : Raw) :
     FEq (ctx Γ) (den (t.inst a)) (compF (den t) (instF a)) :=
@@ -134,128 +132,227 @@ def instLemma (ha : IsTm (ctx Γ) (den a) (den A)) (t : Raw) :
         (FEq.symm (comp_congrR (varF i) (p_pair ha.ex))) (assoc _ _ _ _))) t)
 end
 
-/-! ### The meaning of a judgement -/
+/-! ### The meaning of a judgement
 
-/-- The theorems that make the parts of a judgement types and terms over `X`. -/
-def SemF (X : Fml) : J → Type
-  | .ty A => Fun X (den A)
-  | .tm t A => Fun X (den A) × IsTm X (den t) (den A)
-  | .eqty A B => Fun X (den A) × Fun X (den B) × FEq X (den A) (den B)
-  | .eqtm t s A =>
-    Fun X (den A) × IsTm X (den t) (den A) × IsTm X (den s) (den A) × FEq X (den t) (den s)
+`Sem Γ j` consists of data of the category with families `CwF.sets`: the object `⟨⟦Γ⟧, hX⟩`, types
+of the CwF over it whose formulas are `⟦A⟧` (`STy`), terms of the CwF whose formulas are `⟦t⟧`
+(`STm`), and equalities `TyEq`, `TmEq` of the CwF between them. -/
 
-/-- The meaning of `Γ ⊢ j`: `⟦Γ⟧` is a context, and the parts of `j` are types and terms over it. -/
-abbrev Sem (Γ : List Raw) (j : J) : Type := Def (ctx Γ) × SemF (ctx Γ) j
+/-- A type of the CwF over `X` whose formula is `⟦A⟧`. -/
+structure STy (X : Obj) (A : Raw) where
+  ty : Ty X
+  fml : ty.fml = den A
+
+/-- A term of the CwF, of the type `T`, whose formula is `⟦t⟧`. -/
+structure STm {X : Obj} {A : Raw} (T : STy X A) (t : Raw) where
+  tm : CwF.Tm X T.ty
+  fml : tm.fml = den t
+
+/-- The parts of a judgement, over the object `X`. -/
+def SemF (X : Obj) : J → Type
+  | .ty A => STy X A
+  | .tm t A => (T : STy X A) × STm T t
+  | .eqty A B => (T : STy X A) × (T' : STy X B) × TyEq T.ty T'.ty
+  | .eqtm t s A => (T : STy X A) × (a : STm T t) × (b : STm T s) × TmEq a.tm b.tm
+
+/-- The object of the CwF with formula `⟦Γ⟧`. -/
+abbrev obj (Γ : List Raw) (hX : Def (ctx Γ)) : Obj := ⟨ctx Γ, hX⟩
+
+/-- The meaning of `Γ ⊢ j`: an object of the CwF with formula `⟦Γ⟧`, and the parts of `j` over it. -/
+abbrev Sem (Γ : List Raw) (j : J) : Type := (hX : Def (ctx Γ)) × SemF (obj Γ hX) j
+
+/-! The theorems of the parts, read along the equations of formulas. -/
 
 section
-variable {X Y σ A A' t t' φ φ' ψ ψ' : Fml} (hσ : Fun X σ) (hσm : Into X σ Y)
+variable {X : Obj} {A B t s : Raw}
 
-def reTy (e : FEq X A' (compF A σ)) (h : Fun Y A) : Fun X A' :=
-  Fun.congr (FEq.symm e) (comp_fun hσ hσm h)
+def STy.ex (T : STy X A) : Fun X.fml (den A) := match T with | ⟨⟨_, h⟩, rfl⟩ => h
+def STm.ex {T : STy X A} (a : STm T t) : Fun X.fml (den t) := match a with | ⟨⟨_, h, _⟩, rfl⟩ => h
+def STm.mem {T : STy X A} (a : STm T t) : IntoT X.fml (den t) (den A) :=
+  match T, a with | ⟨⟨_, _⟩, rfl⟩, ⟨⟨_, _, m⟩, rfl⟩ => m
+def STy.eqv (T : STy X A) (T' : STy X B) (e : TyEq T.ty T'.ty) : FEq X.fml (den A) (den B) :=
+  match T, T', e with | ⟨⟨_, _⟩, rfl⟩, ⟨⟨_, _⟩, rfl⟩, e => e
+def STm.eqv {T : STy X A} (a : STm T t) (b : STm T s) (e : TmEq a.tm b.tm) :
+    FEq X.fml (den t) (den s) :=
+  match a, b, e with | ⟨⟨_, _, _⟩, rfl⟩, ⟨⟨_, _, _⟩, rfl⟩, e => e
 
-def reTm (eA : FEq X A' (compF A σ)) (et : FEq X t' (compF t σ)) (h : IsTm Y t A) : IsTm X t' A' :=
-  ⟨Fun.congr (FEq.symm et) (comp_fun hσ hσm h.ex),
-    ((sub_intoT hσm h.mem).congr (FEq.symm et)).congrTy (FEq.symm eA)⟩
+/-- The type `T`, with the formula `⟦A⟧` itself. -/
+def STy.cty (T : STy X A) : Ty X := ⟨den A, T.ex⟩
+theorem STy.cty_eq (T : STy X A) : T.cty = T.ty := by
+  obtain ⟨⟨_, _⟩, e⟩ := T
+  dsimp only at e
+  subst e
+  rfl
 
-def reEq (e1 : FEq X φ' (compF φ σ)) (e2 : FEq X ψ' (compF ψ σ)) (h : FEq Y φ ψ) : FEq X φ' ψ' :=
+/-- The type with formula `⟦A⟧` that is equal to `T`. -/
+def STy.of (T : Ty X) (e : FEq X.fml T.fml (den A)) : STy X A := ⟨⟨den A, Fun.congr e T.ex⟩, rfl⟩
+/-- The term with formula `⟦t⟧` that is equal to `a`, converted along `T₀ = T`. -/
+def STm.of {T₀ : Ty X} {T : STy X A} (a : CwF.Tm X T₀) (eT : TyEq T₀ T.ty)
+    (e : FEq X.fml a.fml (den t)) : STm T t :=
+  ⟨⟨den t, Fun.congr e a.ex, (a.mem.congr e).congrTy eT⟩, rfl⟩
+/-- A term of an equal type. -/
+def STm.conv {T : STy X A} {T' : STy X B} (a : STm T t) (e : TyEq T.ty T'.ty) : STm T' t := ⟨a.tm.conv e, a.fml⟩
+/-- The term `a`, with the formula `⟦t⟧` itself. -/
+def STm.ctm {T : STy X A} (a : STm T t) : CwF.Tm X T.cty := ⟨den t, a.ex, a.mem⟩
+end
+
+/-! An object is given by its formula: the same type or term over `⟨φ, h⟩` and `⟨φ, h'⟩`. -/
+
+section
+variable {φ : Fml} {h h' : Def φ} {A t : Raw}
+
+def STy.canon (T : STy ⟨φ, h⟩ A) : STy ⟨φ, h'⟩ A := ⟨⟨den A, T.ex⟩, rfl⟩
+def STm.canon {T : STy ⟨φ, h⟩ A} (a : STm T t) (T' : STy ⟨φ, h'⟩ A) :
+    STm (T'.canon (h' := h')) t :=
+  ⟨⟨den t, a.ex, a.mem⟩, rfl⟩
+end
+
+/-! ### Reindexing -/
+
+/-- An equality, reindexed along `σ`. -/
+def reEq {X Y σ φ φ' ψ ψ' : Fml} (hσm : Into X σ Y) (e1 : FEq X φ' (compF φ σ))
+    (e2 : FEq X ψ' (compF ψ σ)) (h : FEq Y φ ψ) : FEq X φ' ψ' :=
   FEq.trans e1 (FEq.trans (comp_congrL h hσm) (FEq.symm e2))
 
-/-- Reindexing the meaning of a judgement along `σ`, for an operation `f` on raw terms that is
+section
+variable {X : Obj} {φ : Fml} {h h' : Def φ} (σ : Hom X ⟨φ, h⟩) {A A' t t' : Raw}
+
+/-- `T[σ]`, with the formula `⟦A'⟧`. -/
+def STy.sub (e : FEq X.fml (den A') (compF (den A) σ.fml)) (T : STy ⟨φ, h'⟩ A) : STy X A' :=
+  .of ((T.canon (h' := h)).ty.sub σ) (FEq.symm e)
+
+/-- `a[σ]`, with the formula `⟦t'⟧`. -/
+def STm.sub (eA : FEq X.fml (den A') (compF (den A) σ.fml))
+    (et : FEq X.fml (den t') (compF (den t) σ.fml)) (T : STy ⟨φ, h'⟩ A) (a : STm T t) :
+    STm (T.sub σ eA) t' :=
+  .of ((a.canon (T.canon (h' := h))).tm.sub σ) (FEq.symm eA) (FEq.symm et)
+
+/-- The parts of a judgement, reindexed along `σ`, for an operation `f` on raw terms that is
 reindexing along `σ`. -/
-def SemF.reindex (f : Raw → Raw) (hf : (t : Raw) → FEq X (den (f t)) (compF (den t) σ)) :
-    (j : J) → SemF Y j → SemF X (j.map f)
-  | .ty A, h => reTy hσ hσm (hf A) h
-  | .tm t A, (hA, ht) => (reTy hσ hσm (hf A) hA, reTm hσ hσm (hf A) (hf t) ht)
-  | .eqty A B, (hA, hB, e) => (reTy hσ hσm (hf A) hA, reTy hσ hσm (hf B) hB, reEq hσm (hf A) (hf B) e)
-  | .eqtm t s A, (hA, ht, hs, e) =>
-    (reTy hσ hσm (hf A) hA, reTm hσ hσm (hf A) (hf t) ht, reTm hσ hσm (hf A) (hf s) hs,
-      reEq hσm (hf t) (hf s) e)
+def SemF.reindex (f : Raw → Raw) (hf : (t : Raw) → FEq X.fml (den (f t)) (compF (den t) σ.fml)) :
+    (j : J) → SemF ⟨φ, h'⟩ j → SemF X (j.map f)
+  | .ty A, T => T.sub σ (hf A)
+  | .tm t A, ⟨T, a⟩ => ⟨T.sub σ (hf A), STm.sub σ (hf A) (hf t) T a⟩
+  | .eqty A B, ⟨T, T', e⟩ =>
+    let e := STy.eqv T T' e
+    ⟨T.sub σ (hf A), T'.sub σ (hf B), reEq σ.mem (hf A) (hf B) e⟩
+  | .eqtm t s A, ⟨T, a, b, e⟩ =>
+    let e := STm.eqv a b e
+    ⟨T.sub σ (hf A), STm.sub σ (hf A) (hf t) T a, STm.sub σ (hf A) (hf s) T b,
+      reEq σ.mem (hf t) (hf s) e⟩
 end
 
 /-! ### The translation -/
 
+section
+variable {Γ : List Raw} {hX : Def (ctx Γ)} {A a a' : Raw}
+
+/-- `⟨id, a⟩ : Γ → Γ.A`, a morphism of the CwF. Its formula is `instF a`. -/
+def instH (T : STy (obj Γ hX) A) (ha : IsTm (ctx Γ) (den a) (den A)) :
+    Hom (obj Γ hX) (ext (obj Γ hX) T.cty) :=
+  pair (Cat.id _) ((⟨den a, ha.ex, ha.mem⟩ : CwF.Tm (obj Γ hX) T.cty).conv (FEq.symm (Ty.sub_id _)))
+
 /-- `⟦B[a]⟧ = ⟦B[a']⟧` if `⟦a⟧ = ⟦a'⟧`. -/
-def instCongr {Γ : List Raw} {A a a' : Raw} (ha : IsTm (ctx Γ) (den a) (den A))
-    (ha' : IsTm (ctx Γ) (den a') (den A)) (e : FEq (ctx Γ) (den a) (den a')) (B : Raw) :
+def instCongr (ha : IsTm (ctx Γ) (den a) (den A)) (ha' : IsTm (ctx Γ) (den a') (den A))
+    (e : FEq (ctx Γ) (den a) (den a')) (B : Raw) :
     FEq (ctx Γ) (den (B.inst a)) (den (B.inst a')) :=
   FEq.trans (instLemma ha B) (FEq.trans (comp_congrR _ (pair_congr (FEq.refl _ _) e))
     (FEq.symm (instLemma ha' B)))
+end
 
-/-- **The translation of derivations.** It is `none` outside the fragment. -/
+/-- **The translation of derivations**, into the CwF. It is `none` outside the fragment. -/
 def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
   | _, _, .var (A := A) dA => do
-    let (hX, hA) ← translate dA
-    some (ext_def hX hA, reTy (p_fun hX hA) (p_into hX hA) (weakLemma hX hA A) hA,
-      ⟨q_fun hX hA, (q_into hX hA).congrTy (FEq.symm (weakLemma hX hA A))⟩)
+    let ⟨hX, T⟩ ← translate dA
+    let w := weakLemma hX T.ex A
+    some ⟨(ext _ T.cty).ex, .of (T.cty.sub (p T.cty)) (FEq.symm w),
+      ⟨(q T.cty).conv (FEq.symm w), rfl⟩⟩
   | _, _, .wk (j := j) dA dj => do
-    let (hX, hA) ← translate dA
-    let (_, sj) ← translate dj
-    some (ext_def hX hA, SemF.reindex (p_fun hX hA) (p_into hX hA) _ (weakLemma hX hA) j sj)
+    let ⟨hX, T⟩ ← translate dA
+    let ⟨_, sj⟩ ← translate dj
+    some ⟨(ext _ T.cty).ex, SemF.reindex (p T.cty) _ (weakLemma hX T.ex) j sj⟩
   | _, _, .sub (j := j) dj da => do
-    let (_, sj) ← translate dj
-    let (hX, hA, ha) ← translate da
-    some (hX, SemF.reindex (inst_fun ha) (inst_into hX hA ha) _ (instLemma ha) j sj)
+    let ⟨_, sj⟩ ← translate dj
+    let ⟨hX, T, a⟩ ← translate da
+    let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
+    some ⟨hX, SemF.reindex (instH T ha) _ (instLemma ha) j sj⟩
   | _, _, .rflTy dA => do
-    let (hX, hA) ← translate dA
-    some (hX, hA, hA, FEq.refl _ _)
+    let ⟨hX, T⟩ ← translate dA
+    some ⟨hX, T, T, FEq.refl _ _⟩
   | _, _, .symTy d => do
-    let (hX, hA, hB, e) ← translate d
-    some (hX, hB, hA, FEq.symm e)
+    let ⟨hX, T, T', e⟩ ← translate d
+    some ⟨hX, T', T, FEq.symm e⟩
   | _, _, .trTy d d' => do
-    let (hX, hA, _, e) ← translate d
-    let (_, _, hC, e') ← translate d'
-    some (hX, hA, hC, FEq.trans e e')
+    let ⟨hX, T, T₁, e⟩ ← translate d
+    let ⟨_, T₂, T', e'⟩ ← translate d'
+    let e := STy.eqv T T₁ e
+    let e' := STy.eqv T₂ T' e'
+    some ⟨hX, T.canon, T'.canon, FEq.trans e e'⟩
   | _, _, .rfl d => do
-    let (hX, hA, ht) ← translate d
-    some (hX, hA, ht, ht, FEq.refl _ _)
+    let ⟨hX, T, a⟩ ← translate d
+    some ⟨hX, T, a, a, FEq.refl _ _⟩
   | _, _, .sym d => do
-    let (hX, hA, ht, hs, e) ← translate d
-    some (hX, hA, hs, ht, FEq.symm e)
+    let ⟨hX, T, a, b, e⟩ ← translate d
+    some ⟨hX, T, b, a, FEq.symm e⟩
   | _, _, .tr d d' => do
-    let (hX, hA, ht, _, e) ← translate d
-    let (_, _, _, hr, e') ← translate d'
-    some (hX, hA, ht, hr, FEq.trans e e')
+    let ⟨hX, T, a, b, e⟩ ← translate d
+    let ⟨_, _, b', c, e'⟩ ← translate d'
+    let e := STm.eqv a b e
+    let e' := STm.eqv b' c e'
+    some ⟨hX, T.canon, a.canon T, c.canon T, FEq.trans e e'⟩
   | _, _, .conv d dAB => do
-    let (hX, _, ht) ← translate d
-    let (_, _, hB, e) ← translate dAB
-    some (hX, hB, ⟨ht.ex, ht.mem.congrTy e⟩)
+    let ⟨hX, T, a⟩ ← translate d
+    let ⟨_, T₁, T', e⟩ ← translate dAB
+    let e := STy.eqv T₁ T' e
+    some ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) e⟩
   | _, _, .convEq d dAB => do
-    let (hX, _, ht, hs, e) ← translate d
-    let (_, _, hB, eAB) ← translate dAB
-    some (hX, hB, ⟨ht.ex, ht.mem.congrTy eAB⟩, ⟨hs.ex, hs.mem.congrTy eAB⟩, e)
+    let ⟨hX, T, a, b, e⟩ ← translate d
+    let ⟨_, T₁, T', eAB⟩ ← translate dAB
+    let eAB := STy.eqv T₁ T' eAB
+    let e := STm.eqv a b e
+    some ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) eAB, (b.canon T).conv (T' := T'.canon) eAB,
+      e⟩
   | _, _, .congTy (B := B) dB da da' de => do
-    let (_, hB) ← translate dB
-    let (hX, hA, ha) ← translate da
-    let (_, _, ha') ← translate da'
-    let (_, _, _, _, e) ← translate de
-    some (hX, reTy (inst_fun ha) (inst_into hX hA ha) (instLemma ha B) hB,
-      reTy (inst_fun ha') (inst_into hX hA ha') (instLemma ha' B) hB, instCongr ha ha' e B)
+    let ⟨_, TB⟩ ← translate dB
+    let ⟨hX, T, a⟩ ← translate da
+    let ⟨_, _, a'⟩ ← translate da'
+    let ⟨_, _, e₁, e₂, e⟩ ← translate de
+    let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
+    let ha' : IsTm _ _ _ := ⟨a'.ex, a'.mem⟩
+    some ⟨hX, TB.sub (instH T ha) (instLemma ha B), TB.sub (instH T ha') (instLemma ha' B),
+      instCongr ha ha' (STm.eqv e₁ e₂ e) B⟩
   | _, _, .cong (B := B) (t := t) dt da da' de => do
-    let (_, hB, ht) ← translate dt
-    let (hX, hA, ha) ← translate da
-    let (_, _, ha') ← translate da'
-    let (_, _, _, _, e) ← translate de
-    let ht' := reTm (inst_fun ha') (inst_into hX hA ha') (instLemma ha' B) (instLemma ha' t) ht
-    some (hX, reTy (inst_fun ha) (inst_into hX hA ha) (instLemma ha B) hB,
-      reTm (inst_fun ha) (inst_into hX hA ha) (instLemma ha B) (instLemma ha t) ht,
-      ⟨ht'.ex, ht'.mem.congrTy (FEq.symm (instCongr ha ha' e B))⟩, instCongr ha ha' e t)
-  | _, _, .univ => some (unit.ex, U_fun _)
+    let ⟨_, TB, b⟩ ← translate dt
+    let ⟨hX, T, a⟩ ← translate da
+    let ⟨_, _, a'⟩ ← translate da'
+    let ⟨_, _, e₁, e₂, e⟩ ← translate de
+    let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
+    let ha' : IsTm _ _ _ := ⟨a'.ex, a'.mem⟩
+    let e := STm.eqv e₁ e₂ e
+    let σ := instH T ha
+    let σ' := instH T ha'
+    some ⟨hX, TB.sub σ (instLemma ha B), STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
+      (STm.sub σ' (instLemma ha' B) (instLemma ha' t) TB b).conv (T' := TB.sub σ (instLemma ha B))
+        (FEq.symm (instCongr ha ha' e B)),
+      instCongr ha ha' e t⟩
+  | _, _, .univ => some ⟨unit.ex, ⟨U _, rfl⟩⟩
   | _, _, .el d => do
-    let (hX, _, ha) ← translate d
-    some (hX, ha.ex)
+    let ⟨hX, _, a⟩ ← translate d
+    some ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩⟩
   | _, _, .elEq d => do
-    let (hX, _, ha, hb, e) ← translate d
-    some (hX, ha.ex, hb.ex, e)
-  | _, _, .empty => some (unit.ex, U_fun _, ⟨Emp_fun _, Emp_intoU _⟩)
+    let ⟨hX, _, a, b, e⟩ ← translate d
+    let e := STm.eqv a b e
+    some ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩, ⟨El ⟨_, b.ex, b.mem⟩, rfl⟩, e⟩
+  | _, _, .empty => some ⟨unit.ex, ⟨U _, rfl⟩, ⟨emptyU _, rfl⟩⟩
   | _, _, .abort dC dt => do
-    let (hX, hC) ← translate dC
-    let (_, _, ht) ← translate dt
-    some (hX, hC, ⟨abort_fun ht.ex ht.mem, abort_into ht.ex ht.mem⟩)
-  | _, _, .unit => some (unit.ex, U_fun _, ⟨One_fun _, One_intoU _⟩)
-  | _, _, .star => some (unit.ex, One_fun _, ⟨Emp_fun _, star_into _⟩)
+    let ⟨hX, TC⟩ ← translate dC
+    let ⟨_, _, t⟩ ← translate dt
+    some ⟨hX, TC, ⟨abort TC.ty ⟨_, t.ex, t.mem⟩, rfl⟩⟩
+  | _, _, .unit => some ⟨unit.ex, ⟨U _, rfl⟩, ⟨unitU _, rfl⟩⟩
+  | _, _, .star => some ⟨unit.ex, ⟨Unit _, rfl⟩, ⟨star _, rfl⟩⟩
   | _, _, .unitEta d => do
-    let (hX, hA, ht) ← translate d
-    some (hX, hA, ht, ⟨Emp_fun _, star_into _⟩, unit_eta ht.ex ht.mem)
+    let ⟨hX, T, a⟩ ← translate d
+    some ⟨hX, T.canon, a.canon T, ⟨⟨_, (star _).ex, (star _).mem⟩, rfl⟩, unit_eta a.ex a.mem⟩
   | _, _, _ => none
 
 /-! ### The theorem of a judgement -/
@@ -321,10 +418,10 @@ end
 
 /-- The ZFC theorem of a judgement, from its meaning. -/
 def Sem.toThm {Γ : List Raw} : {j : J} → Sem Γ j → Thm [] (judg Γ j)
-  | .ty _, (_, hA) => hA
-  | .tm _ _, (_, _, ht) => tmThm ht
-  | .eqty _ _, (_, hA, _, e) => eqtyThm hA e
-  | .eqtm _ _ _, (_, _, ht, _, e) => eqtmThm ht e
+  | .ty _, ⟨_, T⟩ => T.ex
+  | .tm _ _, ⟨_, _, a⟩ => tmThm ⟨a.ex, a.mem⟩
+  | .eqty _ _, ⟨_, T, T', e⟩ => eqtyThm T.ex (STy.eqv T T' e)
+  | .eqtm _ _ _, ⟨_, _, a, b, e⟩ => eqtmThm ⟨a.ex, a.mem⟩ (STm.eqv a b e)
 
 /-- **A derivation, translated into a ZFC proof** of the closed formula `judg Γ j`. -/
 def proof {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Thm [] (judg Γ j)) :=
