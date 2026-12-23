@@ -44,6 +44,24 @@ def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _,
 def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.pf.steps)
 #eval thmReport substLam
 
+/-! ### Printed proofs -/
+
+/-- `⟦t⟧`, printed as `y = ⟦t⟧(x)`. -/
+def named (t : Raw) (s : String) : Print.Tmpl := ⟨den t, 3, .defn 1 fun v => s!"⟦{s}⟧({v[0]!})"⟩
+def idLam : Raw := .lam .unit (.var 0)
+def abbrevs : List Print.Tmpl :=
+  [named (.app idLam .star) "(λx:1. x) ⋆", named idLam "λx:1. x", named (.pi .unit .unit) "Π x:1. 1"]
+
+/-- Print the summary of the proof of a derivation. -/
+def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
+  match proof d with
+  | some t => IO.println (Print.summary abbrevs t.pf)
+  | none => IO.println "outside the fragment"
+
+#eval summary dStar
+#eval summary dLam
+#eval summary dBeta
+
 #print axioms proof_check
 
 end TTinZFC.ModelExamples

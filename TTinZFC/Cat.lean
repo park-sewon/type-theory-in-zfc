@@ -65,20 +65,20 @@ def refl (P f : Fml) : FEqC P f f := by
   zintro u _ x _ y
   zsplit <;> (zintro k; zexact k)
 
-def symm (e : FEqC P f g) : FEqC P g f := by
+def symm (e : FEqC P f g) : FEqC P g f := .lem "eq.symm" (by
   zhave he := e
   zintro u hu x hx y
   zsplit
   · zintro k; zapply he u hu x hx y; zexact k
-  · zintro k; zapply he u hu x hx y; zexact k
+  · zintro k; zapply he u hu x hx y; zexact k)
 
-def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := by
+def trans (e : FEqC P f g) (e' : FEqC P g h) : FEqC P f h := .lem "eq.trans" (by
   zhave he := e
   zhave he' := e'
   zintro u hu x hx y
   zsplit
   · zintro k; zapply he' u hu x hx y; zapply he u hu x hx y; zexact k
-  · zintro k; zapply he u hu x hx y; zapply he' u hu x hx y; zexact k
+  · zintro k; zapply he u hu x hx y; zapply he' u hu x hx y; zexact k)
 end FEq
 
 /-- A function, by an equal formula. -/
