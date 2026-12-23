@@ -78,6 +78,52 @@ def piCodeStep (σ : C.Hom Y X) {a : M.Tm X (S.U X)} {b : M.Tm (M.ext X (S.El a)
         (TmH.trans (TmH.subComp b _ _) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))))
     (TmH.symm (S.pi_sub a b σ))
 
+/-- Σ along `σ`. -/
+def sigTyStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
+    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
+    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) :
+    M.TyEq (S.Sig A' B') (M.subTy (S.Sig A B) σ) :=
+  M.tyTrans (S.Sig_congr eA (codStep σ eA eB)) (M.tySymm (S.Sig_sub A B σ))
+
+/-- Pairs along `σ`. -/
+def pairStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
+    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
+    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) {a : M.Tm X A} {b : M.Tm X (M.subTy B (sec M a))}
+    {a' : M.Tm Y A'} {b' : M.Tm Y (M.subTy B' (sec M a'))} (ha : TmH M a' (M.subTm a σ))
+    (hb : TmH M b' (M.subTm b σ)) : TmH M (S.pair a' b') (M.subTm (S.pair a b) σ) :=
+  let eB' := codStep σ eA eB
+  let ha' : TmH M a' (M.conv eA a') := TmH.symm (TmH.conv eA a')
+  TmH.trans (S.pair_congr eA eB' ha' (TmH.symm (TmH.conv (appTyCongr eA eB' ha') b')))
+    (S.pair_sub σ (TmH.trans (TmH.conv _ _) ha) (TmH.trans (TmH.conv _ _) hb))
+
+/-- First projections along `σ`. -/
+def fstStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
+    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
+    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) {p : M.Tm X (S.Sig A B)} {p' : M.Tm Y (S.Sig A' B')}
+    (hp : TmH M p' (M.subTm p σ)) : TmH M (S.fst p') (M.subTm (S.fst p) σ) :=
+  TmH.trans (S.fst_congr eA (codStep σ eA eB) (TmH.convR (S.Sig_sub A B σ) hp))
+    (TmH.symm (S.fst_sub p σ))
+
+/-- Second projections along `σ`. -/
+def sndStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
+    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
+    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) {p : M.Tm X (S.Sig A B)} {p' : M.Tm Y (S.Sig A' B')}
+    (hp : TmH M p' (M.subTm p σ)) : TmH M (S.snd p') (M.subTm (S.snd p) σ) :=
+  TmH.trans (S.snd_congr eA (codStep σ eA eB) (TmH.convR (S.Sig_sub A B σ) hp))
+    (TmH.symm (S.snd_sub p σ))
+
+/-- The code `σ` along `σ`. -/
+def sigCodeStep (σ : C.Hom Y X) {a : M.Tm X (S.U X)} {b : M.Tm (M.ext X (S.El a)) (S.U _)}
+    {a' : M.Tm Y (S.U Y)} {b' : M.Tm (M.ext Y (S.El a')) (S.U _)} (ha : TmH M a' (M.subTm a σ))
+    (E : M.TyEq (S.El a') (M.subTy (S.El a) σ)) (hb : TmH M b' (M.subTm b (liftE σ E))) :
+    TmH M (S.sig a' b') (M.subTm (S.sig a b) σ) :=
+  let e := TmH.toEq (TmH.convR (S.U_sub σ) ha)
+  TmH.trans
+    (TmH.ofEq (S.sig_congr e (TmH.trans hb
+      (TmH.trans (TmH.subHom b (liftE_lift2 σ E (M.tySymm (S.El_sub a σ)) (S.El_congr e)))
+        (TmH.trans (TmH.subComp b _ _) (TmH.sub (TmH.symm (TmH.conv _ _)) _))))))
+    (TmH.symm (S.sig_sub a b σ))
+
 /-- `abort` along `σ`. -/
 def abortStep (σ : C.Hom Y X) {T : M.Ty X} {T' : M.Ty Y} (eT : M.TyEq T' (M.subTy T σ))
     {t : M.Tm X (S.Empty X)} {t' : M.Tm Y (S.Empty Y)} (ht : TmH M t' (M.subTm t σ)) :
@@ -274,10 +320,51 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
       let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
       ⟨⟨rA.1, ra.1, ea⟩, reflStep S σ rA.2 (TmH.convSub ea x.ea ra.2)⟩,
      fun x => x.elim)
+  | .sig A B, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let ra := (reindexK K A σ s ρ ρ' h).1 x.a
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (S.U_sub σ))
+      let ha := TmH.convSub ea x.ea ra.2
+      let E := elSub S σ ha
+      let rb := (reindexK K B _ _ _ _ (K.up h E)).1 x.b
+      let eb := M.tyTrans rb.2.1 (M.tyTrans (tySub x.eb _) (S.U_sub _))
+      ⟨⟨ra.1, ea, rb.1, eb⟩, sigCodeStep S σ ha E (TmH.convSub eb x.eb rb.2)⟩,
+     fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.a
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.b
+      ⟨.inl ⟨rA.1, rB.1⟩, sigTyStep S σ rA.2 rB.2⟩)
+  | .pair A B a b, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.B
+      let ra := (reindexK K a σ s ρ ρ' h).1 x.a
+      let rb := (reindexK K b σ s ρ ρ' h).1 x.b
+      let ea := M.tyTrans ra.2.1 (M.tyTrans (tySub x.ea σ) (M.tySymm rA.2))
+      let ha := TmH.convSub ea x.ea ra.2
+      let eb := M.tyTrans rb.2.1 (M.tyTrans (tySub x.eb σ) (secStepTy σ rA.2 rB.2 ha))
+      ⟨⟨rA.1, rB.1, ra.1, ea, rb.1, eb⟩, pairStep S σ rA.2 rB.2 ha (TmH.convSub eb x.eb rb.2)⟩,
+     fun x => x.elim)
+  | .fst A B p, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.B
+      let rp := (reindexK K p σ s ρ ρ' h).1 x.p
+      let ep := M.tyTrans rp.2.1 (M.tyTrans (tySub x.ep σ) (M.tySymm (sigTyStep S σ rA.2 rB.2)))
+      ⟨⟨rA.1, rB.1, rp.1, ep⟩, fstStep S σ rA.2 rB.2 (TmH.convSub ep x.ep rp.2)⟩,
+     fun x => x.elim)
+  | .snd A B p, _, _, σ, s, ρ, ρ', h =>
+    (fun x =>
+      let rA := RTy.full S σ (reindexK K A σ s ρ ρ' h).1 (reindexK K A σ s ρ ρ' h).2 x.A
+      let h' := K.up h rA.2
+      let rB := RTy.full S _ (reindexK K B _ _ _ _ h').1 (reindexK K B _ _ _ _ h').2 x.B
+      let rp := (reindexK K p σ s ρ ρ' h).1 x.p
+      let ep := M.tyTrans rp.2.1 (M.tyTrans (tySub x.ep σ) (M.tySymm (sigTyStep S σ rA.2 rB.2)))
+      ⟨⟨rA.1, rB.1, rp.1, ep⟩, sndStep S σ rA.2 rB.2 (TmH.convSub ep x.ep rp.2)⟩,
+     fun x => x.elim)
   | .prop, _, _, _, _, _, _, _
-  | .sig _ _, _, _, _, _, _, _, _
-  | .pair _ _ _ _, _, _, _, _, _, _, _ | .fst _ _ _, _, _, _, _, _, _, _
-  | .snd _ _ _, _, _, _, _, _, _, _
   | .plift _, _, _, _, _, _, _, _
   | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _
   | .allE _ _ _ _, _, _, _, _, _, _, _ | .exf _, _, _, _, _, _, _, _

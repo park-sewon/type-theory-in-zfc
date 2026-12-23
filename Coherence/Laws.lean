@@ -410,6 +410,11 @@ def cstSec {X : C.Obj} (T : M.Ty X) {D : M.Ty X} (a : M.Tm X D) :
     M.TyEq (M.subTy (M.subTy T (M.p D)) (sec M a)) T :=
   M.tyTrans (subSubHom T _ _ (sec_p a)) (M.subTy_id T)
 
+/-- `B = B[⟨p, q⟩]` along `A = A`. -/
+def extEqRefl {A : M.Ty X} (B : M.Ty (M.ext X A)) (e : M.TyEq A A) :
+    M.TyEq B (M.subTy B (extEq M e)) :=
+  M.tyTrans (M.tySymm (M.subTy_id B)) (tyHom B (C.symm (extEq_id e)))
+
 /-- `⟨id, a⟩ ∘ σ = σ.A ∘ ⟨id, a'⟩` for `a' = a[σ]`. -/
 def secStep (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
     {a : M.Tm X A} {a' : M.Tm Y A'} (ha : TmH M a' (M.subTm a σ)) :

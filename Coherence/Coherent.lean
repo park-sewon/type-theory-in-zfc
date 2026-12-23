@@ -43,6 +43,11 @@ def elPi {a : M.Tm Y (S.U Y)} {b : M.Tm (M.ext Y (S.El a)) (S.U _)} (e : M.TyEq 
     M.TyEq (S.El (M.conv e (S.pi a b))) (S.Pi (S.El a) (S.El b)) :=
   M.tyTrans (S.El_congr (TmH.toEq (TmH.conv e _))) (S.El_pi a b)
 
+/-- `El (σ a b) = Σ (El a) (El b)`, for a code converted to `U`. -/
+def elSig {a : M.Tm Y (S.U Y)} {b : M.Tm (M.ext Y (S.El a)) (S.U _)} (e : M.TyEq (S.U Y) (S.U Y)) :
+    M.TyEq (S.El (M.conv e (S.sig a b))) (S.Sig (S.El a) (S.El b)) :=
+  M.tyTrans (elConv S e) (S.El_sig a b)
+
 /-- `El (Id a x y) = Id x y`, for a code converted to `U`. -/
 def elId {a : M.Tm Y (S.U Y)} {x y : M.Tm Y (S.El a)} (e : M.TyEq (S.U Y) (S.U Y)) :
     M.TyEq (S.El (M.conv e (S.idU a x y))) (S.Id x y) :=
@@ -154,9 +159,43 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
     let c : CTm σ (ITm S (.refl A a) X ρ) (ITm S (.refl A a) Y ρ') := fun x y =>
       reflStep S σ ((coh A σ ρ ρ' R).2 x.A y.A) (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .sig A B, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.sig A B) X ρ) (ITm S (.sig A B) Y ρ') := fun x y =>
+      let ha := TmH.convSub y.ea x.ea ((coh A σ ρ ρ' R).1 x.a y.a)
+      let E := elSub S σ ha
+      sigCodeStep S σ ha E (TmH.convSub y.eb x.eb ((coh B _ _ _ (R.up E)).1 x.b y.b))
+    (c, CTy.full S σ c
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 x.a y.a
+        sigTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.b y.b))
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 x.a (.inr ⟨y.1.a, y.1.ea⟩)
+        M.tyTrans (elSig S y.2)
+          (sigTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.b (.inr ⟨y.1.b, y.1.eb⟩))))
+      (fun x y =>
+        let eA := (coh A σ ρ ρ' R).2 (.inr ⟨x.1.a, x.1.ea⟩) y.a
+        M.tyTrans (sigTyStep S σ eA ((coh B _ _ _ (R.up eA)).2 (.inr ⟨x.1.b, x.1.eb⟩) y.b))
+          (tySub (M.tySymm (elSig S x.2)) σ)))
+  | .pair A B a b, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.pair A B a b) X ρ) (ITm S (.pair A B a b) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      pairStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.B y.B)
+        (TmH.convSub y.ea x.ea ((coh a σ ρ ρ' R).1 x.a y.a))
+        (TmH.convSub y.eb x.eb ((coh b σ ρ ρ' R).1 x.b y.b))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .fst A B p, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.fst A B p) X ρ) (ITm S (.fst A B p) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      fstStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.B y.B)
+        (TmH.convSub y.ep x.ep ((coh p σ ρ ρ' R).1 x.p y.p))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .snd A B p, X, Y, σ, ρ, ρ', R =>
+    let c : CTm σ (ITm S (.snd A B p) X ρ) (ITm S (.snd A B p) Y ρ') := fun x y =>
+      let eA := (coh A σ ρ ρ' R).2 x.A y.A
+      sndStep S σ eA ((coh B _ _ _ (R.up eA)).2 x.B y.B)
+        (TmH.convSub y.ep x.ep ((coh p σ ρ ρ' R).1 x.p y.p))
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
   | .prop, _, _, σ, _, _, _
-  | .sig _ _, _, _, σ, _, _, _
-  | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
   | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
   | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
   | .sup _ _ _ _, _, _, σ, _, _, _ | .wrec _ _ _ _ _, _, _, σ, _, _, _ =>

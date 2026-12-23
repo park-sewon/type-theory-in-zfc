@@ -551,6 +551,155 @@ def uip {Γ A a b p} (rp : SoundG S Γ (.tm p (.id A a b))) :
     ⟨xp, ⟨yA, xa, ea⟩, yp, ep,
       TmH.trans (TmH.symm (TmH.conv (M.tyTrans ep ev) _)) (S.uip _)⟩)
 
+/-! ### Σ -/
+
+def sig {Γ A B} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B)) :
+    SoundG S Γ (.ty (.sig A B)) :=
+  (rA.1, fun c => let a := rA.2 c; .inl ⟨a, rB.2 ⟨c, a⟩⟩)
+
+def sigU {Γ A B} (rA : SoundG S Γ (.tm A .univ)) (rB : SoundG S (A :: Γ) (.tm B .univ)) :
+    SoundG S Γ (.tm (.sig A B) .univ) :=
+  (rA.1, fun c =>
+    let ⟨xa, ya, ea⟩ := rA.2 c
+    let eA := M.tyTrans ea (univTy S ya)
+    let ⟨xb, yb, eb⟩ := rB.2 ⟨c, .inr ⟨xa, eA⟩⟩
+    ⟨⟨xa, eA, xb, M.tyTrans eb (univTy S yb)⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def sigEq {Γ A A' B B'} (rA : SoundG S Γ (.eqty A A')) (rB : SoundG S (A :: Γ) (.eqty B B')) :
+    SoundG S Γ (.eqty (.sig A B) (.sig A' B')) :=
+  (rA.1, fun c =>
+    let ⟨a, a', eA⟩ := rA.2 c
+    let ⟨b, b'', eB⟩ := rB.2 ⟨c, a⟩
+    let rb := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 b''
+    ⟨.inl ⟨a, b⟩, .inl ⟨a', rb.1⟩, S.Sig_congr eA (M.tyTrans eB (swapTyEq eA rb.2))⟩)
+
+def pair {Γ A B a b} (rB : SoundG S (A :: Γ) (.ty B)) (ra : SoundG S Γ (.tm a A))
+    (rb : SoundG S Γ (.tm b (B.inst a))) : SoundG S Γ (.tm (.pair A B a b) (.sig A B)) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let yB := rB.2 ⟨c, ya⟩
+    let ⟨xb, yb, eb⟩ := rb.2 c
+    ⟨⟨ya, yB, xa, ea, xb, instTy S yB xa ea yb eb⟩, .inl ⟨ya, yB⟩, M.tyRefl _⟩)
+
+def pairEq {Γ A A' B B' a a' b b'} (rA : SoundG S Γ (.eqty A A'))
+    (rB : SoundG S (A :: Γ) (.eqty B B')) (ra : SoundG S Γ (.eqtm a a' A))
+    (rb : SoundG S Γ (.eqtm b b' (B.inst a))) :
+    SoundG S Γ (.eqtm (.pair A B a b) (.pair A' B' a' b') (.sig A B)) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨yB, yB'', eB⟩ := rB.2 ⟨c, yA⟩
+    let tB := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 yB''
+    let eBs := M.tyTrans eB (swapTyEq eA tB.2)
+    let ⟨xa, xa', za, ea, ha⟩ := ra.2 c
+    let ⟨xb, xb', zb, eb, hb⟩ := rb.2 c
+    let ea1 := M.tyTrans ea (cohTy S A yA za)
+    let ea2 := M.tyTrans (M.tySymm ha.1) (M.tyTrans ea1 eA)
+    let ha' := TmH.convL ea1 (TmH.convR ea2 ha)
+    let eb1 := instTy S yB xa ea1 zb eb
+    let eb2 := M.tyTrans (M.tySymm hb.1) (M.tyTrans eb1 (appTyCongr eA eBs ha'))
+    ⟨⟨yA, yB, xa, ea1, xb, eb1⟩, ⟨yA', tB.1, xa', ea2, xb', eb2⟩, .inl ⟨yA, yB⟩, M.tyRefl _,
+      S.pair_congr eA eBs ha' (TmH.convL eb1 (TmH.convR eb2 hb))⟩)
+
+def fst {Γ A B p} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B))
+    (rp : SoundG S Γ (.tm p (.sig A B))) : SoundG S Γ (.tm (.fst A B p) A) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let yB := rB.2 ⟨c, yA⟩
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    ⟨⟨yA, yB, xp, M.tyTrans ep (cohTy S (.sig A B) (.inl ⟨yA, yB⟩) yp)⟩, yA, M.tyRefl _⟩)
+
+def fstEq {Γ A A' B B' p p'} (rA : SoundG S Γ (.eqty A A')) (rB : SoundG S (A :: Γ) (.eqty B B'))
+    (rp : SoundG S Γ (.eqtm p p' (.sig A B))) :
+    SoundG S Γ (.eqtm (.fst A B p) (.fst A' B' p') A) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨yB, yB'', eB⟩ := rB.2 ⟨c, yA⟩
+    let rb := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 yB''
+    let eBs := M.tyTrans eB (swapTyEq eA rb.2)
+    let ⟨xp, xp', zp, ep, hp⟩ := rp.2 c
+    let ep1 := M.tyTrans ep (cohTy S (.sig A B) (.inl ⟨yA, yB⟩) zp)
+    let ep2 := M.tyTrans (M.tySymm hp.1) (M.tyTrans ep1 (S.Sig_congr eA eBs))
+    ⟨⟨yA, yB, xp, ep1⟩, ⟨yA', rb.1, xp', ep2⟩, yA, M.tyRefl _,
+      S.fst_congr eA eBs (TmH.convL ep1 (TmH.convR ep2 hp))⟩)
+
+/-- `B[fst p]`, for the interpretation of `fst A B p` that gives that of `snd A B p`. -/
+def sndTy {X : C.Obj} {ρ : Env M X} {A B p : Raw} (x : (ITm S (.snd A B p) X ρ).Carrier) :
+    (y : (ITy S (B.inst (.fst A B p)) X ρ).Carrier) ×
+      M.TyEq ((ITm S (.snd A B p) X ρ).ty x) ((ITy S (B.inst (.fst A B p)) X ρ).ty y) :=
+  let xf : (ITm S (.fst A B p) X ρ).Carrier := x
+  let r := (reindexing S _ _ (Interprets.single S xf (M.tyRefl _)) B).2 x.B
+  ⟨r.1, M.tyTrans (tyHom _ (secCongr (TmH.symm (TmH.conv _ _)))) (M.tySymm r.2)⟩
+
+def snd {Γ A B p} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B))
+    (rp : SoundG S Γ (.tm p (.sig A B))) : SoundG S Γ (.tm (.snd A B p) (B.inst (.fst A B p))) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let yB := rB.2 ⟨c, yA⟩
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    let x : (ITm S (.snd A B p) _ _).Carrier :=
+      ⟨yA, yB, xp, M.tyTrans ep (cohTy S (.sig A B) (.inl ⟨yA, yB⟩) yp)⟩
+    let y := sndTy S x
+    ⟨x, y.1, y.2⟩)
+
+def sndEq {Γ A A' B B' p p'} (rA : SoundG S Γ (.eqty A A')) (rB : SoundG S (A :: Γ) (.eqty B B'))
+    (rp : SoundG S Γ (.eqtm p p' (.sig A B))) :
+    SoundG S Γ (.eqtm (.snd A B p) (.snd A' B' p') (B.inst (.fst A B p))) :=
+  (rA.1, fun c =>
+    let ⟨yA, yA', eA⟩ := rA.2 c
+    let ⟨yB, yB'', eB⟩ := rB.2 ⟨c, yA⟩
+    let rb := (transport S (Respects.up (Respects.id (en S c)) (swapE eA)) B').2 yB''
+    let eBs := M.tyTrans eB (swapTyEq eA rb.2)
+    let ⟨xp, xp', zp, ep, hp⟩ := rp.2 c
+    let ep1 := M.tyTrans ep (cohTy S (.sig A B) (.inl ⟨yA, yB⟩) zp)
+    let ep2 := M.tyTrans (M.tySymm hp.1) (M.tyTrans ep1 (S.Sig_congr eA eBs))
+    let x : (ITm S (.snd A B p) _ _).Carrier := ⟨yA, yB, xp, ep1⟩
+    let y := sndTy S x
+    ⟨x, ⟨yA', rb.1, xp', ep2⟩, y.1, y.2,
+      S.snd_congr eA eBs (TmH.convL ep1 (TmH.convR ep2 hp))⟩)
+
+def fstB {Γ A B a b} (rB : SoundG S (A :: Γ) (.ty B)) (ra : SoundG S Γ (.tm a A))
+    (rb : SoundG S Γ (.tm b (B.inst a))) :
+    SoundG S Γ (.eqtm (.fst A B (.pair A B a b)) a A) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let yB := rB.2 ⟨c, ya⟩
+    let ⟨xb, yb, eb⟩ := rb.2 c
+    let xp : (ITm S (.pair A B a b) _ _).Carrier := ⟨ya, yB, xa, ea, xb, instTy S yB xa ea yb eb⟩
+    ⟨⟨ya, yB, xp, M.tyRefl _⟩, xa, ya, M.tyRefl _,
+      TmH.trans (S.fst_congr (M.tyRefl _) (extEqRefl _ _) (TmH.conv _ _))
+        (TmH.trans (TmH.ofEq (S.fstB _ _)) (TmH.conv ea _))⟩)
+
+def sndB {Γ A B a b} (rB : SoundG S (A :: Γ) (.ty B)) (ra : SoundG S Γ (.tm a A))
+    (rb : SoundG S Γ (.tm b (B.inst a))) :
+    SoundG S Γ (.eqtm (.snd A B (.pair A B a b)) b (B.inst a)) :=
+  (ra.1, fun c =>
+    let ⟨xa, ya, ea⟩ := ra.2 c
+    let yB := rB.2 ⟨c, ya⟩
+    let ⟨xb, yb, eb⟩ := rb.2 c
+    let eb' := instTy S yB xa ea yb eb
+    let xp : (ITm S (.pair A B a b) _ _).Carrier := ⟨ya, yB, xa, ea, xb, eb'⟩
+    let hf := TmH.trans (S.fst_congr (M.tyRefl _) (extEqRefl _ _) (TmH.conv _ _))
+      (TmH.ofEq (S.fstB (M.conv ea ((ITm S a _ _).tm xa)) _))
+    ⟨⟨ya, yB, xp, M.tyRefl _⟩, xb, yb,
+      M.tyTrans (tyHom _ (secCongr hf)) (M.tyTrans (M.tySymm eb') eb),
+      TmH.trans (S.snd_congr (M.tyRefl _) (extEqRefl _ _) (TmH.conv _ _))
+        (TmH.trans (S.sndB _ _) (TmH.conv eb' _))⟩)
+
+def sigEta {Γ A B p} (rA : SoundG S Γ (.ty A)) (rB : SoundG S (A :: Γ) (.ty B))
+    (rp : SoundG S Γ (.tm p (.sig A B))) :
+    SoundG S Γ (.eqtm (.pair A B (.fst A B p) (.snd A B p)) p (.sig A B)) :=
+  (rA.1, fun c =>
+    let yA := rA.2 c
+    let yB := rB.2 ⟨c, yA⟩
+    let ⟨xp, yp, ep⟩ := rp.2 c
+    let ep' := M.tyTrans ep (cohTy S (.sig A B) (.inl ⟨yA, yB⟩) yp)
+    let xq : (ITm S (.pair A B (.fst A B p) (.snd A B p)) _ _).Carrier :=
+      ⟨yA, yB, ⟨yA, yB, xp, ep'⟩, M.tyRefl _, ⟨yA, yB, xp, ep'⟩,
+        tyHom _ (secCongr (TmH.symm (TmH.conv _ _)))⟩
+    ⟨xq, xp, .inl ⟨yA, yB⟩, M.tyRefl _,
+      TmH.trans (S.pair_congr (M.tyRefl _) (extEqRefl _ _) (TmH.conv _ _) (TmH.conv _ _))
+        (TmH.trans (TmH.ofEq (S.sig_eta _)) (TmH.conv ep' _))⟩)
+
 end Sound
 
 end TTinZFC.Coherence

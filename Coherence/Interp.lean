@@ -79,9 +79,9 @@ def emptyTy (X : C.Obj) : TyFam M X where
 /-- All interpretations as a type: the direct ones, and `El` of those as a term. -/
 abbrev full {X : C.Obj} (I : TmFam M X × TyFam M X) : TyFam M X := I.2.sum (I.1.el S)
 
-/-- An interpretation of the code `π A B : U`: `A` as a term of `U`, and `B` as a term of `U` over
-`X.El A`. -/
-structure PiCode {X : C.Obj} (FA : TmFam M X)
+/-- An interpretation of a code `π A B`, `σ A B` or `W A B` in `U`: `A` as a term of `U`, and `B` as
+a term of `U` over `X.El A`. -/
+structure BindCode {X : C.Obj} (FA : TmFam M X)
     (FB : (a : FA.Carrier) → (ea : M.TyEq (FA.ty a) (S.U X)) →
       TmFam M (M.ext X (S.El (M.conv ea (FA.tm a))))) : Type w' where
   a : FA.Carrier
@@ -89,23 +89,28 @@ structure PiCode {X : C.Obj} (FA : TmFam M X)
   b : (FB a ea).Carrier
   eb : M.TyEq ((FB a ea).ty b) (S.U _)
 
-def piCodeFam {X : C.Obj} (FA : TmFam M X)
+/-- The codes of `U` with a binder, for one of `π`, `σ` and `W`. -/
+def bindCodeFam {X : C.Obj}
+    (k : (a : M.Tm X (S.U X)) → M.Tm (M.ext X (S.El a)) (S.U _) → M.Tm X (S.U X))
+    (FA : TmFam M X)
     (FB : (a : FA.Carrier) → (ea : M.TyEq (FA.ty a) (S.U X)) →
       TmFam M (M.ext X (S.El (M.conv ea (FA.tm a))))) : TmFam M X where
-  Carrier := PiCode S FA FB
+  Carrier := BindCode S FA FB
   ty _ := S.U X
-  tm c := S.pi (M.conv c.ea (FA.tm c.a)) (M.conv c.eb ((FB c.a c.ea).tm c.b))
+  tm c := k (M.conv c.ea (FA.tm c.a)) (M.conv c.eb ((FB c.a c.ea).tm c.b))
 
-/-- An interpretation of the type `Π A B`: `A` as a type, and `B` as a type over `X.A`. -/
-structure PiTy {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a))) :
+/-- An interpretation of a type `Π A B`, `Σ A B` or `W A B`: `A` as a type, and `B` as a type over
+`X.A`. -/
+structure BindTy {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a))) :
     Type w' where
   a : FA.Carrier
   b : (FB a).Carrier
 
-def piTyFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a))) :
-    TyFam M X where
-  Carrier := PiTy FA FB
-  ty c := S.Pi (FA.ty c.a) ((FB c.a).ty c.b)
+/-- The types with a binder, for one of `Π`, `Σ` and `W`. -/
+def bindTyFam {X : C.Obj} (K : (A : M.Ty X) → M.Ty (M.ext X A) → M.Ty X) (FA : TyFam M X)
+    (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a))) : TyFam M X where
+  Carrier := BindTy FA FB
+  ty c := K (FA.ty c.a) ((FB c.a).ty c.b)
 
 /-- An interpretation of `lam A B t`: `A` as a type, `B` as a type over `X.A`, `t` as a term over
 `X.A`, and an equality of the type of `t` with `B`. -/
@@ -219,15 +224,53 @@ def reflFam {X : C.Obj} (FA : TyFam M X) (Fa : TmFam M X) : TmFam M X where
   ty c := S.Id (M.conv c.ea (Fa.tm c.a)) (M.conv c.ea (Fa.tm c.a))
   tm c := S.refl (M.conv c.ea (Fa.tm c.a))
 
+/-- An interpretation of `pair A B a b`: `A` as a type, `B` as a type over `X.A`, and `a` and `b`
+with equalities of their types with `A` and `B[a]`. -/
+structure PairC {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fa Fb : TmFam M X) : Type w' where
+  A : FA.Carrier
+  B : (FB A).Carrier
+  a : Fa.Carrier
+  ea : M.TyEq (Fa.ty a) (FA.ty A)
+  b : Fb.Carrier
+  eb : M.TyEq (Fb.ty b) (M.subTy ((FB A).ty B) (sec M (M.conv ea (Fa.tm a))))
+
+def pairFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fa Fb : TmFam M X) : TmFam M X where
+  Carrier := PairC FA FB Fa Fb
+  ty c := S.Sig (FA.ty c.A) ((FB c.A).ty c.B)
+  tm c := S.pair (M.conv c.ea (Fa.tm c.a)) (M.conv c.eb (Fb.tm c.b))
+
+/-- An interpretation of `fst A B p` or `snd A B p`: `A` as a type, `B` as a type over `X.A`, and
+`p` with an equality of its type with `Σ A B`. -/
+structure ProjC {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fp : TmFam M X) : Type w' where
+  A : FA.Carrier
+  B : (FB A).Carrier
+  p : Fp.Carrier
+  ep : M.TyEq (Fp.ty p) (S.Sig (FA.ty A) ((FB A).ty B))
+
+def fstFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fp : TmFam M X) : TmFam M X where
+  Carrier := ProjC S FA FB Fp
+  ty c := FA.ty c.A
+  tm c := S.fst (M.conv c.ep (Fp.tm c.p))
+
+def sndFam {X : C.Obj} (FA : TyFam M X) (FB : (a : FA.Carrier) → TyFam M (M.ext X (FA.ty a)))
+    (Fp : TmFam M X) : TmFam M X where
+  Carrier := ProjC S FA FB Fp
+  ty c := M.subTy ((FB c.A).ty c.B) (sec M (S.fst (M.conv c.ep (Fp.tm c.p))))
+  tm c := S.snd (M.conv c.ep (Fp.tm c.p))
+
 /-- **The interpretations of a raw term** over `X` and `ρ`: as a term (first component), and its
 direct interpretations as a type (second component). Only `Type` and `Π A B` have direct ones. -/
 def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
   | .var i, X, ρ => (varFam ρ i, emptyTy X)
   | .univ, X, _ => (emptyFam X, ⟨PUnit, fun _ => S.U X⟩)
   | .pi A B, X, ρ =>
-    (piCodeFam S (interp A X ρ).1
+    (bindCodeFam S S.pi (interp A X ρ).1
       (fun a ea => (interp B _ (ρ.ext (S.El (M.conv ea ((interp A X ρ).1.tm a))))).1),
-     piTyFam S (full S (interp A X ρ))
+     bindTyFam S.Pi (full S (interp A X ρ))
       (fun a => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty a)))))
   | .lam A B t, X, ρ =>
     (lamFam S (full S (interp A X ρ))
@@ -251,8 +294,24 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
     (idCodeFam S (interp A X ρ).1 (interp a X ρ).1 (interp b X ρ).1,
      idTyFam S (full S (interp A X ρ)) (interp a X ρ).1 (interp b X ρ).1)
   | .refl A a, X, ρ => (reflFam S (full S (interp A X ρ)) (interp a X ρ).1, emptyTy X)
-  | .prop, X, _ | .sig _ _, X, _
-  | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
+  | .sig A B, X, ρ =>
+    (bindCodeFam S S.sig (interp A X ρ).1
+      (fun a ea => (interp B _ (ρ.ext (S.El (M.conv ea ((interp A X ρ).1.tm a))))).1),
+     bindTyFam S.Sig (full S (interp A X ρ))
+      (fun a => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty a)))))
+  | .pair A B a b, X, ρ =>
+    (pairFam S (full S (interp A X ρ))
+      (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA))))
+      (interp a X ρ).1 (interp b X ρ).1, emptyTy X)
+  | .fst A B p, X, ρ =>
+    (fstFam S (full S (interp A X ρ))
+      (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA)))) (interp p X ρ).1,
+     emptyTy X)
+  | .snd A B p, X, ρ =>
+    (sndFam S (full S (interp A X ρ))
+      (fun xA => full S (interp B _ (ρ.ext ((full S (interp A X ρ)).ty xA)))) (interp p X ρ).1,
+     emptyTy X)
+  | .prop, X, _
   | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
   | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)
