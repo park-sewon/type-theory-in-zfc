@@ -50,6 +50,12 @@ def emptyView {X : C.Obj} {ρ : Env M X} :
   | .inl _ => M.tyRefl _
   | .inr y => M.tyTrans (elConv S y.2) (S.El_empty X)
 
+/-- The interpretations of `1` as a type are `1`. -/
+def unitView {X : C.Obj} {ρ : Env M X} :
+    (y : (ITy S .unit X ρ).Carrier) → M.TyEq ((ITy S .unit X ρ).ty y) (S.Unit X)
+  | .inl _ => M.tyRefl _
+  | .inr y => M.tyTrans (elConv S y.2) (S.El_unit X)
+
 /-- The section of an interpretation of `a` interprets the substitution `a, 0, 1, …`. -/
 def Interprets.single {X : C.Obj} {ρ : Env M X} {a : Raw} (xa : (ITm S a X ρ).Carrier)
     {A : M.Ty X} (E : M.TyEq ((ITm S a X ρ).ty xa) A) :
@@ -352,6 +358,18 @@ def abortEq {Γ C C' t t'} (rC : SoundG S Γ (.eqty C C')) (rt : SoundG S Γ (.e
     let e2 := M.tyTrans (M.tySymm ht.1) e1
     ⟨⟨yC, xt, e1⟩, ⟨yC', xt', e2⟩, yC, M.tyRefl _,
       S.abort_congr eC (TmH.toEq (TmH.convL e1 (TmH.convR e2 ht)))⟩)
+
+/-! ### 1 -/
+
+def unit : SoundG S [] (.tm .unit .univ) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def star : SoundG S [] (.tm .star .unit) := (⟨⟩, fun _ => ⟨⟨⟩, .inl ⟨⟩, M.tyRefl _⟩)
+
+def unitEta {Γ t} (rt : SoundG S Γ (.tm t .unit)) : SoundG S Γ (.eqtm t .star .unit) :=
+  (rt.1, fun c =>
+    let ⟨xt, yt, et⟩ := rt.2 c
+    let e := M.tyTrans et (unitView S yt)
+    ⟨xt, ⟨⟩, yt, et, TmH.trans (TmH.symm (TmH.conv e _)) (TmH.ofEq (S.unit_eta _))⟩)
 
 end Sound
 

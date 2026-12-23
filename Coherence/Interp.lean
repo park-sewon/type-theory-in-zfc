@@ -182,9 +182,11 @@ def interp : Raw → (X : C.Obj) → Env M X → TmFam M X × TyFam M X
       (interp f X ρ).1 (interp a X ρ).1, emptyTy X)
   | .empty, X, _ => (cstTm (S.U X) (S.emptyU X), cstTy (S.Empty X))
   | .abort C t, X, ρ => (abortFam S (full S (interp C X ρ)) (interp t X ρ).1, emptyTy X)
-  | .prop, X, _ | .unit, X, _ | .bool, X, _ | .sig _ _, X, _
+  | .unit, X, _ => (cstTm (S.U X) (S.unitU X), cstTy (S.Unit X))
+  | .star, X, _ => (cstTm (S.Unit X) (S.star X), emptyTy X)
+  | .prop, X, _ | .bool, X, _ | .sig _ _, X, _
   | .id _ _ _, X, _ | .pair _ _ _ _, X, _ | .fst _ _ _, X, _ | .snd _ _ _, X, _
-  | .star, X, _ | .refl _ _, X, _ | .tt, X, _ | .ff, X, _
+  | .refl _ _, X, _ | .tt, X, _ | .ff, X, _
   | .ite _ _ _ _, X, _ | .plift _, X, _ | .all _ _, X, _ | .allI _ _ _, X, _
   | .allE _ _ _ _, X, _ | .exf _, X, _ | .W _ _, X, _ | .sup _ _ _ _, X, _
   | .wrec _ _ _ _ _, X, _ => (emptyFam X, emptyTy X)

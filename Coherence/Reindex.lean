@@ -85,6 +85,10 @@ def abortStep (σ : C.Hom Y X) {T : M.Ty X} {T' : M.Ty Y} (eT : M.TyEq T' (M.sub
   TmH.trans (S.abort_congr eT (TmH.toEq (TmH.convR (S.Empty_sub σ) ht)))
     (TmH.symm (S.abort_sub T t σ))
 
+/-- `⋆` along `σ`, by η. -/
+def starStep (σ : C.Hom Y X) : TmH M (S.star Y) (M.subTm (S.star X) σ) :=
+  TmH.symm (TmH.trans (TmH.symm (TmH.conv (S.Unit_sub σ) _)) (TmH.ofEq (S.unit_eta _)))
+
 /-- `El` along `σ`: an interpretation as a term of `U`, reindexed, decodes to the reindexed
 type. -/
 def elStep (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} (x : (F.el S).Carrier) (y : G.Carrier)
@@ -180,10 +184,13 @@ def reindexK (K : Kit S) : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → 
       let et := M.tyTrans rt.2.1 (M.tyTrans (tySub x.et σ) (S.Empty_sub σ))
       ⟨⟨rC.1, rt.1, et⟩, abortStep S σ rC.2 (TmH.convSub et x.et rt.2)⟩,
      fun x => x.elim)
-  | .prop, _, _, _, _, _, _, _ | .unit, _, _, _, _, _, _, _
+  | .unit, _, _, σ, _, _, _, _ =>
+    (fun _ => ⟨⟨⟩, TmH.symm (S.unitU_sub σ)⟩, fun _ => ⟨.inl ⟨⟩, M.tySymm (S.Unit_sub σ)⟩)
+  | .star, _, _, σ, _, _, _, _ => (fun _ => ⟨⟨⟩, starStep S σ⟩, fun x => x.elim)
+  | .prop, _, _, _, _, _, _, _
   | .bool, _, _, _, _, _, _, _ | .sig _ _, _, _, _, _, _, _, _ | .id _ _ _, _, _, _, _, _, _, _
   | .pair _ _ _ _, _, _, _, _, _, _, _ | .fst _ _ _, _, _, _, _, _, _, _
-  | .snd _ _ _, _, _, _, _, _, _, _ | .star, _, _, _, _, _, _, _ | .refl _ _, _, _, _, _, _, _, _
+  | .snd _ _ _, _, _, _, _, _, _, _ | .refl _ _, _, _, _, _, _, _, _
   | .tt, _, _, _, _, _, _, _ | .ff, _, _, _, _, _, _, _
   | .ite _ _ _ _, _, _, _, _, _, _, _ | .plift _, _, _, _, _, _, _, _
   | .all _ _, _, _, _, _, _, _, _ | .allI _ _ _, _, _, _, _, _, _, _

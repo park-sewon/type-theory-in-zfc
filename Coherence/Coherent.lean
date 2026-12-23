@@ -103,10 +103,15 @@ def coh : (t : Raw) → {X Y : C.Obj} → (σ : C.Hom Y X) → (ρ : Env M X) �
       abortStep S σ ((coh C σ ρ ρ' R).2 x.C y.C)
         (TmH.convSub y.et x.et ((coh t σ ρ ρ' R).1 x.t y.t))
     (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
-  | .prop, _, _, σ, _, _, _ | .unit, _, _, σ, _, _, _
+  | .unit, X, Y, σ, _, _, _ =>
+    cohCode S σ (S.Unit_sub σ) (S.unitU_sub σ) (S.El_unit X) (S.El_unit Y)
+  | .star, X, Y, σ, ρ, ρ', _ =>
+    let c : CTm σ (ITm S .star X ρ) (ITm S .star Y ρ') := fun _ _ => starStep S σ
+    (c, CTy.full S σ c (fun x => x.elim) (fun x => x.elim) (fun _ y => y.elim))
+  | .prop, _, _, σ, _, _, _
   | .bool, _, _, σ, _, _, _ | .sig _ _, _, _, σ, _, _, _ | .id _ _ _, _, _, σ, _, _, _
   | .pair _ _ _ _, _, _, σ, _, _, _ | .fst _ _ _, _, _, σ, _, _, _ | .snd _ _ _, _, _, σ, _, _, _
-  | .star, _, _, σ, _, _, _ | .refl _ _, _, _, σ, _, _, _
+  | .refl _ _, _, _, σ, _, _, _
   | .tt, _, _, σ, _, _, _ | .ff, _, _, σ, _, _, _ | .ite _ _ _ _, _, _, σ, _, _, _
   | .plift _, _, _, σ, _, _, _ | .all _ _, _, _, σ, _, _, _ | .allI _ _ _, _, _, σ, _, _, _
   | .allE _ _ _ _, _, _, σ, _, _, _ | .exf _, _, _, σ, _, _, _ | .W _ _, _, _, σ, _, _, _
