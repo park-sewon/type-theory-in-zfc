@@ -91,14 +91,16 @@ route, `tr` and `stmt`); for the checker, `inferL` and `check_sound`.
 
 `Print.summary` prints a proof as the lemmas it uses, by name and statement (with the lemmas each of
 them uses in turn), and then the main proof; `Print.full` prints every lemma with its proof.
-`ModelExamples.lean` prints `⊢ ⋆ : 1`, `⊢ λx:1. x : Π x:1. 1` and `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` and
-checks them:
+`Print.readable` prints chosen lemmas with their proofs, and collapses each chain of `∀E`, `→E`,
+`∧E`, `∧I`, `↔E`, `∃I` and `=E` into one line, `[by L from 3, 5]`: the lemmas `L` and the lines that
+the chain uses. `ModelExamples.lean` prints `⊢ ⋆ : 1`, `⊢ λx:1. x : Π x:1. 1` and
+`⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` and checks them:
 
 | Derivation | ZFC proof steps | lemmas | main proof (lines) | full expansion (lines) |
 |---|---|---|---|---|
 | `⊢ ⋆ : 1` | 196 | 9 | 27 | 199 |
-| `⊢ λx:1. x : Π x:1. 1` | 2866 | 52 | 27 | 2350 |
-| `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` | 3852 | 70 | 48 | 3097 |
+| `⊢ λx:1. x : Π x:1. 1` | 2932 | 58 | 27 | 2448 |
+| `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` | 3918 | 76 | 48 | 3195 |
 
 Abbreviations. Variables are `x0, x1, …`; in `judg`, `x0` is the universe `U` and `x1` is `γ`.
 - `x = ∅`, `x = {∅}`, `x = {a, b}`, `c = ⟨a, b⟩`, `y = π₁(c)`, `y = π₂(c)` stand for the formulas
@@ -157,44 +159,68 @@ name of a lemma, or `assume`; `fix x` opens a `∀I`, `fix x with D` an `∃E`.
     26     (GU(x0) → (∀x1. (x1 ∈ {∅} → ∅ uniquely ∈ {∅})))    [→I 2–25]
     27   (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ∅ uniquely ∈ {∅}))))    [∀I 1–26]
 
-`⊢ λx:1. x : Π x:1. 1`:
+`⊢ λx:1. x : Π x:1. 1`, readable, with the lemmas `lam.fun` and `lam.into` and their proofs. In the
+readable mode, `fix x, assume D` opens `∀I` and `→I` together, and `fix x with D  [∃E k]` opens an
+`∃E` whose conclusion is the last line of the block. `lam.fun`: the value of `1` is `{∅}` (2), the
+graph of `x ↦ π₂(⟨γ, x⟩)` on it exists (4), and it is `⟦λx:1. x⟧(γ)` (6), the only one (10).
+`lam.into`: `⟦Π x:1. 1⟧(γ)` is the set of functions on `{∅}` with values in `{∅}` (5); the graph is a
+function on `{∅}` (6), its values are in `{∅}` (12), so it is in that set (13). A lemma used inside
+a proof can have free variables, those of the place where it is used: in `graph`, `x1` is `γ`.
 
     abbreviations
       v1 = ⟦λx:1. x⟧(v0)  :≡  v1 = {x3 | (∃x4. (x4 ∈ {∅} ∧ x3 = ⟨x4, π₂(⟨v0, x4⟩)⟩))}
       v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))}))
+      v0 ∈ ⟦x:1⟧  :≡  v0 ∈ {x3 | (∃x4. (x4 ∈ {∅} ∧ (∃x5. (x5 ∈ {∅} ∧ x3 = ⟨x4, x5⟩))))}
 
-    lemmas
-      lam.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))    (uses unit.fun, pair.ex, ext.mem, q.fun, pair.uniq, graph, set.uniq)
-      lam.into : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))    (uses lam.ap, pi.fun, ext.mem, pair.ex, q.fun, pair.uniq, intoT.congrTy)
+    lemmas used
+      unit.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = {∅})))))
+      graph : (∀x2. ((∀x3∈x2. (∃!x4. x4 = π₂(⟨x1, x3⟩))) → (∃x3. x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)})))
+      body.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = {∅} → (∀x3∈x2. (∃!x4. x4 = π₂(⟨x1, x3⟩)))))))))
+      lam.graph : (∀x0. (∀x1. (∀x2. ((∀x3. (x3 ∈ {∅} ↔ x3 ∈ x2)) → (∀x3. (x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)} → x3 = ⟦λx:1. x⟧(x1)))))))
+      val.mem : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = {∅} → (∀x3. (x3 ∈ {∅} ↔ x3 ∈ x2))))))))
+      set.uniq : (∀x2. (∀x3. (x2 = ⟦λx:1. x⟧(x1) → (x3 = ⟦λx:1. x⟧(x1) → x2 = x3))))
+      pi.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦Π x:1. 1⟧(x1))))))
+      lam.fn : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → (∀x3. (x3 = {∅} → x2 fun on x3))))))))
+      lam.ap : (∀x0. (∀x1. (∀x2. (x2 = ⟦λx:1. x⟧(x1) → (∀x3. (∀x4. (⟨x3, x4⟩ ∈ x2 ↔ (x3 ∈ {∅} ∧ x4 = π₂(⟨x1, x3⟩)))))))))
+      intoT.congrTy : (∀x0. (GU(x0) → (∀x1. (x1 ∈ ⟦x:1⟧ → (∀x2. (x2 = π₂(x1) → x2 ∈ {∅}))))))
+      ext.pair : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 ∈ {∅} → (∀x3. (x3 = ⟨x1, x2⟩ → x3 ∈ ⟦x:1⟧))))))))
+
+    lemma lam.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))
+     1   fix x0, x1, assume GU(x0), x1 ∈ {∅}
+     2   (∃!x2. x2 = {∅})    [by unit.fun from 1]
+     3     fix x2 with (x2 = {∅} ∧ (∀x3. (x3 = {∅} → x3 = x2)))    [∃E 2]
+     4     (∃x3. x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)})    [by graph, body.fun from 1, 3]
+     5       fix x3 with x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)}    [∃E 4]
+     6       x3 = ⟦λx:1. x⟧(x1)    [by lam.graph, val.mem from 1, 3, 5]
+     7         fix x4, assume x4 = ⟦λx:1. x⟧(x1)
+     8         x4 = x3    [by set.uniq from 6, 7]
+     9       (∀x4. (x4 = ⟦λx:1. x⟧(x1) → x4 = x3))    [∀I, →I 7–8]
+    10       (∃!x4. x4 = ⟦λx:1. x⟧(x1))    [from 6, 9]
+    11 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))    [∀I, →I 1–10]
+
+    lemma lam.into : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))
+     1   fix x0, x1, x2, assume GU(x0), x1 ∈ {∅}, x2 = ⟦λx:1. x⟧(x1)
+     2   (∃!x3. x3 = ⟦Π x:1. 1⟧(x1))    [by pi.fun from 1]
+     3     fix x3 with (x3 = ⟦Π x:1. 1⟧(x1) ∧ (∀x4. (x4 = ⟦Π x:1. 1⟧(x1) → x4 = x3)))    [∃E 2]
+     4     x3 = ⟦Π x:1. 1⟧(x1)    [from 3]
+     5       fix x4 with (x4 = {∅} ∧ x3 = {x5 | (x5 fun on x4 ∧ (∀x6∈x4. (∀x7. (⟨x6, x7⟩ ∈ x5 → (∃x8. (x8 = ⟨x1, x6⟩ ∧ x7 ∈ {∅}))))))})    [∃E 4]
+     6       x2 fun on x4    [by lam.fn from 1, 5]
+     7         fix x5, x6, assume x5 ∈ x4, ⟨x5, x6⟩ ∈ x2
+     8         (x5 ∈ {∅} ∧ x6 = π₂(⟨x1, x5⟩))    [by lam.ap from 1, 7]
+     9         x6 = π₂(⟨x1, x5⟩)    [from 8]
+    10           fix x7 with (x7 = ⟨x1, x5⟩ ∧ x6 = π₂(x7))    [∃E 9]
+    11           (∃x8. (x8 = ⟨x1, x5⟩ ∧ x6 ∈ {∅}))    [by intoT.congrTy, ext.pair from 1, 8, 10]
+    12       (∀x5∈x4. (∀x6. (⟨x5, x6⟩ ∈ x2 → (∃x7. (x7 = ⟨x1, x5⟩ ∧ x6 ∈ {∅})))))    [∀I, →I 7–11]
+    13       x2 ∈ x3    [from 5, 6, 12]
+    14     x2 ∈ ⟦Π x:1. 1⟧(x1)    [from 3, 13]
+    15 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))    [∀I, →I 1–14]
 
     proof
-     1     fix x0
-     2       GU(x0)    [assume]
-     3         fix x1
-     4           x1 ∈ {∅}    [assume]
-     5           (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))    [lam.fun]
-     6           (GU(x0) → (∀x2. (x2 ∈ {∅} → (∃!x3. x3 = ⟦λx:1. x⟧(x2)))))    [∀E 5 [x0]]
-     7           (∀x2. (x2 ∈ {∅} → (∃!x3. x3 = ⟦λx:1. x⟧(x2))))    [→E 6, 2]
-     8           (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1)))    [∀E 7 [x1]]
-     9           (∃!x2. x2 = ⟦λx:1. x⟧(x1))    [→E 8, 4]
-    10             fix x2 with (x2 = ⟦λx:1. x⟧(x1) ∧ (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2)))    [assume]
-    11             x2 = ⟦λx:1. x⟧(x1)    [∧E 10]
-    12             (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2))    [∧E 10]
-    13             (x2 = ⟦λx:1. x⟧(x1) ∧ (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2)))    [∧I 11, 12]
-    14             (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))    [lam.into]
-    15             (GU(x0) → (∀x3. (x3 ∈ {∅} → (∀x4. (x4 = ⟦λx:1. x⟧(x3) → x4 ∈ ⟦Π x:1. 1⟧(x3))))))    [∀E 14 [x0]]
-    16             (∀x3. (x3 ∈ {∅} → (∀x4. (x4 = ⟦λx:1. x⟧(x3) → x4 ∈ ⟦Π x:1. 1⟧(x3)))))    [→E 15, 2]
-    17             (x1 ∈ {∅} → (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 ∈ ⟦Π x:1. 1⟧(x1))))    [∀E 16 [x1]]
-    18             (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 ∈ ⟦Π x:1. 1⟧(x1)))    [→E 17, 4]
-    19             (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1))    [∀E 18 [x2]]
-    20             x2 ∈ ⟦Π x:1. 1⟧(x1)    [→E 19, 11]
-    21             ((x2 = ⟦λx:1. x⟧(x1) ∧ (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2))) ∧ x2 ∈ ⟦Π x:1. 1⟧(x1))    [∧I 13, 20]
-    22             ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)    [∃I 21 [x2]]
-    23           ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)    [∃E 9, 10–22]
-    24         (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1))    [→I 4–23]
-    25       (∀x1. (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)))    [∀I 3–24]
-    26     (GU(x0) → (∀x1. (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1))))    [→I 2–25]
-    27   (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)))))    [∀I 1–26]
+     1   fix x0, x1, assume GU(x0), x1 ∈ {∅}
+     2   (∃!x2. x2 = ⟦λx:1. x⟧(x1))    [by lam.fun from 1]
+     3     fix x2 with (x2 = ⟦λx:1. x⟧(x1) ∧ (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2)))    [∃E 2]
+     4     ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)    [by lam.into from 1, 3]
+     5 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)))))    [∀I, →I 1–4]
 
 ## Remarks
 

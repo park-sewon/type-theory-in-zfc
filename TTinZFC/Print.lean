@@ -421,6 +421,220 @@ def full (ex : List Tmpl) (p : Pf) : String :=
     let _ ← proof p [] [] 1
   "\n".intercalate (m.run {}).2.out.toList
 
+/-! ### Readable proofs
+
+Chains of `∀E`, `→E`, `∧E`, `∧I` and `↔E`, with the lemmas and axioms they start from, are printed
+as one line: `φ   [by L from 3, 5]`, with the lemmas used and the lines of the hypotheses and earlier
+steps. `∀I` directly over `→I` is printed as one line `fix x, assume D`, closed by one line. -/
+
+/-- The result of a step: printed at a line, or not yet printed, with the lines and the lemmas
+that it uses. -/
+structure R where
+  φ : Fml
+  line : Option Nat := none
+  deps : List Nat := []
+  uses : List String := []
+
+def R.src (r : R) : List Nat × List String :=
+  match r.line with
+  | some k => ([k], [])
+  | none => (r.deps, r.uses)
+
+/-- The conclusion `φ` of a chain through `rs`. -/
+def R.chain (rs : List R) (φ : Fml) : R :=
+  { φ, deps := rs.flatMap (·.src.1), uses := rs.flatMap (·.src.2) }
+
+def R.just (r : R) : String :=
+  let b := if r.uses.isEmpty then [] else ["by " ++ ", ".intercalate r.uses.eraseDups]
+  let f := if r.deps.isEmpty then [] else
+    ["from " ++ ", ".intercalate ((r.deps.eraseDups.mergeSort (· ≤ ·)).map toString)]
+  " ".intercalate (b ++ f)
+
+/-- A step of an introduction block: `fix x` (`∀I` of `∀x. φ`) or `assume φ` (`→I`). -/
+inductive Intro
+  | all (φ : Fml)
+  | imp (φ : Fml)
+
+/-- The conclusion of an introduction block with the body's conclusion `ψ`. -/
+def Intro.concl : List Intro → Fml → Fml
+  | [], ψ => ψ
+  | .all φ :: _, _ => .all φ
+  | .imp φ :: l, ψ => .imp φ (Intro.concl l ψ)
+
+/-- The maximal block of `∀I` and `→I` at the root of `p`: the body, its hypotheses, the steps,
+the fixed variables and the assumptions. -/
+def introBlock : Pf → List Fml → List Intro → List Nat → List Fml →
+    Pf × List Fml × List Intro × List Nat × List Fml
+  | .allI φ q, Γ, is, xs, as => introBlock q Γ (is ++ [.all φ]) (xs ++ [fresh Γ φ]) as
+  | .impI φ q, Γ, is, xs, as => introBlock q (φ :: Γ) (is ++ [.imp φ]) xs (as ++ [φ])
+  | q, Γ, is, xs, as => (q, Γ, is, xs, as)
+
+/-- Print `p` in the readable mode, with the hypotheses `Γ`, given by `hs`. -/
+partial def cproof : Pf → List Fml → List (Fml × R) → Nat → M (Option R)
+  | p, Γ, hs, ind => do
+    let ex := (← get).extra
+    let fml := fml ex
+    let mat (Γ : List Fml) (ind : Nat) (r : R) : M Nat := match r.line with
+      | some k => pure k
+      | none => emit ind (fml Γ r.φ) r.just
+    let line (φ : Fml) (just : String) : M (Option R) := do
+      pure (some { φ, line := some (← emit ind (fml Γ φ) just) })
+    let chain (rs : List R) (φ : Fml) : M (Option R) := pure (some (R.chain rs φ))
+    match p with
+    | .ax a l => pure (some { φ := a.fml.put l, uses := [s!"{axName ex Γ a}{vars l}"] })
+    | .lem n φ _ => do
+      let lems := (← get).lems
+      pure (some { φ, uses := [(lems.lookup (n, φ)).getD n] })
+    | .hyp φ =>
+      match hs.lookup φ with
+      | some r => pure (some r)
+      | none => line φ "hypothesis"
+    | .eqI i => pure (some { φ := .eq i i, uses := ["="] })
+    | .allE j p => do
+      let some r ← cproof p Γ hs ind | pure none
+      let .all φ := r.φ | pure none
+      chain [r] (φ.inst j)
+    | .impE p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      let .imp _ ψ := r.φ | pure none
+      chain [r, r'] ψ
+    | .andL p => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some (φ, _) := asAnd r.φ | pure none
+      chain [r] φ
+    | .andR p => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some (_, ψ) := asAnd r.φ | pure none
+      chain [r] ψ
+    | .andI p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      chain [r, r'] (.and r.φ r'.φ)
+    | .iffMp p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      let some (_, ψ) := asIff r.φ | pure none
+      chain [r, r'] ψ
+    | .iffMpr p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      let some (φ, _) := asIff r.φ | pure none
+      chain [r, r'] φ
+    | .exI φ _ q => do
+      let some r ← cproof q Γ hs ind | pure none
+      chain [r] (.ex φ)
+    | .eqE φ p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      let .eq _ j := r.φ | pure none
+      chain [r, r'] (φ.inst j)
+    | .wk Δ p => cproof p Δ hs ind
+    | .ren l k Δ p => do
+      let some r ← cproof p Δ (Δ.filterMap fun ψ => (hs.lookup (ψ.at_ l k)).map (ψ, ·)) ind
+        | pure none
+      chain [r] (r.φ.at_ l k)
+    | .cut φ p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      -- a step by lemmas gets a line; a rearrangement of earlier lines does not
+      let r ← if r.uses.isEmpty then pure r
+        else pure { r with line := some (← mat Γ ind r) }
+      cproof q (φ :: Γ) ((φ, r) :: hs) ind
+    | .allI .. | .impI .. => do
+      -- the maximal block of `∀I` and `→I`, on one line
+      let (q, Γ', is, xs, as) := introBlock p Γ [] [] []
+      let fx := if xs.isEmpty then [] else ["fix " ++ ", ".intercalate (xs.map (s!"x{·}"))]
+      let asm := if as.isEmpty then [] else ["assume " ++ ", ".intercalate (as.map (fml Γ'))]
+      let h ← emit (ind + 1) (", ".intercalate (fx ++ asm)) ""
+      let some r ← cproof q Γ' ((as.map fun φ => (φ, { φ, line := some h : R })) ++ hs) (ind + 1)
+        | pure none
+      let k ← mat Γ' (ind + 1) r
+      let rule := match xs.isEmpty, as.isEmpty with
+        | false, false => "∀I, →I" | false, true => "∀I" | _, _ => "→I"
+      line (Intro.concl is r.φ) s!"{rule} {h}–{k}"
+    | .raa φ q => do
+      let h ← emit (ind + 1) (fml Γ (neg φ)) "assume"
+      let some r ← cproof q (neg φ :: Γ) ((neg φ, { φ := neg φ, line := some h }) :: hs) (ind + 1)
+        | pure none
+      let k ← mat (neg φ :: Γ) (ind + 1) r
+      line φ s!"RAA {h}–{k}"
+    | .efq φ q => do
+      let some r ← cproof q Γ hs ind | pure none
+      line φ s!"⊥E {← mat Γ ind r}"
+    | .orL ψ q => do
+      let some r ← cproof q Γ hs ind | pure none
+      line (.or r.φ ψ) s!"∨I {← mat Γ ind r}"
+    | .orR φ q => do
+      let some r ← cproof q Γ hs ind | pure none
+      line (.or φ r.φ) s!"∨I {← mat Γ ind r}"
+    | .orE p q q' => do
+      let some r ← cproof p Γ hs ind | pure none
+      let a ← mat Γ ind r
+      let some (φ, ψ) := asOr r.φ | pure none
+      let h1 ← emit (ind + 1) (fml Γ φ) "case"
+      let some r1 ← cproof q (φ :: Γ) ((φ, { φ, line := some h1 }) :: hs) (ind + 1) | pure none
+      let k1 ← mat (φ :: Γ) (ind + 1) r1
+      let h2 ← emit (ind + 1) (fml Γ ψ) "case"
+      let some r2 ← cproof q' (ψ :: Γ) ((ψ, { φ := ψ, line := some h2 }) :: hs) (ind + 1)
+        | pure none
+      let k2 ← mat (ψ :: Γ) (ind + 1) r2
+      line r1.φ s!"∨E {a}, {h1}–{k1}, {h2}–{k2}"
+    | .iffI p q => do
+      let some r ← cproof p Γ hs ind | pure none
+      let some r' ← cproof q Γ hs ind | pure none
+      let .imp φ ψ := r.φ | pure none
+      line (.iff φ ψ) s!"↔I {← mat Γ ind r}, {← mat Γ ind r'}"
+    | .exE ψ p q => do
+      -- `fix x with D`; the last line of the block is the conclusion
+      let some r ← cproof p Γ hs ind | pure none
+      let a ← mat Γ ind r
+      let some φ := asEx r.φ | pure none
+      let c := fresh (ψ :: Γ) φ
+      let φc := φ.inst c
+      let h ← emit (ind + 1) s!"fix x{c} with {fml Γ φc}" s!"∃E {a}"
+      let some r' ← cproof q (φc :: Γ) ((φc, { φ := φc, line := some h }) :: hs) (ind + 1)
+        | pure none
+      let k ← mat (φc :: Γ) (ind + 1) r'
+      pure (some { φ := ψ, line := some k })
+
+/-- The lemmas used anywhere in `p`, with their proofs. -/
+def allLemmas (p : Pf) : List (String × Fml × Pf) := (collect p #[]).toList
+
+/-- **A readable proof**: the abbreviations `ex` with their meaning, the lemmas used by the main
+proof and by the lemmas `shown`, by statement, then the lemmas `shown` with their proofs, and the
+main proof, in the readable mode. -/
+def readable (ex : List Tmpl) (shown : List String) (p : Pf) : String :=
+  let main := mainOf p
+  let shownL := (allLemmas p).filter fun (n, _, _) => shown.contains n
+  let used := shownL.foldl (fun acc (_, _, q) => topLemmas q acc) (topLemmas main #[])
+  let listed := used.toList.filter fun (n, _, _) => !shown.contains n
+  let names := lemmaNames ((listed ++ shownL).map fun (n, φ, _) => (n, φ))
+  let legend := ex.map fun tm =>
+    let others := ex.filter fun t' => !(t'.t == tm.t)
+    let c : Cx := { env := (List.range tm.n).map fun i => s!"v{i}" }
+    s!"  {fmt { c with extra := ex } tm.t}  :≡  {fmt { c with extra := others } tm.t}"
+  let out (l : String) : M Unit := modify fun st => { st with out := st.out.push l }
+  -- the text of an abbreviation, around its arguments
+  let pieces (tm : Tmpl) : List String :=
+    let v := (List.range tm.n).map fun _ => "⁑"
+    let s := match tm.shape with | .prop f => f v | .defn _ f => f v
+    (s.splitOn "⁑").filter (· ≠ "")
+  let m : M Unit := do
+    modify fun st => { st with extra := ex, lems := names }
+    out "\nlemmas used"
+    for (n, φ, _) in listed do
+      out s!"  {(names.lookup (n, φ)).getD n} : {fml ex [] φ}"
+    for (n, φ, q) in shownL do
+      out s!"\nlemma {(names.lookup (n, φ)).getD n} : {fml ex [] φ}"
+      modify fun st => { st with line := 0 }
+      let _ ← cproof q [] [] 0
+    out "\nproof"
+    modify fun st => { st with line := 0 }
+    let _ ← cproof main [] [] 0
+  let body := "\n".intercalate (m.run {}).2.out.toList
+  let used := (ex.zip legend).filter fun (tm, _) => (pieces tm).all fun q => (body.splitOn q).length > 1
+  "\n".intercalate ("abbreviations" :: used.map (·.2)) ++ "\n" ++ body
+
 /-- The steps of a proof, without those of the lemmas it uses. -/
 def own : Pf → Nat
   | .impI _ p | .raa _ p | .efq _ p | .allI _ p | .allE _ p | .andL p | .andR p | .orL _ p

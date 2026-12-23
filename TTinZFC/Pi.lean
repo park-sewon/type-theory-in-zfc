@@ -27,42 +27,64 @@ def appF (f a : Fml) : Fml := fml%[x, y, u] ∃ g, {f}⟨x, g, u⟩ ∧ ∃ z, {
 
 variable {X P σ A A' B B' t t' f f' a a' : Fml}
 
+/-! ### Values of types and of terms over `Γ.A` -/
+
+/-- `z ∈ A(x)` is `z ∈ a`, for the value `a` of `A` at `x`. -/
+def val_mem (hA : FunC P A) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {P}⟨x, u⟩ → ∀ a, {A}⟨x, a, u⟩ →
+    ∀ z, {InT A}⟨x, z, u⟩ ↔ z ∈ a) := .lem "val.mem" (by
+  zintro u hu x hx a ha z
+  zhave hau := Fun.uniq hA u hu x hx a ha
+  zsplit
+  · zintro k
+    zunfold InT at k
+    zobtain ⟨s, hs, hzs⟩ := k
+    zhave e := hau s hs
+    zrw e using fml%[v] z ∈ v
+    zexact hzs
+  · zintro k
+    zunfold InT
+    zexists a; zsplit
+    · zexact ha
+    · zexact k)
+
+/-- `⟨x, z⟩ ∈ Γ.A` for `x ∈ Γ` and `z ∈ A(x)`. -/
+def ext_pair (hX : Def X) (hA : Fun X A) : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ →
+    ∀ z, {InT A}⟨x, z, u⟩ → ∀ c, Pair⟨c, x, z⟩ → {In (extF X A)}⟨c, u⟩) := .lem "ext.pair" (by
+  zintro u hu x hx z hz c hc
+  zapply ext_mem hX hA u hu c
+  zexists x; zsplit
+  · zexact hx
+  · zexists z; zsplit
+    · zexact hz
+    · zexact hc)
+
+/-- A term `t` over `Γ.A` has exactly one value `t(⟨x, z⟩)` for each `z ∈ A(x)`. -/
+def body_fun (hX : Def X) (hA : Fun X A) (ht : Fun (extF X A) t) : Thm [] (fml% ∀ u, GUf⟨u⟩ →
+    ∀ x, {In X}⟨x, u⟩ → ∀ a, {A}⟨x, a, u⟩ → ∀ z ∈ a, ∃! b, ∃ c, Pair⟨c, x, z⟩ ∧ {t}⟨c, b, u⟩) :=
+  .lem "body.fun" (by
+  zintro u hu x hx a ha z hz
+  zhave hzA : fml% {InT A}⟨x, z, u⟩
+  · zapply val_mem hA u hu x hx a ha z; zexact hz
+  zobtain ⟨c, hc⟩ := pairEx x z
+  zobtain ⟨b, hb, hbu⟩ := ht u hu c (ext_pair hX hA u hu x hx z hzA c hc)
+  zexists b; zsplit
+  · zexists c; zsplit
+    · zexact hc
+    · zexact hb
+  · zintro b' k
+    zobtain ⟨c', hc', hb'⟩ := k
+    zhave e := pairUniq x z c' c hc' hc
+    zapply hbu b'
+    zrw e using fml%[v] {t}⟨v, b', u⟩
+    zexact hb')
+
 /-! ### `Π(γ)` is a set -/
 
 def pi_fun (hX : Def X) (hA : Fun X A) (hB : Fun (extF X A) B) : Fun X (piF A B) :=
   .lem "pi.fun" (by
   zintro u hu x hx
   zobtain ⟨a, ha, hau⟩ := hA u hu x hx
-  zhave hext : fml% ∀ z ∈ a, ∀ c, Pair⟨c, x, z⟩ → {In (extF X A)}⟨c, u⟩
-  · zintro z hz c hc
-    zapply ext_mem hX hA u hu c
-    zexists x; zsplit
-    · zexact hx
-    · zexists z; zsplit
-      · zunfold InT
-        zexists a; zsplit
-        · zexact ha
-        · zexact hz
-      · zexact hc
-  zhave hdom : fml% ∀ z ∈ a, ∃ c, Pair⟨c, x, z⟩ ∧ ∃ s, {B}⟨c, s, u⟩ ∧ ∀ s', {B}⟨c, s', u⟩ → s' = s
-  · zintro z hz
-    zobtain ⟨c, hc⟩ := pairEx x z
-    zexists c; zsplit
-    · zexact hc
-    · zexact hB u hu c (hext z hz c hc)
-  zhave hfun : fml% ∀ z ∈ a, ∃! s, ∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s, u⟩
-  · zintro z hz
-    zobtain ⟨c, hc, s, hs, hsu⟩ := hdom z hz
-    zexists s; zsplit
-    · zexists c; zsplit
-      · zexact hc
-      · zexact hs
-    · zintro s' k
-      zobtain ⟨c', hc', hs'⟩ := k
-      zhave e := pairUniq x z c' c hc' hc
-      zapply hsu s'
-      zrw e using fml%[v] {B}⟨v, s', u⟩
-      zexact hs'
+  zhave hfun := body_fun hX hA hB u hu x hx a ha
   -- `w = ⋃{B(⟨x, z⟩) | z ∈ a}` bounds the values
   zobtain ⟨bs, hbs⟩ := image (fml%[z, s] ∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s, u⟩) a hfun
   zobtain ⟨w, hw⟩ := Thm.ax .union [bs]
@@ -338,68 +360,41 @@ def lam_ap (A t : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ y, {lamF A t}⟨x, y, u�
           · zexact hp
     · zexact hp)
 
+/-- The graph `{⟨z, t(⟨x, z⟩)⟩ | z ∈ a}`, for the value `a` of `A` at `x`, is `λ(x)`. -/
+def lam_graph (A t : Fml) : Thm [] (fml% ∀ u, ∀ x, ∀ a, (∀ z, {InT A}⟨x, z, u⟩ ↔ z ∈ a) →
+    ∀ g, (∀ p, p ∈ g ↔ ∃ z ∈ a, ∃ b, (∃ c, Pair⟨c, x, z⟩ ∧ {t}⟨c, b, u⟩) ∧ Pair⟨p, z, b⟩) →
+    {lamF A t}⟨x, g, u⟩) := .lem "lam.graph" (by
+  zintro u x a hin g hg
+  zunfold lamF
+  zintro p; zsplit
+  · zintro k
+    zobtain ⟨z, hz, b, ⟨c, hc, hb⟩, hp⟩ := hg p k
+    zexists z; zsplit
+    · zapply hin z; zexact hz
+    · zexists c; zsplit
+      · zexact hc
+      · zexists b; zsplit
+        · zexact hb
+        · zexact hp
+  · zintro k
+    zobtain ⟨z, hz, c, hc, b, hb, hp⟩ := k
+    zapply hg p
+    zexists z; zsplit
+    · zapply hin z; zexact hz
+    · zexists b; zsplit
+      · zexists c; zsplit
+        · zexact hc
+        · zexact hb
+      · zexact hp)
+
 /-- `λ(γ)` is a set: the graph of `x ↦ t(⟨γ, x⟩)` on `A(γ)`. -/
 def lam_fun (hX : Def X) (hA : Fun X A) (ht : Fun (extF X A) t) : Fun X (lamF A t) :=
   .lem "lam.fun" (by
   zintro u hu x hx
-  zobtain ⟨a, ha, hau⟩ := hA u hu x hx
-  zhave hin : fml% ∀ z, {InT A}⟨x, z, u⟩ ↔ z ∈ a
-  · zintro z; zsplit
-    · zintro k
-      zunfold InT at k
-      zobtain ⟨s, hs, hzs⟩ := k
-      zhave e := hau s hs
-      zrw e using fml%[v] z ∈ v
-      zexact hzs
-    · zintro k
-      zunfold InT
-      zexists a; zsplit
-      · zexact ha
-      · zexact k
-  zhave hfun : fml% ∀ z ∈ a, ∃! b, ∃ c, Pair⟨c, x, z⟩ ∧ {t}⟨c, b, u⟩
-  · zintro z hz
-    zobtain ⟨c, hc⟩ := pairEx x z
-    zhave hce : fml% {In (extF X A)}⟨c, u⟩
-    · zapply ext_mem hX hA u hu c
-      zexists x; zsplit
-      · zexact hx
-      · zexists z; zsplit
-        · zapply hin z; zexact hz
-        · zexact hc
-    zobtain ⟨b, hb, hbu⟩ := ht u hu c hce
-    zexists b; zsplit
-    · zexists c; zsplit
-      · zexact hc
-      · zexact hb
-    · zintro b' k
-      zobtain ⟨c', hc', hb'⟩ := k
-      zhave e := pairUniq x z c' c hc' hc
-      zapply hbu b'
-      zrw e using fml%[v] {t}⟨v, b', u⟩
-      zexact hb'
-  zobtain ⟨g, hg⟩ := graph (fml%[z, b] ∃ c, Pair⟨c, x, z⟩ ∧ {t}⟨c, b, u⟩) a hfun
-  zhave hE : fml% {lamF A t}⟨x, g, u⟩
-  · zunfold lamF
-    zintro p; zsplit
-    · zintro k
-      zobtain ⟨z, hz, b, ⟨c, hc, hb⟩, hp⟩ := hg p k
-      zexists z; zsplit
-      · zapply hin z; zexact hz
-      · zexists c; zsplit
-        · zexact hc
-        · zexists b; zsplit
-          · zexact hb
-          · zexact hp
-    · zintro k
-      zobtain ⟨z, hz, c, hc, b, hb, hp⟩ := k
-      zapply hg p
-      zexists z; zsplit
-      · zapply hin z; zexact hz
-      · zexists b; zsplit
-        · zexists c; zsplit
-          · zexact hc
-          · zexact hb
-        · zexact hp
+  zobtain ⟨a, ha, _⟩ := hA u hu x hx
+  zobtain ⟨g, hg⟩ := graph (fml%[z, b] ∃ c, Pair⟨c, x, z⟩ ∧ {t}⟨c, b, u⟩) a
+    (body_fun hX hA ht u hu x hx a ha)
+  zhave hE := lam_graph A t u x a (val_mem hA u hu x hx a ha) g hg
   zexists g; zsplit
   · zexact hE
   · zintro g' k
@@ -408,67 +403,56 @@ def lam_fun (hX : Def X) (hA : Fun X A) (ht : Fun (extF X A) t) : Fun X (lamF A 
     zexact setUniq (fml%[p] ∃ z, {InT A}⟨x, z, u⟩ ∧ ∃ c, Pair⟨c, x, z⟩ ∧ ∃ b, {t}⟨c, b, u⟩ ∧
       Pair⟨p, z, b⟩) g' g k hE)
 
-/-- `λ(γ) ∈ Π(γ)`. -/
+/-- `λ(x)` is a function on the value `a` of `A` at `x`. -/
+def lam_fn (hX : Def X) (hA : Fun X A) (ht : Fun (extF X A) t) : Thm [] (fml% ∀ u, GUf⟨u⟩ →
+    ∀ x, {In X}⟨x, u⟩ → ∀ y, {lamF A t}⟨x, y, u⟩ → ∀ a, {A}⟨x, a, u⟩ → Fn⟨y, a⟩) :=
+  .lem "lam.fn" (by
+  zintro u hu x hx y hy a ha
+  zhave hin := val_mem hA u hu x hx a ha
+  zhave hap := lam_ap A t u x y hy
+  zhave hfun := body_fun hX hA ht u hu x hx a ha
+  zunfold Fn_def; zsplit
+  · zintro p hp
+    zunfold lamF at hy
+    zobtain ⟨z, hz, c0, _, b, _, hpzb⟩ := hy p hp
+    zexists z; zsplit
+    · zapply hin z; zexact hz
+    · zexists b; zexact hpzb
+  · zintro z hz
+    zobtain ⟨b, ⟨c, hc, hb⟩, hbu⟩ := hfun z hz
+    zexists b; zsplit
+    · zapply hap z b; zsplit
+      · zapply hin z; zexact hz
+      · zexists c; zsplit
+        · zexact hc
+        · zexact hb
+    · zintro b' k
+      zobtain ⟨_, hb'⟩ := hap z b' k
+      zexact hbu b' hb')
+
+/-- `λ(γ) ∈ Π(γ)`: it is a function on `A(γ)`, with values in `B`. -/
 def lam_into (hX : Def X) (hA : Fun X A) (hB : Fun (extF X A) B) (ht : Fun (extF X A) t)
     (htm : IntoT (extF X A) t B) : IntoT X (lamF A t) (piF A B) := .lem "lam.into" (by
   zintro u hu x hx y hy
-  zhave hap := lam_ap A t u x y hy
   zobtain ⟨S, hS, _⟩ := pi_fun hX hA hB u hu x hx
   zunfold InT
   zexists S; zsplit
   · zexact hS
   · zunfold piF at hS
     zobtain ⟨a, ha, hmem⟩ := hS
-    zhave hau := Fun.uniq hA u hu x hx a ha
-    zhave hin : fml% ∀ z, {InT A}⟨x, z, u⟩ ↔ z ∈ a
-    · zintro z; zsplit
-      · zintro k
-        zunfold InT at k
-        zobtain ⟨s, hs, hzs⟩ := k
-        zhave e := hau s hs
-        zrw e using fml%[v] z ∈ v
-        zexact hzs
-      · zintro k
-        zunfold InT
-        zexists a; zsplit
-        · zexact ha
-        · zexact k
-    zhave hext : fml% ∀ z, ∀ c, z ∈ a → Pair⟨c, x, z⟩ → {In (extF X A)}⟨c, u⟩
-    · zintro z c hz hc
-      zapply ext_mem hX hA u hu c
-      zexists x; zsplit
-      · zexact hx
-      · zexists z; zsplit
-        · zapply hin z; zexact hz
-        · zexact hc
-    zapply hmem y; zsplit
-    · zunfold Fn_def; zsplit
-      · zintro p hp
-        zunfold lamF at hy
-        zobtain ⟨z, hz, c0, _, b, _, hpzb⟩ := hy p hp
-        zexists z; zsplit
-        · zapply hin z; zexact hz
-        · zexists b; zexact hpzb
-      · zintro z hz
-        zobtain ⟨c, hc⟩ := pairEx x z
-        zobtain ⟨b, hb, hbu⟩ := ht u hu c (hext z c hz hc)
-        zexists b; zsplit
-        · zapply hap z b; zsplit
-          · zapply hin z; zexact hz
-          · zexists c; zsplit
-            · zexact hc
-            · zexact hb
-        · zintro b' k
-          zobtain ⟨_, c', hc', hb'⟩ := hap z b' k
-          zhave e := pairUniq x z c' c hc' hc
-          zapply hbu b'
-          zrw e using fml%[v] {t}⟨v, b', u⟩
-          zexact hb'
-    · zintro z hz b k
-      zobtain ⟨_, c, hc, hb⟩ := hap z b k
+    -- `λ(x)` is a function on `a`
+    zhave hfn := lam_fn hX hA ht u hu x hx y hy a ha
+    -- its values are in `B`
+    zhave hval : fml% ∀ z ∈ a, ∀ b, Ap⟨y, z, b⟩ → ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩
+    · zintro z _ b k
+      zobtain ⟨hzA, c, hc, hb⟩ := lam_ap A t u x y hy z b k
       zexists c; zsplit
       · zexact hc
-      · zexact htm u hu c (hext z c hz hc) b hb)
+      · zexact htm u hu c (ext_pair hX hA u hu x hx z hzA c hc) b hb
+    -- so it is in the set of functions
+    zapply hmem y; zsplit
+    · zexact hfn
+    · zexact hval)
 
 /-- **Congruence**: `λA. t = λA'. t'` if `A = A'` and `t = t'` on `Γ.A`. -/
 def lam_congr (hX : Def X) (hA : Fun X A) (eA : FEq X A A') (et : FEq (extF X A) t t') :

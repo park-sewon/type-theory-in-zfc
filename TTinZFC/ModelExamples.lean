@@ -52,7 +52,8 @@ def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.p
 def named (t : Raw) (s : String) : Print.Tmpl := ⟨den t, 3, .defn 1 fun v => s!"⟦{s}⟧({v[0]!})"⟩
 def idLam : Raw := .lam .unit (.var 0)
 def abbrevs : List Print.Tmpl :=
-  [named (.app idLam .star) "(λx:1. x) ⋆", named idLam "λx:1. x", named (.pi .unit .unit) "Π x:1. 1"]
+  [named (.app idLam .star) "(λx:1. x) ⋆", named idLam "λx:1. x", named (.pi .unit .unit) "Π x:1. 1",
+    ⟨Cat.In (ctx [.unit]), 2, .prop fun v => s!"{v[0]!} ∈ ⟦x:1⟧"⟩]
 
 /-- Print the summary of the proof of a derivation. -/
 def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
@@ -63,6 +64,14 @@ def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
 #eval summary dStar
 #eval summary dLam
 #eval summary dBeta
+
+/-- Print the readable proof of a derivation, with the lemmas `shown` and their proofs. -/
+def readable {Γ : List Raw} {j : J} (shown : List String) (d : Der Γ j) : IO Unit :=
+  match proof d with
+  | some t => IO.println (Print.readable abbrevs shown t.pf)
+  | none => IO.println "outside the fragment"
+
+#eval readable ["lam.fun", "lam.into"] dLam
 
 #print axioms proof_check
 
