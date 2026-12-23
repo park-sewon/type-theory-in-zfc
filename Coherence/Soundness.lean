@@ -174,4 +174,88 @@ def JI (X : C.Obj) (ρ : Env M X) : J → Type w'
 example : (ITm S (.lam .univ .univ (.var 0)) M.one []).Carrier :=
   ⟨⟨⟩, ⟨⟩, ⟨⟨Nat.zero_lt_succ _⟩⟩, S.U_sub _⟩
 
+/-! ## (b) Equality of terms of equal types
+
+`TmH M t s` (`Structure.lean`): an equality `e` of the types and `conv e t = s`. It does not
+depend on the choice of `e` (`conv_irr`), and it is an equivalence. -/
+
+section
+variable {Γ : C.Obj} {A B D : M.Ty Γ}
+
+/-- Conversion does not depend on the equality of types: both are `conv e' (conv e'⁻¹ (conv e t))`. -/
+def conv_irr (e e' : M.TyEq A B) (t : M.Tm Γ A) : M.TmEq (M.conv e t) (M.conv e' t) :=
+  M.tmTrans
+    (M.tmSymm (M.tmTrans (M.conv_trans (M.tySymm e') e' (M.conv e t)) (M.conv_refl _ _)))
+    (M.conv_congr e' (M.tmTrans (M.conv_trans e (M.tySymm e') t) (M.conv_refl _ t)))
+
+namespace TmH
+
+def refl (t : M.Tm Γ A) : TmH M t t := ⟨M.tyRefl A, M.conv_refl _ t⟩
+
+def symm {t : M.Tm Γ A} {s : M.Tm Γ B} (h : TmH M t s) : TmH M s t :=
+  ⟨M.tySymm h.1, M.tmTrans (M.conv_congr _ (M.tmSymm h.2))
+    (M.tmTrans (M.conv_trans h.1 (M.tySymm h.1) t) (M.conv_refl _ t))⟩
+
+def trans {t : M.Tm Γ A} {s : M.Tm Γ B} {r : M.Tm Γ D} (h : TmH M t s) (h' : TmH M s r) :
+    TmH M t r :=
+  ⟨M.tyTrans h.1 h'.1,
+    M.tmTrans (M.tmSymm (M.conv_trans h.1 h'.1 t)) (M.tmTrans (M.conv_congr h'.1 h.2) h'.2)⟩
+
+/-- An equality of terms of the same type. -/
+def ofEq {t s : M.Tm Γ A} (h : M.TmEq t s) : TmH M t s := ⟨M.tyRefl A, M.tmTrans (M.conv_refl _ t) h⟩
+
+/-- Back to the same type. -/
+def toEq {t s : M.Tm Γ A} (h : TmH M t s) : M.TmEq t s := M.tmTrans (M.tmSymm (M.conv_refl h.1 t)) h.2
+
+/-- Along any equality of the types. -/
+def along {t : M.Tm Γ A} {s : M.Tm Γ B} (h : TmH M t s) (e : M.TyEq A B) : M.TmEq (M.conv e t) s :=
+  M.tmTrans (conv_irr e h.1 t) h.2
+
+/-- A conversion is equal to the term. -/
+def conv (e : M.TyEq A B) (t : M.Tm Γ A) : TmH M (M.conv e t) t := symm ⟨e, M.tmRefl _⟩
+
+def convL {t : M.Tm Γ A} {s : M.Tm Γ D} (e : M.TyEq A B) (h : TmH M t s) : TmH M (M.conv e t) s :=
+  trans (conv e t) h
+
+def convR {t : M.Tm Γ D} {s : M.Tm Γ A} (e : M.TyEq A B) (h : TmH M t s) : TmH M t (M.conv e s) :=
+  trans h (symm (conv e s))
+
+end TmH
+end
+
+/-! The laws of reindexing, as equalities of terms of equal types. -/
+
+namespace TmH
+variable {Γ Δ Θ : C.Obj} {A : M.Ty Γ}
+
+def subId (t : M.Tm Γ A) : TmH M (M.subTm t (C.id Γ)) t := ⟨M.subTy_id A, M.subTm_id t⟩
+
+def subComp (t : M.Tm Γ A) (σ : C.Hom Δ Γ) (τ : C.Hom Θ Δ) :
+    TmH M (M.subTm t (C.comp σ τ)) (M.subTm (M.subTm t σ) τ) :=
+  ⟨M.subTy_comp A σ τ, M.subTm_comp t σ τ⟩
+
+def subHom (t : M.Tm Γ A) {σ σ' : C.Hom Δ Γ} (eσ : C.Eq σ σ') :
+    TmH M (M.subTm t σ) (M.subTm t σ') :=
+  ⟨M.subTy_congr (M.tyRefl A) eσ, M.subTm_congr (M.tmRefl t) eσ⟩
+
+/-- Reindexing an equality of terms of the same type. -/
+def subEq {t s : M.Tm Γ A} (h : M.TmEq t s) (σ : C.Hom Δ Γ) : TmH M (M.subTm t σ) (M.subTm s σ) :=
+  ⟨M.subTy_congr (M.tyRefl A) (C.refl σ), M.subTm_congr h (C.refl σ)⟩
+
+def qPair (σ : C.Hom Δ Γ) (a : M.Tm Δ (M.subTy A σ)) : TmH M (M.subTm (M.q A) (M.pair σ a)) a :=
+  ⟨_, M.q_pair σ a⟩
+
+end TmH
+
+/-! Equality of two interpretations, of the same or of different raw terms. -/
+
+/-- Two interpretations as terms are equal if their terms are equal along an equality of their
+types. -/
+abbrev TmFam.Eq {X : C.Obj} (F G : TmFam M X) (x : F.Carrier) (y : G.Carrier) : Type w' :=
+  TmH M (F.tm x) (G.tm y)
+
+/-- Two interpretations as types are equal if their types are equal. -/
+abbrev TyFam.Eq {X : C.Obj} (F G : TyFam M X) (x : F.Carrier) (y : G.Carrier) : Type w' :=
+  M.TyEq (F.ty x) (G.ty y)
+
 end TTinZFC.Coherence
