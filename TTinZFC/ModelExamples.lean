@@ -140,6 +140,12 @@ end
 
 #eval report dTtNeFf
 
+/-- `A : Type ⊢ A → A : Type`, by `piU`. -/
+def dPiU : Der [.univ] (.tm (.pi (.var 0) (.var 1)) .univ) :=
+  .piU (.var .univ) (.wk tyA1 (.var .univ))
+
+#eval report dPiU
+
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
   (.lam .unit (.var 1))
@@ -159,6 +165,11 @@ def libProof : Thm [] (fml% ⊥ → ⊥) := by
   zhave l3 := prodUniq
   zhave l4 := oneUniq
   zhave l5 := oneEx
+  zhave l6 := twoUniq
+  zhave l7 := guTwo
+  zhave l8 := guPair
+  zhave l9 := guFun
+  zhave l10 := guOmega
   zexact h
 
 #eval thmReport libProof

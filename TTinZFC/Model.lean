@@ -383,6 +383,10 @@ def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
     let ⟨hX, TA⟩ := translate dA
     let ⟨_, TB⟩ := translate dB
     ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩⟩
+  | _, _, .piU dA dB =>
+    let ⟨hX, _, a⟩ := translate dA
+    let ⟨_, _, b⟩ := translate dB
+    ⟨hX, ⟨U _, rfl⟩, ⟨⟨_, pi_fun hX a.ex b.ex, pi_intoU hX a.ex a.mem b.ex b.mem⟩, rfl⟩⟩
   | _, _, .piEq dA dB =>
     let ⟨hX, TA, TA', eA⟩ := translate dA
     let ⟨_, TB, TB', eB⟩ := translate dB

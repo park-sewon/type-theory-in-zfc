@@ -8,8 +8,8 @@ import TTinZFC.CwF
 * `λ(γ)` (`lamF`, in `CwF.lean`): the graph `{⟨x, t(⟨γ, x⟩)⟩ | x ∈ A(γ)}`.
 * `app(γ)` (`appF`): the `y` with `⟨a(γ), y⟩ ∈ f(γ)`.
 
-With `Π(γ)` a set (`pi_fun`, by `funSet`), `λ` a term of `Π` (`lam_fun`, `lam_into`), and `app`
-a term of `B[a]` (`app_fun`, `app_into`), the β- and η-rules (`pi_beta`, `pi_eta`), congruence
+With `Π(γ)` a set (`pi_fun`, by `funSet`), in `U` if `A` and `B` are (`pi_intoU`), `λ` a term of
+`Π` (`lam_fun`, `lam_into`), and `app` a term of `B[a]` (`app_fun`, `app_into`), the β- and η-rules (`pi_beta`, `pi_eta`), congruence
 (`pi_congr`, `lam_congr`) and stability under reindexing (`pi_sub`, `lam_sub`, `app_sub`). The
 reindexing laws are over a class, so that the substitution lemma goes under binders.
 -/
@@ -766,6 +766,67 @@ def pi_eta (hX : Def X) (hA : Fun X A) (hf : Fun X f) (hfm : IntoT X f (piF A B)
       ∃ b, {appF f' qF}⟨c, b, u⟩ ∧ Pair⟨p, z, b⟩
     zexact body)
 
+/-! ### `Π` in the universe -/
+
+/-- **`Π A B : Type`** for `A : Type` and `B : Type` over `Γ.A`: `Π(γ)` is a set of functions from
+`A(γ) ∈ u` to `⋃_{z ∈ A(γ)} B(⟨γ, z⟩) ∈ u`, so it is in `u` (`guUnion`, `guFun`). -/
+def pi_intoU (hX : Def X) (hA : Fun X A) (hAU : IntoT X A UF) (hB : Fun (extF X A) B)
+    (hBU : IntoT (extF X A) B UF) : IntoT X (piF A B) UF := .lem "pi.intoU" (by
+  zintro u hu x hx S hS
+  zunfold UF InT
+  zexists u; zsplit
+  · zrfl
+  zobtain ⟨a, ha, hau⟩ := hA u hu x hx
+  zhave haU : fml% a ∈ u
+  · zhave k := hAU u hu x hx a ha
+    zunfold InT UF at k
+    zobtain ⟨r, e, har⟩ := k
+    zrw e using fml%[v] a ∈ v
+    zexact har
+  zhave hfun := body_fun hX hA hB u hu x hx a ha
+  zhave hF : fml% ∀ z ∈ a, ∃ s ∈ u, (∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s, u⟩) ∧
+      ∀ s', (∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s', u⟩) → s' = s
+  · zintro z hz
+    zobtain ⟨s, hs, hsu⟩ := hfun z hz
+    zexists s; zsplit
+    · zobtain ⟨c, hc, hBs⟩ := hs
+      zhave hzA : fml% {InT A}⟨x, z, u⟩
+      · zapply val_mem hA u hu x hx a ha z; zexact hz
+      zhave k := hBU u hu c (ext_pair hX hA u hu x hx z hzA c hc) s hBs
+      zunfold InT UF at k
+      zobtain ⟨r, e, hsr⟩ := k
+      zrw e using fml%[v] s ∈ v
+      zexact hsr
+    · zsplit
+      · zexact hs
+      · zexact hsu
+  zobtain ⟨w, hwu, hw⟩ := guUnion (fml%[z, s] ∃ c, Pair⟨c, x, z⟩ ∧ {B}⟨c, s, u⟩) u hu a haU hF
+  zapply guFun u hu a haU w hwu S
+  zintro g hg
+  zunfold piF at hS
+  zobtain ⟨a', ha', hS'⟩ := hS
+  zhave e := hau a' ha'
+  zhave hS'' : fml% ∀ h, h ∈ S ↔ Fn⟨h, a⟩ ∧
+      ∀ z ∈ a, ∀ b, Ap⟨h, z, b⟩ → ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩
+  · zrw e using fml%[v] ∀ h, h ∈ S ↔ Fn⟨h, v⟩ ∧
+        ∀ z ∈ v, ∀ b, Ap⟨h, z, b⟩ → ∃ c, Pair⟨c, x, z⟩ ∧ {InT B}⟨c, b, u⟩
+    zexact hS'
+  zobtain ⟨hfn, hv⟩ := hS'' g hg
+  zsplit
+  · zexact hfn
+  · zintro z hz b hb
+    zobtain ⟨c, hc, hbB⟩ := hv z hz b hb
+    zunfold InT at hbB
+    zobtain ⟨s, hs, hbs⟩ := hbB
+    zapply hw b
+    zexists z; zsplit
+    · zexact hz
+    · zexists s; zsplit
+      · zexists c; zsplit
+        · zexact hc
+        · zexact hs
+      · zexact hbs)
+
 /-! ### `Π`, `λ` and `app` in the CwF -/
 
 section
@@ -773,6 +834,9 @@ variable {Γ Δ : Obj}
 
 /-- `Π A B`. -/
 def Pi (A : Ty Γ) (B : Ty (ext Γ A)) : Ty Γ := ⟨piF A.fml B.fml, pi_fun Γ.ex A.ex B.ex⟩
+/-- `Π A B : Type`, for `A : Type` and `B : Type` over `Γ.A`. -/
+def Pi.U (A : Tm Γ (U Γ)) (B : Tm (ext Γ (El A)) (U _)) : Tm Γ (U Γ) :=
+  ⟨piF A.fml B.fml, pi_fun Γ.ex A.ex B.ex, pi_intoU Γ.ex A.ex A.mem B.ex B.mem⟩
 /-- `λ t : Π A B`, for `t : B` over `Γ.A`. -/
 def lam {A : Ty Γ} {B : Ty (ext Γ A)} (t : Tm (ext Γ A) B) : Tm Γ (Pi A B) :=
   ⟨lamF A.fml t.fml, lam_fun Γ.ex A.ex t.ex, lam_into Γ.ex A.ex B.ex t.ex t.mem⟩

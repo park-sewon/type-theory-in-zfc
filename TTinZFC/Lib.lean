@@ -11,7 +11,9 @@ step (`Thm.lem`), so it is checked once however often it is used.
   (Kuratowski), with existence, uniqueness and injectivity, and the projections `Fst`, `Snd`;
 * `Sub⟨a, b⟩ : a ⊆ b`, the union `Un2⟨c, a, b⟩` and the power set `Pow⟨q, a⟩`;
 * a bound for `A × B`, and the product `Prod⟨c, a, b⟩`;
-* `GUf⟨u⟩`: `u` is a Grothendieck universe;
+* `GUf⟨u⟩`: `u` is a Grothendieck universe; it contains `∅`, `{∅}`, `{∅, {∅}}` and `ω`, and it is
+  closed under subsets of its elements, pairs, unions of families, power sets, products and sets
+  of functions (`guSub`, `guPair`, `guUnion`, `guPow`, `guProd`, `guFun`, `guOmega`);
 * for any formula `φ`: a set is determined by its elements (`setUniq`), and, by Replacement, the
   image and the graph of a function defined by `φ` (`image`, `graph`).
 
@@ -70,6 +72,12 @@ def Snd : F 2 := ⟨fml%[p, y] ∃ x, Pair⟨p, x, y⟩, by fbd⟩
 /-- `⟨x, y⟩ ∈ f`. -/
 def Ap : F 3 := ⟨fml%[f, x, y] ∃ p, p ∈ f ∧ Pair⟨p, x, y⟩, by fbd⟩
 /-- `f` is a function on `a`: a set of pairs `⟨x, y⟩` with `x ∈ a`, one for each `x ∈ a`. -/
+def Suc : F 2 := ⟨fml%[y, x] ∀ z, z ∈ y ↔ z ∈ x ∨ z = x, by fbd⟩
+
+def Ind : F 1 := ⟨fml%[w] (∃ e ∈ w, Emp⟨e⟩) ∧ ∀ x ∈ w, ∃ y ∈ w, Suc⟨y, x⟩, by fbd⟩
+
+def Omega : F 1 := ⟨fml%[o] ∀ z, z ∈ o ↔ ∀ w, Ind⟨w⟩ → z ∈ w, by fbd⟩
+
 def Fn : F 2 := ⟨fml%[f, a] (∀ p, p ∈ f → ∃ x ∈ a, ∃ y, Pair⟨p, x, y⟩) ∧
   ∀ x ∈ a, ∃ y, Ap⟨f, x, y⟩ ∧ ∀ y', Ap⟨f, x, y'⟩ → y' = y, by fbd⟩
 
@@ -99,6 +107,13 @@ theorem Snd_def (p y : Nat) : Snd.ap [p, y] = fml% ∃ x, Pair⟨p, x, y⟩ := b
   rw [F.ap_def _ _ (by simp)]; simp only [Snd, zsimp]
 theorem Ap_def (f x y : Nat) : Ap.ap [f, x, y] = fml% ∃ p, p ∈ f ∧ Pair⟨p, x, y⟩ := by
   rw [F.ap_def _ _ (by simp)]; simp only [Ap, zsimp]
+theorem Suc_def (y x : Nat) : Suc.ap [y, x] = fml% ∀ z, z ∈ y ↔ z ∈ x ∨ z = x := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Suc, zsimp]
+theorem Ind_def (w : Nat) :
+    Ind.ap [w] = fml% (∃ e ∈ w, Emp⟨e⟩) ∧ ∀ x ∈ w, ∃ y ∈ w, Suc⟨y, x⟩ := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Ind, zsimp]
+theorem Omega_def (o : Nat) : Omega.ap [o] = fml% ∀ z, z ∈ o ↔ ∀ w, Ind⟨w⟩ → z ∈ w := by
+  rw [F.ap_def _ _ (by simp)]; simp only [Omega, zsimp]
 theorem Fn_def (f a : Nat) : Fn.ap [f, a] = fml% (∀ p, p ∈ f → ∃ x ∈ a, ∃ y, Pair⟨p, x, y⟩) ∧
     ∀ x ∈ a, ∃ y, Ap⟨f, x, y⟩ ∧ ∀ y', Ap⟨f, x, y'⟩ → y' = y := by
   rw [F.ap_def _ _ (by simp)]; simp only [Fn, zsimp]
@@ -360,15 +375,10 @@ def powEx : Thm Γ (fml% ∀ a, ∃ q, Pow⟨q, a⟩) := .lem "pow.ex" (by
   zunfold Pow_def Sub_def
   zexact Thm.ax .power [a])
 
-/-- A set that contains every pair `⟨x, y⟩` with `x ∈ a` and `y ∈ b`: `𝒫𝒫(a ∪ b)`. -/
-def prodBound : Thm Γ (fml% ∀ a, ∀ b, ∃ w, ∀ x ∈ a, ∀ y ∈ b, ∀ p, Pair⟨p, x, y⟩ → p ∈ w) :=
-  .lem "prod.bound" (by
-  zintro a b
-  zobtain ⟨c, hc⟩ := un2Ex a b
-  zobtain ⟨q, hq⟩ := powEx c
-  zobtain ⟨w, hw⟩ := powEx q
-  zexists w
-  zintro x hx y hy p hp
+/-- `𝒫𝒫(a ∪ b)` contains every pair `⟨x, y⟩` with `x ∈ a` and `y ∈ b`. -/
+def pairPow : Thm Γ (fml% ∀ a, ∀ b, ∀ c, ∀ q, ∀ w, Un2⟨c, a, b⟩ → Pow⟨q, c⟩ → Pow⟨w, q⟩ →
+    ∀ x ∈ a, ∀ y ∈ b, ∀ p, Pair⟨p, x, y⟩ → p ∈ w) := .lem "pair.pow" (by
+  zintro a b c q w hc hq hw x hx y hy p hp
   zunfold Pow_def at hw
   zunfold Pow_def at hq
   zunfold Un2_def at hc
@@ -386,6 +396,16 @@ def prodBound : Thm Γ (fml% ∀ a, ∀ b, ∃ w, ∀ x ∈ a, ∀ y ∈ b, ∀ 
   · zcases upCases x y z v k hv with e e
     · zleft; zrw ← e using fml%[u] u ∈ a; zexact hx
     · zright; zrw ← e using fml%[u] u ∈ b; zexact hy)
+
+/-- A set that contains every pair `⟨x, y⟩` with `x ∈ a` and `y ∈ b`: `𝒫𝒫(a ∪ b)`. -/
+def prodBound : Thm Γ (fml% ∀ a, ∀ b, ∃ w, ∀ x ∈ a, ∀ y ∈ b, ∀ p, Pair⟨p, x, y⟩ → p ∈ w) :=
+  .lem "prod.bound" (by
+  zintro a b
+  zobtain ⟨c, hc⟩ := un2Ex a b
+  zobtain ⟨q, hq⟩ := powEx c
+  zobtain ⟨w, hw⟩ := powEx q
+  zexists w
+  zexact pairPow a b c q w hc hq hw)
 
 def prodEx : Thm Γ (fml% ∀ a, ∀ b, ∃ c, Prod⟨c, a, b⟩) := .lem "prod.ex" (by
   zintro a b
@@ -545,5 +565,230 @@ def guSub : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ x ∈ u, ∀ z, Sub⟨z, x⟩
   zapply hq z
   zunfold Sub_def at hz
   zexact hz)
+
+/-- **Unions of families**: for `i ∈ u` and a function `φ` from `i` to `u`, `⋃_{x ∈ i} φ(x) ∈ u`. -/
+def guUnion (φ : Fml) : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ i ∈ u,
+    (∀ x ∈ i, ∃ y ∈ u, {φ}⟨x, y⟩ ∧ ∀ y', {φ}⟨x, y'⟩ → y' = y) →
+    ∃ s ∈ u, ∀ z, z ∈ s ↔ ∃ x ∈ i, ∃ y, {φ}⟨x, y⟩ ∧ z ∈ y) := .lem "gu.union" (by
+  zintro u hu i hi hF
+  zhave hfun : fml% ∀ x ∈ i, ∃! y, {φ}⟨x, y⟩
+  · zintro x hx
+    zobtain ⟨y, _, hy, hyu⟩ := hF x hx
+    zexists y; zsplit
+    · zexact hy
+    · zexact hyu
+  zobtain ⟨g, hg⟩ := graph φ i hfun
+  -- `⟨x, y⟩ ∈ g` iff `φ(x, y)`, for `x ∈ i`
+  zhave hgr : fml% ∀ x ∈ i, ∀ y, (∃ p, Pair⟨p, x, y⟩ ∧ p ∈ g) ↔ {φ}⟨x, y⟩
+  · zintro x hx y; zsplit
+    · zintro k
+      zobtain ⟨p, hp, hpg⟩ := k
+      zobtain ⟨x', _, y', hy', hq⟩ := hg p hpg
+      zobtain ⟨e1, e2⟩ := pairInj x y x' y' p hp hq
+      zrw ← e1 using fml%[v] {φ}⟨v, y⟩
+      zrw ← e2 using fml%[v] {φ}⟨x', v⟩
+      zexact hy'
+    · zintro k
+      zobtain ⟨p, hp⟩ := pairEx x y
+      zexists p; zsplit
+      · zexact hp
+      · zapply hg p
+        zexists x; zsplit
+        · zexact hx
+        · zexists y; zsplit
+          · zexact k
+          · zexact hp
+  zhave hprem : fml% ∀ x ∈ i, ∃ y ∈ u, ∀ v, (∃ p, Pair⟨p, x, v⟩ ∧ p ∈ g) ↔ v = y
+  · zintro x hx
+    zobtain ⟨y, hyu, hy, hyuq⟩ := hF x hx
+    zexists y; zsplit
+    · zexact hyu
+    · zintro v; zsplit
+      · zintro k
+        zapply hyuq v
+        zapply hgr x hx v; zexact k
+      · zintro e
+        zapply hgr x hx v
+        zrw ← e using fml%[w] {φ}⟨x, w⟩
+        zexact hy
+  zunfold Pair_def Up_def at hgr
+  zunfold Pair_def Up_def at hprem
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, _, _, _, hun⟩ := hu
+  zobtain ⟨s, hsu, hs⟩ := hun i hi g hprem
+  zexists s; zsplit
+  · zexact hsu
+  · zintro z; zsplit
+    · zintro hz
+      zobtain ⟨x, hx, y, hxy, hzy⟩ := hs z hz
+      zexists x; zsplit
+      · zexact hx
+      · zexists y; zsplit
+        · zapply hgr x hx y; zexact hxy
+        · zexact hzy
+    · zintro k
+      zobtain ⟨x, hx, y, hxy, hzy⟩ := k
+      zapply hs z
+      zexists x; zsplit
+      · zexact hx
+      · zexists y; zsplit
+        · zapply hgr x hx y; zexact hxy
+        · zexact hzy)
+
+/-- `𝒫 x ∈ u` for `x ∈ u`. -/
+def guPow : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ x ∈ u, ∃ q ∈ u, Pow⟨q, x⟩) := .lem "gu.pow" (by
+  zintro u hu x hx
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, _, hpow, _, _⟩ := hu
+  zobtain ⟨q, hqu, hq⟩ := hpow x hx
+  zexists q; zsplit
+  · zexact hqu
+  · zunfold Pow_def Sub_def; zexact hq)
+
+/-- `{a, b} ∈ u` for `a, b ∈ u`. -/
+def guUp : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ a ∈ u, ∀ b ∈ u, ∃ p ∈ u, Up⟨p, a, b⟩) := .lem "gu.up" (by
+  zintro u hu a ha b hb
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, hp, _⟩ := hu
+  zobtain ⟨p, hpu, hp'⟩ := hp b hb a ha
+  zexists p; zsplit
+  · zexact hpu
+  · zunfold Up_def; zexact hp')
+
+/-- **Pairs**: `⟨a, b⟩ ∈ u` for `a, b ∈ u`: it is a subset of `{{a}, {a, b}} ∈ u`. -/
+def guPair : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ a ∈ u, ∀ b ∈ u, ∀ p, Pair⟨p, a, b⟩ → p ∈ u) :=
+  .lem "gu.pair" (by
+  zintro u hu a ha b hb p hp
+  zobtain ⟨s, hsu, hs⟩ := guUp u hu a ha a ha
+  zobtain ⟨t, htu, ht⟩ := guUp u hu a ha b hb
+  zobtain ⟨r, hru, hr⟩ := guUp u hu s hsu t htu
+  zapply guSub u hu r hru p
+  zunfold Sub_def
+  zintro z hz
+  zunfold Pair_def at hp
+  zcases hp z hz with k k
+  · zhave e := upUniq a a z s k hs
+    zrw ← e using fml%[v] v ∈ r
+    zexact upMemL s t r hr
+  · zhave e := upUniq a b z t k ht
+    zrw ← e using fml%[v] v ∈ r
+    zexact upMemR s t r hr)
+
+/-- `a ∪ b ∈ u` for `a, b ∈ u`: the union of the family `x ↦ x` on `{a, b}`. -/
+def guUn2 : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ a ∈ u, ∀ b ∈ u, ∃ c ∈ u, Un2⟨c, a, b⟩) := .lem "gu.un2" (by
+  zintro u hu a ha b hb
+  zobtain ⟨i, hiu, hi⟩ := guUp u hu a ha b hb
+  zhave hF : fml% ∀ x ∈ i, ∃ y ∈ u, y = x ∧ ∀ y', y' = x → y' = y
+  · zintro x hx
+    zexists x; zsplit
+    · zcases upCases a b i x hi hx with e e
+      · zrw ← e using fml%[v] v ∈ u; zexact ha
+      · zrw ← e using fml%[v] v ∈ u; zexact hb
+    · zsplit
+      · zrfl
+      · zintro y' e; zexact e
+  zobtain ⟨c, hcu, hc⟩ := guUnion (fml%[x, y] y = x) u hu i hiu hF
+  zexists c; zsplit
+  · zexact hcu
+  · zunfold Un2_def
+    zintro z; zsplit
+    · zintro hz
+      zobtain ⟨x, hx, y, e, hzy⟩ := hc z hz
+      zcases upCases a b i x hi hx with e' e'
+      · zleft
+        zrw e' using fml%[v] z ∈ v
+        zrw e using fml%[v] z ∈ v
+        zexact hzy
+      · zright
+        zrw e' using fml%[v] z ∈ v
+        zrw e using fml%[v] z ∈ v
+        zexact hzy
+    · zintro k
+      zapply hc z
+      zcases k with k k
+      · zexists a; zsplit
+        · zexact upMemL a b i hi
+        · zexists a; zsplit
+          · zrfl
+          · zexact k
+      · zexists b; zsplit
+        · zexact upMemR a b i hi
+        · zexists b; zsplit
+          · zrfl
+          · zexact k)
+
+/-- **Products**: `a × b ∈ u` for `a, b ∈ u`: it is a subset of `𝒫𝒫(a ∪ b) ∈ u`. -/
+def guProd : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ a ∈ u, ∀ b ∈ u, ∀ c, Prod⟨c, a, b⟩ → c ∈ u) :=
+  .lem "gu.prod" (by
+  zintro u hu a ha b hb c hc
+  zobtain ⟨d, hdu, hd⟩ := guUn2 u hu a ha b hb
+  zobtain ⟨q, hqu, hq⟩ := guPow u hu d hdu
+  zobtain ⟨w, hwu, hw⟩ := guPow u hu q hqu
+  zapply guSub u hu w hwu c
+  zunfold Sub_def
+  zintro p hpc
+  zunfold Prod_def at hc
+  zobtain ⟨x, hx, y, hy, hp⟩ := hc p hpc
+  zexact pairPow a b d q w hd hq hw x hx y hy p hp)
+
+/-- **Sets of functions**: a set of functions from `a ∈ u` to `w ∈ u` is in `u`: it is a subset of
+`𝒫(a × w) ∈ u`. -/
+def guFun : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ a ∈ u, ∀ w ∈ u, ∀ s,
+    (∀ f ∈ s, Fn⟨f, a⟩ ∧ ∀ x ∈ a, ∀ y, Ap⟨f, x, y⟩ → y ∈ w) → s ∈ u) := .lem "gu.fun" (by
+  zintro u hu a ha w hw s hs
+  zobtain ⟨c, hc⟩ := prodEx a w
+  zhave hcu := guProd u hu a ha w hw c hc
+  zobtain ⟨q, hqu, hq⟩ := guPow u hu c hcu
+  zapply guSub u hu q hqu s
+  zunfold Sub_def
+  zintro f hf
+  zunfold Pow_def at hq
+  zapply hq f
+  zunfold Sub_def
+  zintro p hp
+  zunfold Prod_def at hc
+  zapply hc p
+  zobtain ⟨hfn, hv⟩ := hs f hf
+  zunfold Fn_def at hfn
+  zobtain ⟨h1, _⟩ := hfn
+  zobtain ⟨x, hx, y, hpxy⟩ := h1 p hp
+  zexists x; zsplit
+  · zexact hx
+  · zexists y; zsplit
+    · zapply hv x hx y
+      zunfold Ap_def
+      zexists p; zsplit
+      · zexact hp
+      · zexact hpxy
+    · zexact hpxy)
+
+/-- `u` has an inductive element. -/
+def guInd : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ w ∈ u, Ind⟨w⟩) := .lem "gu.ind" (by
+  zintro u hu
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, _, _, hinf, _⟩ := hu
+  zunfold Ind_def Emp_def Suc_def
+  zexact hinf)
+
+/-- **`ω ∈ u`**: `ω`, the intersection of the inductive sets, is a subset of an inductive element. -/
+def guOmega : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ o ∈ u, Omega⟨o⟩) := .lem "gu.omega" (by
+  zintro u hu
+  zobtain ⟨w, hwu, hw⟩ := guInd u hu
+  zobtain ⟨o, ho⟩ := Thm.ax (.sep (fml%[z] ∀ v, Ind⟨v⟩ → z ∈ v)) [w]
+  zexists o; zsplit
+  · zapply guSub u hu w hwu o
+    zunfold Sub_def
+    zintro z hz
+    zobtain ⟨k, _⟩ := ho z hz
+    zexact k
+  · zunfold Omega_def
+    zintro z; zsplit
+    · zintro hz
+      zobtain ⟨_, k⟩ := ho z hz
+      zexact k
+    · zintro k
+      zapply ho z; zsplit
+      · zexact k w hw
+      · zexact k)
 
 end TTinZFC.Lib

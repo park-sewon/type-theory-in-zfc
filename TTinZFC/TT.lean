@@ -94,6 +94,7 @@ inductive Der : List Tm → J → Type where
   | unitEta {Γ t} : Der Γ (.tm t unit) → Der Γ (.eqtm t star unit)
   -- Π
   | pi {Γ A B} : Der Γ (.ty A) → Der (A :: Γ) (.ty B) → Der Γ (.ty (pi A B))
+  | piU {Γ A B} : Der Γ (.tm A univ) → Der (A :: Γ) (.tm B univ) → Der Γ (.tm (pi A B) univ)
   | piEq {Γ A A' B B'} : Der Γ (.eqty A A') → Der (A :: Γ) (.eqty B B') →
       Der Γ (.eqty (pi A B) (pi A' B'))
   | lam {Γ A B t} : Der Γ (.ty A) → Der (A :: Γ) (.tm t B) → Der Γ (.tm (lam A t) (pi A B))
