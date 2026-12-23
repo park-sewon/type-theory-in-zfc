@@ -846,6 +846,7 @@ def sets : ECwF.{0, 0, 0, 0, 0, 0} setsCat where
   conv_congr _ := fun e => e
   subTy_congr := Ty.sub_congr
   subTm_congr := Tm.sub_congr
+  conv_sub _ _ _ := FEq.refl _ _
   one := unit
   bang := bang
   bang_uniq := bang_uniq

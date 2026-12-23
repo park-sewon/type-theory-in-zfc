@@ -73,6 +73,11 @@ structure ECwF (C : ECat.{u, v, w}) where
     TyEq A A' → C.Eq σ σ' → TyEq (subTy A σ) (subTy A' σ')
   subTm_congr {Γ Δ : C.Obj} {A : Ty Γ} {t s : Tm Γ A} {σ σ' : C.Hom Δ Γ} (e : TmEq t s)
     (eσ : C.Eq σ σ') : TmEq (conv (subTy_congr (tyRefl A) eσ) (subTm t σ)) (subTm s σ')
+  /-- Conversion commutes with reindexing. This does not follow from the other laws: they hold
+  in a model in which conversion between types of different flags negates the terms over a set
+  with at most one element, and is the identity otherwise. -/
+  conv_sub {Γ Δ : C.Obj} {A B : Ty Γ} (e : TyEq A B) (t : Tm Γ A) (σ : C.Hom Δ Γ) :
+    TmEq (subTm (conv e t) σ) (conv (subTy_congr e (C.refl σ)) (subTm t σ))
   /-- The empty context: a terminal object. -/
   one : C.Obj
   bang (X : C.Obj) : C.Hom X one
