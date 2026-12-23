@@ -56,7 +56,7 @@ cardinal, so ZFC does not prove that it exists, unless ZFC is inconsistent. We
 therefore fix a variable `U` and write [`GU(U)`](TTinZFC/ZFC.lean#L130) for the
 formula that says that `U` is such a universe. The formulas below have `U` as a
 parameter, and the ZFC proofs below have the hypothesis `GU(U)`. We omit `U` from
-the notation, except in the statement of the theorem.
+the notation until we state the theorem.
 
 **Sets.** In ZFC a set is whatever a variable ranges over. The language has no
 names for particular sets, and ZFC is only syntax here, so there is no Lean type of
@@ -92,9 +92,10 @@ of `A`. It returns the formula that defines `f(γ)(a(γ))` and a ZFC proof that 
 set is an element of `B(γ, a(γ))`. It builds this proof from the ZFC proofs
 contained in `f` and `a`. The laws of the CwF hold up to equality provable in ZFC.
 
-**The interpretation.** We interpret a context `Γ` by a definable set `⟦Γ⟧`, a type
-`A` in the context `Γ` by a type `⟦A⟧` over `⟦Γ⟧`, and a term `t` of `A` by a term
-`⟦t⟧` of `⟦A⟧`. For example, `⟦Type⟧` is `U`. The formulas are defined by recursion
+**The interpretation.** We define formulas `⟦Γ⟧`, `⟦A⟧` and `⟦t⟧` for all raw
+contexts and terms. If `Γ ⊢ t : A` is derivable, then `⟦Γ⟧` is a definable set,
+`⟦A⟧` is a type over `⟦Γ⟧`, and `⟦t⟧` is a term of `⟦A⟧`. For example, `⟦Type⟧` is
+`U`. The formulas are defined by recursion
 on raw [contexts](TTinZFC/Model.lean#L70) and
 [terms](TTinZFC/Model.lean#L39). The ZFC proofs are constructed by recursion on
 [derivations](TTinZFC/Model.lean#L390), where each rule is interpreted by
@@ -116,9 +117,10 @@ the language of ZFC. For `Γ ⊢ t : A` it is
 where `⟦Γ⟧(U)`, `⟦A⟧(U, γ)` and `⟦t⟧(U, γ)` are the sets defined by the formulas
 `⟦Γ⟧`, `⟦A⟧` and `⟦t⟧` for the universe `U`. The last part abbreviates that exactly
 one `y` satisfies the formula `⟦t⟧(U, γ, y)`, and that this `y` is an element of
-`⟦A⟧(U, γ)`. For an equality judgement, `judg Γ j` says that both sides define the
-same set. The function [`Model.proof`](TTinZFC/Model.lean#L868) computes the
-proof term, and the theorem
+`⟦A⟧(U, γ)`. For `Γ ⊢ A type`, the formula says that `⟦A⟧(U, γ)` is exactly one set
+for each `γ ∈ ⟦Γ⟧(U)`. For an equality judgement, `judg Γ j` says that both sides
+define the same set. The function [`Model.proof`](TTinZFC/Model.lean#L868)
+computes the proof term, and the theorem
 [`Model.proof_check`](TTinZFC/Model.lean#L871) says that `check` accepts
 it.
 
@@ -158,8 +160,31 @@ is an element of `{∅}`. Line 5 is the formula `judg Γ j` of this judgement.
 `⊢ λA:Type. λx:A. x : Π A:Type. Π x:A. A`.
 
 The file [ModelExamples.lean](TTinZFC/ModelExamples.lean) contains further
-derivations with their ZFC proofs, such as transport along an identity and the
-natural numbers as a W-type.
+derivations, such as the symmetry of identity and the natural numbers as a W-type.
+Their ZFC proofs are computed and checked when the project is built.
+
+## Try it
+
+After `lake build`, write a derivation in a file `My.lean` in the directory of the
+project.
+
+```lean
+import TTinZFC
+open TTinZFC Model
+
+/-- `⊢ λx:1. ⋆ : Π x:1. 1` -/
+def d : Der [] (.tm (.lam .unit .star) (.pi .unit .unit)) :=
+  .lam (.el .unit) (.wk (.el .unit) .star)
+
+#eval IO.println (Print.summary [] (proof d).pf)
+#eval IO.println (Print.full [] (proof d).pf)
+```
+
+The command `lake env lean My.lean` prints the ZFC proof twice. The function
+`Print.summary` prints the main proof and the statements of the lemmas that it
+uses, and `Print.full` prints every step. Even for this derivation the full proof
+has about 2500 lines. A derivation has to be written out rule by rule, because the
+project contains no type checker.
 
 ## Related work
 
