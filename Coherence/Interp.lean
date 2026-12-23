@@ -3,7 +3,7 @@ import Coherence.Structure
 /-!
 # Interpretation of the annotated syntax in a CwF with a universe and Π
 
-For an arbitrary `M : ECwF C` with `S : UPi M`.
+For an arbitrary `M : ECwF C` with `S : TTModel M`.
 
 * (a) For a raw term `t`, an object `X` and an environment `ρ` (a type and a value over `X` for
   each variable), `interp S t X ρ` gives the type of interpretations of `t` as a term (a type over
@@ -47,7 +47,7 @@ structure TyFam (M : ECwF.{u, v, w, u', v', w'} C) (X : C.Obj) where
   Carrier : Type w'
   ty : Carrier → M.Ty X
 
-variable (S : UPi M)
+variable (S : TTModel M)
 
 /-- The interpretations of a term of `U` as a type, by `El`. -/
 def TmFam.el {X : C.Obj} (F : TmFam M X) : TyFam M X where
@@ -192,79 +192,6 @@ def JI (X : C.Obj) (ρ : Env M X) : J → Type w'
 example : (ITm S (.lam .univ .univ (.var 0)) M.one []).Carrier :=
   ⟨.inl ⟨⟩, .inl ⟨⟩, ⟨⟨Nat.zero_lt_succ _⟩⟩, S.U_sub _⟩
 
-/-! ## (b) Equality of terms of equal types
-
-`TmH M t s` (`Structure.lean`): an equality `e` of the types and `conv e t = s`. It does not
-depend on the choice of `e` (`conv_irr`), and it is an equivalence. -/
-
-section
-variable {Γ : C.Obj} {A B D : M.Ty Γ}
-
-/-- Conversion does not depend on the equality of types: both are `conv e' (conv e'⁻¹ (conv e t))`. -/
-def conv_irr (e e' : M.TyEq A B) (t : M.Tm Γ A) : M.TmEq (M.conv e t) (M.conv e' t) :=
-  M.tmTrans
-    (M.tmSymm (M.tmTrans (M.conv_trans (M.tySymm e') e' (M.conv e t)) (M.conv_refl _ _)))
-    (M.conv_congr e' (M.tmTrans (M.conv_trans e (M.tySymm e') t) (M.conv_refl _ t)))
-
-namespace TmH
-
-def refl (t : M.Tm Γ A) : TmH M t t := ⟨M.tyRefl A, M.conv_refl _ t⟩
-
-def symm {t : M.Tm Γ A} {s : M.Tm Γ B} (h : TmH M t s) : TmH M s t :=
-  ⟨M.tySymm h.1, M.tmTrans (M.conv_congr _ (M.tmSymm h.2))
-    (M.tmTrans (M.conv_trans h.1 (M.tySymm h.1) t) (M.conv_refl _ t))⟩
-
-def trans {t : M.Tm Γ A} {s : M.Tm Γ B} {r : M.Tm Γ D} (h : TmH M t s) (h' : TmH M s r) :
-    TmH M t r :=
-  ⟨M.tyTrans h.1 h'.1,
-    M.tmTrans (M.tmSymm (M.conv_trans h.1 h'.1 t)) (M.tmTrans (M.conv_congr h'.1 h.2) h'.2)⟩
-
-/-- An equality of terms of the same type. -/
-def ofEq {t s : M.Tm Γ A} (h : M.TmEq t s) : TmH M t s := ⟨M.tyRefl A, M.tmTrans (M.conv_refl _ t) h⟩
-
-/-- Back to the same type. -/
-def toEq {t s : M.Tm Γ A} (h : TmH M t s) : M.TmEq t s := M.tmTrans (M.tmSymm (M.conv_refl h.1 t)) h.2
-
-/-- Along any equality of the types. -/
-def along {t : M.Tm Γ A} {s : M.Tm Γ B} (h : TmH M t s) (e : M.TyEq A B) : M.TmEq (M.conv e t) s :=
-  M.tmTrans (conv_irr e h.1 t) h.2
-
-/-- A conversion is equal to the term. -/
-def conv (e : M.TyEq A B) (t : M.Tm Γ A) : TmH M (M.conv e t) t := symm ⟨e, M.tmRefl _⟩
-
-def convL {t : M.Tm Γ A} {s : M.Tm Γ D} (e : M.TyEq A B) (h : TmH M t s) : TmH M (M.conv e t) s :=
-  trans (conv e t) h
-
-def convR {t : M.Tm Γ D} {s : M.Tm Γ A} (e : M.TyEq A B) (h : TmH M t s) : TmH M t (M.conv e s) :=
-  trans h (symm (conv e s))
-
-end TmH
-end
-
-/-! The laws of reindexing, as equalities of terms of equal types. -/
-
-namespace TmH
-variable {Γ Δ Θ : C.Obj} {A : M.Ty Γ}
-
-def subId (t : M.Tm Γ A) : TmH M (M.subTm t (C.id Γ)) t := ⟨M.subTy_id A, M.subTm_id t⟩
-
-def subComp (t : M.Tm Γ A) (σ : C.Hom Δ Γ) (τ : C.Hom Θ Δ) :
-    TmH M (M.subTm t (C.comp σ τ)) (M.subTm (M.subTm t σ) τ) :=
-  ⟨M.subTy_comp A σ τ, M.subTm_comp t σ τ⟩
-
-def subHom (t : M.Tm Γ A) {σ σ' : C.Hom Δ Γ} (eσ : C.Eq σ σ') :
-    TmH M (M.subTm t σ) (M.subTm t σ') :=
-  ⟨M.subTy_congr (M.tyRefl A) eσ, M.subTm_congr (M.tmRefl t) eσ⟩
-
-/-- Reindexing an equality of terms of the same type. -/
-def subEq {t s : M.Tm Γ A} (h : M.TmEq t s) (σ : C.Hom Δ Γ) : TmH M (M.subTm t σ) (M.subTm s σ) :=
-  ⟨M.subTy_congr (M.tyRefl A) (C.refl σ), M.subTm_congr h (C.refl σ)⟩
-
-def qPair (σ : C.Hom Δ Γ) (a : M.Tm Δ (M.subTy A σ)) : TmH M (M.subTm (M.q A) (M.pair σ a)) a :=
-  ⟨_, M.q_pair σ a⟩
-
-end TmH
-
 /-! Equality of two interpretations, of the same or of different raw terms. -/
 
 /-- Two interpretations as terms are equal if their terms are equal along an equality of their
@@ -276,122 +203,11 @@ abbrev TmFam.Eq {X : C.Obj} (F G : TmFam M X) (x : F.Carrier) (y : G.Carrier) : 
 abbrev TyFam.Eq {X : C.Obj} (F G : TyFam M X) (x : F.Carrier) (y : G.Carrier) : Type w' :=
   M.TyEq (F.ty x) (G.ty y)
 
-/-! ## Laws derived from those of the CwF -/
-
-/-- Reindexing preserves the equality of terms of equal types, by `conv_sub`. -/
-def TmH.sub {X Y : C.Obj} {A B : M.Ty X} {t : M.Tm X A} {s : M.Tm X B} (h : TmH M t s)
-    (σ : C.Hom Y X) : TmH M (M.subTm t σ) (M.subTm s σ) :=
-  TmH.trans (TmH.symm (TmH.trans (TmH.ofEq (M.conv_sub h.1 t σ)) (TmH.conv _ _)))
-    (TmH.subEq h.2 σ)
-
-/-- Terms in equal pairs are equal. -/
-def TmH.ofSigmaEq {X : C.Obj} {x y : (A : M.Ty X) × M.Tm X A} (h : x = y) : TmH M x.2 y.2 :=
-  match y, h with | _, rfl => TmH.refl _
-
-/-- Reindexed terms in equal pairs are equal. -/
-def TmH.subSigmaEq {X Y : C.Obj} {x y : (A : M.Ty X) × M.Tm X A} (h : x = y) (σ : C.Hom Y X) :
-    TmH M (M.subTm x.2 σ) (M.subTm y.2 σ) :=
-  match y, h with | _, rfl => TmH.refl _
-
 section
-variable {X Y Z W : C.Obj}
-
-/-- Reindexing an equality of types. -/
-abbrev tySub {A B : M.Ty X} (e : M.TyEq A B) (σ : C.Hom Y X) :
-    M.TyEq (M.subTy A σ) (M.subTy B σ) :=
-  M.subTy_congr e (C.refl σ)
-
-/-- Reindexing along equal morphisms. -/
-abbrev tyHom (A : M.Ty X) {σ σ' : C.Hom Y X} (e : C.Eq σ σ') :
-    M.TyEq (M.subTy A σ) (M.subTy A σ') :=
-  M.subTy_congr (M.tyRefl A) e
-
-/-- `f = ⟨p ∘ f, q[f]⟩`. -/
-def homEta {A : M.Ty X} (f : C.Hom Y (M.ext X A)) :
-    C.Eq f (M.pair (C.comp (M.p A) f)
-      (M.conv (M.tySymm (M.subTy_comp A (M.p A) f)) (M.subTm (M.q A) f))) :=
-  C.trans (C.symm (C.id_comp f))
-    (C.trans (C.comp_congr (C.symm (M.pair_pq A)) (C.refl f)) (M.pair_comp (M.p A) (M.q A) f))
-
-/-- Morphisms into `X.A` are equal if their components are. -/
-def homExt {A : M.Ty X} {f g : C.Hom Y (M.ext X A)}
-    (hp : C.Eq (C.comp (M.p A) f) (C.comp (M.p A) g))
-    (hq : TmH M (M.subTm (M.q A) f) (M.subTm (M.q A) g)) : C.Eq f g :=
-  C.trans (homEta f) (C.trans
-    (M.pair_congr hp (TmH.toEq (TmH.convL _ (TmH.convL _ (TmH.convR _ hq)))))
-    (C.symm (homEta g)))
-
-/-- `p ∘ (f ∘ h) = g ∘ h` from `p ∘ f = g`. -/
-def pComp {A : M.Ty X} {f : C.Hom Y (M.ext X A)} {g : C.Hom Y X}
-    (hf : C.Eq (C.comp (M.p A) f) g) (h : C.Hom Z Y) :
-    C.Eq (C.comp (M.p A) (C.comp f h)) (C.comp g h) :=
-  C.trans (C.assoc _ _ _) (C.comp_congr hf (C.refl h))
-
-/-- `q[f ∘ h] = w[h]` from `q[f] = w`. -/
-def qComp {A : M.Ty X} {f : C.Hom Y (M.ext X A)} {T : M.Ty Y} {w : M.Tm Y T}
-    (hf : TmH M (M.subTm (M.q A) f) w) (h : C.Hom Z Y) :
-    TmH M (M.subTm (M.q A) (C.comp f h)) (M.subTm w h) :=
-  TmH.trans (TmH.subComp _ _ _) (TmH.sub hf h)
-
-/-- The components of a pair. -/
-def pair_p {A : M.Ty X} (σ : C.Hom Y X) (a : M.Tm Y (M.subTy A σ)) :
-    C.Eq (C.comp (M.p A) (M.pair σ a)) σ := M.p_pair σ a
-
-/-- The lifting `⟨σ ∘ p, q⟩ : Y.A' → X.A` of `σ`, for `A' = A[σ]`. -/
-def liftE (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ)) :
-    C.Hom (M.ext Y A') (M.ext X A) :=
-  M.pair (C.comp σ (M.p A'))
-    (M.conv (M.tyTrans (M.subTy_congr E (C.refl _)) (M.tySymm (M.subTy_comp A σ (M.p A'))))
-      (M.q A'))
-
-def liftE_p (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ)) :
-    C.Eq (C.comp (M.p A) (liftE σ E)) (C.comp σ (M.p A')) := M.p_pair _ _
-
-def liftE_q (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ)) :
-    TmH M (M.subTm (M.q A) (liftE σ E)) (M.q A') :=
-  TmH.trans (TmH.qPair _ _) (TmH.conv _ _)
-
-def extEq_p {A A' : M.Ty X} (e : M.TyEq A A') :
-    C.Eq (C.comp (M.p A') (extEq M e)) (M.p A) := M.p_pair _ _
-
-def extEq_q {A A' : M.Ty X} (e : M.TyEq A A') :
-    TmH M (M.subTm (M.q A') (extEq M e)) (M.q A) :=
-  TmH.trans (TmH.qPair _ _) (TmH.conv _ _)
-
-def lift_p (σ : C.Hom Y X) (A : M.Ty X) :
-    C.Eq (C.comp (M.p A) (lift M σ A)) (C.comp σ (M.p (M.subTy A σ))) := M.p_pair _ _
-
-def lift_q (σ : C.Hom Y X) (A : M.Ty X) :
-    TmH M (M.subTm (M.q A) (lift M σ A)) (M.q (M.subTy A σ)) :=
-  TmH.trans (TmH.qPair _ _) (TmH.conv _ _)
-
-def sec_p {A : M.Ty X} (a : M.Tm X A) : C.Eq (C.comp (M.p A) (sec M a)) (C.id X) := M.p_pair _ _
-
-def sec_q {A : M.Ty X} (a : M.Tm X A) : TmH M (M.subTm (M.q A) (sec M a)) a :=
-  TmH.trans (TmH.qPair _ _) (TmH.conv _ _)
-
-/-- `liftE σ E = lift σ ∘ extEq E`. -/
-def liftE_lift (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ)) :
-    C.Eq (liftE σ E) (C.comp (lift M σ A) (extEq M E)) :=
-  homExt
-    (C.trans (liftE_p σ E) (C.symm (C.trans (pComp (lift_p σ A) _)
-      (C.trans (C.symm (C.assoc _ _ _)) (C.comp_congr (C.refl σ) (extEq_p E))))))
-    (TmH.trans (liftE_q σ E) (TmH.symm (TmH.trans (qComp (lift_q σ A) _) (extEq_q E))))
-
-/-- `liftE` respects the equality of morphisms, and does not depend on the equality of types. -/
-def liftE_congr {σ σ' : C.Hom Y X} (eσ : C.Eq σ σ') {A : M.Ty X} {A' : M.Ty Y}
-    (E : M.TyEq A' (M.subTy A σ)) (E' : M.TyEq A' (M.subTy A σ')) :
-    C.Eq (liftE σ E) (liftE σ' E') :=
-  homExt (C.trans (liftE_p σ E) (C.trans (C.comp_congr eσ (C.refl _)) (C.symm (liftE_p σ' E'))))
-    (TmH.trans (liftE_q σ E) (TmH.symm (liftE_q σ' E')))
-
-/-- `extEq` along `A = A` is the identity. -/
-def extEq_id {A : M.Ty X} (e : M.TyEq A A) : C.Eq (extEq M e) (C.id (M.ext X A)) :=
-  homExt (C.trans (extEq_p e) (C.symm (C.comp_id _)))
-    (TmH.trans (extEq_q e) (TmH.symm (TmH.subId _)))
+variable {X Y : C.Obj}
 
 /-- `El a = (El b)[σ]` from `a = b[σ]`. -/
-def elSub (S : UPi M) {a : M.Tm Y (S.U Y)} {b : M.Tm X (S.U X)} (σ : C.Hom Y X)
+def elSub (S : TTModel M) {a : M.Tm Y (S.U Y)} {b : M.Tm X (S.U X)} (σ : C.Hom Y X)
     (h : TmH M a (M.subTm b σ)) : M.TyEq (S.El a) (M.subTy (S.El b) σ) :=
   M.tyTrans (S.El_congr (TmH.toEq (TmH.convR (S.U_sub σ) h))) (M.tySymm (S.El_sub b σ))
 

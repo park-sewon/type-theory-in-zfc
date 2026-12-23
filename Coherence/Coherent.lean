@@ -16,7 +16,7 @@ namespace TTinZFC.Coherence
 
 universe u v w u' v' w'
 
-variable {C : ECat.{u, v, w}} {M : ECwF.{u, v, w, u', v', w'} C} (S : UPi M)
+variable {C : ECat.{u, v, w}} {M : ECwF.{u, v, w, u', v', w'} C} (S : TTModel M)
 
 section
 variable {X Y : C.Obj}

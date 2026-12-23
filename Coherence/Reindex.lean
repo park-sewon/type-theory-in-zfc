@@ -36,47 +36,10 @@ theorem Raw.ups_of_var {s : Nat → Raw} {r : Nat → Nat} (hs : ∀ i, s i = .v
   | 0 => rfl
   | i + 1 => by show (s i).wk = _; rw [hs i]; rfl
 
-/-! ## Laws of the CwF for the formers -/
+/-! ## Laws of the formers along a morphism -/
 
 section
-variable {X Y : C.Obj}
-
-/-- `liftE σ E = liftE σ E' ∘ extEq e`. -/
-def liftE_extEq (σ : C.Hom Y X) {A : M.Ty X} {A' A'' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
-    (E' : M.TyEq A'' (M.subTy A σ)) (e : M.TyEq A' A'') :
-    C.Eq (liftE σ E) (C.comp (liftE σ E') (extEq M e)) :=
-  homExt
-    (C.trans (liftE_p σ E) (C.symm (C.trans (pComp (liftE_p σ E') _)
-      (C.trans (C.symm (C.assoc _ _ _)) (C.comp_congr (C.refl σ) (extEq_p e))))))
-    (TmH.trans (liftE_q σ E) (TmH.symm (TmH.trans (qComp (liftE_q σ E') _) (extEq_q e))))
-
-/-- `liftE σ E = (lift σ A ∘ extEq e₁) ∘ extEq e₂`. -/
-def liftE_lift2 (σ : C.Hom Y X) {A : M.Ty X} {A' A'' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
-    (e₁ : M.TyEq A'' (M.subTy A σ)) (e₂ : M.TyEq A' A'') :
-    C.Eq (liftE σ E) (C.comp (C.comp (lift M σ A) (extEq M e₁)) (extEq M e₂)) :=
-  C.trans (liftE_extEq σ E e₁ e₂) (C.comp_congr (liftE_lift σ e₁) (C.refl _))
-
-/-- `A = A[τ]` along `τ ∘ p` and `p ∘ liftE σ E`: the step of an old variable under a binder. -/
-def liftE_old (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subTy A σ))
-    {T : M.Ty X} (t : M.Tm X T) :
-    TmH M (M.subTm (M.subTm t σ) (M.p A')) (M.subTm (M.subTm t (M.p A)) (liftE σ E)) :=
-  TmH.trans (TmH.symm (TmH.subComp _ σ (M.p A')))
-    (TmH.trans (TmH.subHom _ (C.symm (liftE_p σ E))) (TmH.subComp _ (M.p A) (liftE σ E)))
-
-/-- Converted terms, along `σ`. -/
-def TmH.convSub {σ : C.Hom Y X} {A B : M.Ty X} {A' B' : M.Ty Y} (e' : M.TyEq A' B')
-    (e : M.TyEq A B) {y : M.Tm Y A'} {x : M.Tm X A} (h : TmH M y (M.subTm x σ)) :
-    TmH M (M.conv e' y) (M.subTm (M.conv e x) σ) :=
-  TmH.convL e' (TmH.trans h (TmH.sub (TmH.symm (TmH.conv e x)) σ))
-
-/-- The codomain of a Π, along `σ`, as the congruences of Π need it. -/
-def codStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
-    {B' : M.Ty (M.ext Y A')} (eA : M.TyEq A' (M.subTy A σ))
-    (eB : M.TyEq B' (M.subTy B (liftE σ eA))) :
-    M.TyEq B' (M.subTy (M.subTy B (lift M σ A)) (extEq M eA)) :=
-  M.tyTrans eB (M.tyTrans (tyHom B (liftE_lift σ eA)) (M.subTy_comp B _ _))
-
-variable (S : UPi M)
+variable {X Y : C.Obj} (S : TTModel M)
 
 /-- Π along `σ`. -/
 def piTyStep (σ : C.Hom Y X) {A : M.Ty X} {B : M.Ty (M.ext X A)} {A' : M.Ty Y}
@@ -144,7 +107,7 @@ def RTy.full (σ : C.Hom Y X) {F : TmFam M X} {G : TmFam M Y} {D : TyFam M X} {D
 
 end
 
-variable (S : UPi M)
+variable (S : TTModel M)
 
 /-- A kit for reindexing: a relation between `σ`, `s`, `ρ` and `ρ'` that gives the
 interpretations of the variables, and is preserved under a binder. -/

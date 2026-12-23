@@ -28,56 +28,7 @@ theorem Raw.upR_id : Raw.upR _root_.id = _root_.id := by
 theorem Raw.ren_id (t : Raw) : t.ren _root_.id = t := by
   induction t <;> simp only [Raw.ren, Raw.upR_id, _root_.id, *]
 
-/-! ## Morphisms -/
-
-section
-variable {X : C.Obj}
-
-/-- Sections of equal terms are equal. -/
-def secCongr {A : M.Ty X} {a a' : M.Tm X A} (h : TmH M a a') : C.Eq (sec M a) (sec M a') :=
-  homExt (C.trans (sec_p a) (C.symm (sec_p a'))) (TmH.trans (sec_q a) (TmH.trans h (TmH.symm (sec_q a'))))
-
-/-- For `A = A'`, `liftE id E : X.A' → X.A` is inverse to `extEq : X.A → X.A'`. -/
-def swapE {A A' : M.Ty X} (eA : M.TyEq A A') : M.TyEq A' (M.subTy A (C.id X)) :=
-  M.tyTrans (M.tySymm eA) (M.tySymm (M.subTy_id A))
-
-def swap_extEq {A A' : M.Ty X} (eA : M.TyEq A A') :
-    C.Eq (C.comp (liftE (C.id X) (swapE eA)) (extEq M eA)) (C.id (M.ext X A)) :=
-  homExt
-    (C.trans (pComp (liftE_p (C.id X) (swapE eA)) _)
-      (C.trans (C.comp_congr (C.id_comp _) (C.refl _))
-        (C.trans (extEq_p eA) (C.symm (C.comp_id _)))))
-    (TmH.trans (qComp (liftE_q (C.id X) (swapE eA)) _)
-      (TmH.trans (extEq_q eA) (TmH.symm (TmH.subId _))))
-
-/-- A type over `X.A'` equal to `T` along `liftE id` is equal to it along `extEq`. -/
-def swapTyEq {A A' : M.Ty X} (eA : M.TyEq A A') {T : M.Ty (M.ext X A)} {T' : M.Ty (M.ext X A')}
-    (h : M.TyEq T' (M.subTy T (liftE (C.id X) (swapE eA)))) :
-    M.TyEq T (M.subTy T' (extEq M eA)) :=
-  M.tyTrans (M.tySymm (M.subTy_id T))
-    (M.tyTrans (tyHom T (C.symm (swap_extEq eA))) (M.tyTrans (M.subTy_comp T _ _) (tySub (M.tySymm h) _)))
-
-/-- A term over `X.A'` equal to `u` along `liftE id` is equal to it along `extEq`. -/
-def swapTmEq {A A' : M.Ty X} (eA : M.TyEq A A') {T : M.Ty (M.ext X A)} {T' : M.Ty (M.ext X A')}
-    {u : M.Tm (M.ext X A) T} {u' : M.Tm (M.ext X A') T'}
-    (h : TmH M u' (M.subTm u (liftE (C.id X) (swapE eA)))) :
-    TmH M u (M.subTm u' (extEq M eA)) :=
-  TmH.trans (TmH.symm (TmH.subId u))
-    (TmH.trans (TmH.subHom u (C.symm (swap_extEq eA))) (TmH.trans (TmH.subComp u _ _) (TmH.sub (TmH.symm h) _)))
-
-/-- η: `liftE p E ∘ ⟨id, q⟩ = id` on `X.A`. -/
-def etaHom {A : M.Ty X} {A' : M.Ty (M.ext X A)} (E : M.TyEq A' (M.subTy A (M.p A)))
-    (ev : M.TyEq (M.subTy A (M.p A)) A') :
-    C.Eq (C.comp (liftE (M.p A) E) (sec M (M.conv ev (M.q A)))) (C.id (M.ext X A)) :=
-  homExt
-    (C.trans (pComp (liftE_p (M.p A) E) _)
-      (C.trans (C.symm (C.assoc _ _ _)) (C.comp_congr (C.refl _) (sec_p _))))
-    (TmH.trans (qComp (liftE_q (M.p A) E) _)
-      (TmH.trans (sec_q _) (TmH.trans (TmH.conv ev _) (TmH.symm (TmH.subId _)))))
-
-end
-
-variable (S : UPi M)
+variable (S : TTModel M)
 
 /-- Application to a converted function. -/
 def appConv {X : C.Obj} {A : M.Ty X} {B : M.Ty (M.ext X A)} (e : M.TyEq (S.Pi A B) (S.Pi A B))
