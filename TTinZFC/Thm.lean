@@ -277,6 +277,8 @@ def wk (h : ∀ ψ ∈ Δ, ψ ∈ Γ) (p : Thm Δ φ) : Thm Γ φ :=
 def ren (l : List Nat) (k : Nat) (h : ∀ ψ ∈ Δ, ψ.at_ l k ∈ Γ) (p : Thm Δ φ) :
     Thm Γ (φ.at_ l k) :=
   ⟨.ren l k Δ p.pf, fun V => by simpa [inferL, p.ok V] using h⟩
+/-- A proof without hypotheses, in any context: weakening. -/
+def closed (p : Thm [] φ) : Thm Γ φ := wk (fun _ h => by simp at h) p
 /-- The lemma `n`, proved by `p`. -/
 def lem (n : String) (p : Thm [] φ) : Thm Γ φ :=
   ⟨.lem n φ p.pf, fun V => by simp [inferL, p.ok V]⟩

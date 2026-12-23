@@ -43,7 +43,8 @@ def mkCons (φ Γ : Expr) : Expr := mkApp3 (mkConst ``List.cons [.zero]) (mkCons
 def norm (e : Expr) (extra : Array Name := #[]) : MetaM Simp.Result := do
   let some ext ← getSimpExtension? `zsimp | throwError "the simp set zsimp is missing"
   let mut th ← ext.getTheorems
-  for n in extra do th ← th.addConst n
+  for n in extra do
+    th ← if (← getConstInfo n) matches .thmInfo _ then th.addConst n else th.addDeclToUnfold n
   let ctx ← Simp.mkContext (config := {}) (simpTheorems := #[th])
     (congrTheorems := ← getSimpCongrTheorems)
   let (r, _) ← simp e ctx (simprocs := #[← Simp.getSimprocs])
@@ -122,7 +123,10 @@ def elabAtom (Γ : Expr) (stx : Syntax) : TacticM (Expr × Expr) := do
     let m ← mkMem φ Γ
     return (← mkAppOptM ``Thm.hyp #[Γ, φ, m], φ)
   let (Γ', φ) ← getThm ty
-  unless ← isDefEq Γ' Γ do throwError "the proof has other hypotheses:{indentExpr Γ'}"
+  -- a proof without hypotheses is weakened
+  let t ← if ← isDefEq Γ' Γ then pure t
+    else if (← whnfR Γ').isAppOf ``List.nil then mkAppOptM ``Thm.closed #[Γ, φ, t]
+    else throwError "the proof has other hypotheses:{indentExpr Γ'}"
   let r ← norm φ
   if r.expr == φ then return (t, φ)
   return (← mkAppM ``Thm.cast #[← r.getProof, t], r.expr)
@@ -186,8 +190,9 @@ elab "znorm" : tactic => do
   replaceMainGoal [← normGoal g]
 
 /-- `∀I` and `→I`, naming the variable or the hypothesis. -/
-elab "zintro" xs:(ppSpace colGt ident)+ : tactic => do
+elab "zintro" xs:(ppSpace colGt binderIdent)+ : tactic => do
   for x in xs do
+    let x : Term := ⟨if x.raw[0].isIdent then x.raw[0] else mkHole x⟩
     let (g, _, φ) ← goalParts
     let φ ← whnfR φ
     if φ.isAppOfArity ``Fml.all 1 then

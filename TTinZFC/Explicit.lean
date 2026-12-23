@@ -1,5 +1,5 @@
 import TTinZFC.Main
-import TTinZFC.Tactic
+import TTinZFC.Lib
 /-!
 # Explicit ZFC proofs from derivations
 
@@ -12,15 +12,6 @@ rule, its `stmt`.
 
 namespace TTinZFC
 open Fml
-
-/-- `GU(u)`, as a formula with a parameter. -/
-def GUf : F 1 := ⟨fGU, by
-  simp [fGU, fUp, fEmp, fSuc, fPair, bd, Fml.and, Fml.ex, Fml.iff, Fml.or, Fml.ren, pl, up, cons]⟩
-
-@[zsimp] theorem fGU_at (i k : Nat) : fGU.ren (pl [i] k) = GUf.ap [i] := by
-  unfold F.ap; apply ren_congr; intro n h
-  have : n = 0 := by have := GUf.bd; simp only [GUf] at this; omega
-  subst this; rfl
 
 namespace Explicit
 open Tac

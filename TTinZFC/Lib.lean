@@ -11,6 +11,7 @@ step (`Thm.lem`), so it is checked once however often it is used.
   (Kuratowski), with existence, uniqueness and injectivity, and the projections `Fst`, `Snd`;
 * `Sub⟨a, b⟩ : a ⊆ b`, the union `Un2⟨c, a, b⟩` and the power set `Pow⟨q, a⟩`;
 * a bound for `A × B`, and the product `Prod⟨c, a, b⟩`;
+* `GUf⟨u⟩`: `u` is a Grothendieck universe;
 * for any formula `φ`: a set is determined by its elements (`setUniq`), and, by Replacement, the
   image and the graph of a function defined by `φ` (`image`, `graph`).
 
@@ -18,8 +19,20 @@ A schema lemma takes the formula `φ` as an argument; its variables `0, 1` are t
 other variables are names of the caller.
 -/
 
-namespace TTinZFC.Lib
-open Fml Tac
+namespace TTinZFC
+open Fml
+
+/-- `GU(u)`, as a formula with a parameter. -/
+def GUf : F 1 := ⟨fGU, by
+  simp [fGU, fUp, fEmp, fSuc, fPair, bd, Fml.and, Fml.ex, Fml.iff, Fml.or, Fml.ren, pl, up, cons]⟩
+
+@[zsimp] theorem fGU_at (i k : Nat) : fGU.ren (pl [i] k) = GUf.ap [i] := by
+  unfold F.ap; apply ren_congr; intro n h
+  have : n = 0 := by have := GUf.bd; simp only [GUf] at this; omega
+  subst this; rfl
+
+namespace Lib
+open Tac
 
 variable {Γ : List Fml}
 

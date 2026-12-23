@@ -1,5 +1,6 @@
 import TTinZFC.Print
 import TTinZFC.Lib
+import TTinZFC.Cat
 /-! # Explicit ZFC proofs, printed and checked -/
 
 namespace TTinZFC.ExplicitExamples
@@ -33,6 +34,19 @@ def libProof : Thm [] (fml% ⊥ → ⊥) := by
 
 #eval check libProof.pf [] (fml% ⊥ → ⊥)
 #eval (libProof.pf.steps, Print.stepsByLemma libProof.pf)
+
+/-- Check a closed proof, and count its steps. -/
+def chk {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.pf.steps)
+
+section
+open Cat
+/-! The category of sets: the laws at `{∅}`, checked. -/
+#eval chk (id_comp (bang unit))
+#eval chk (comp_id (bang unit))
+#eval chk (assoc (bang unit) (id unit) (bang unit))
+#eval chk (comp_congr (EqH.refl (id unit)) (bang_uniq (id unit)))
+#eval chk (bang_uniq (comp (id unit) (bang unit)))
+end
 
 #print axioms translate_check
 
