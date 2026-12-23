@@ -171,10 +171,15 @@ partial def fmtGo (c : Cx) (φ : Fml) : String :=
     | _, some (.mem 0 k, ψ) => if k ≠ 0 then s!"(∃{x}∈{c.name (k - 1)}. {fmt c1 ψ})"
         else s!"(∃{x}. {fmt c1 φ})"
     | _, some (d, ψ) =>
-      -- `let`: `∃x. x = T ∧ ψ(x)`, with `x` printed once in `ψ`, is `ψ(T)`
-      match (if ((fmt (c.push c.mark) ψ).splitOn c.mark).length = 2 then asDef c d else none) with
-      | some t => fmt (c.push t) ψ
-      | none => s!"(∃{x}. {fmt c1 φ})"
+      -- `let`: `∃x. x = T ∧ ψ(x)`, with `x` printed once in `ψ`, is `ψ(T)`. `ψ` is printed once,
+      -- with a mark for `x`, which is then replaced by `T` or by the name of `x`.
+      let s := fmt (c.push c.mark) ψ
+      match (if (s.splitOn c.mark).length = 2 then asDef c d else none) with
+      | some t => s.replace c.mark t
+      | none =>
+        if ((c.extra ++ templates).any fun tm => (matchT tm.t tm.n φ).isSome) ||
+            (asIff φ).isSome || (asUniq φ).isSome then s!"(∃{x}. {fmt c1 φ})"
+        else s!"(∃{x}. ({fmt c1 d} ∧ {s.replace c.mark x}))"
     | _, _ => s!"(∃{x}. {fmt c1 φ})"
   else if let some (φ, ψ) := asAnd φ then s!"({fmt c φ} ∧ {fmt c ψ})"
   else match φ with
