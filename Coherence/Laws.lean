@@ -432,6 +432,33 @@ def secStepTy (σ : C.Hom Y X) {A : M.Ty X} {A' : M.Ty Y} (E : M.TyEq A' (M.subT
     M.TyEq (M.subTy (M.subTy T (sec M a)) σ) (M.subTy T' (sec M a')) :=
   M.tyTrans (subSubHom T _ σ (secStep σ E ha)) (M.tySymm (M.tyTrans (tySub eT _) (subSub T _ _)))
 
+/-- `σ.A ∘ τ.A' = (σ ∘ τ).A`. -/
+def liftE_comp {Z : C.Obj} (σ : C.Hom Y X) (τ : C.Hom Z Y) {A : M.Ty X} {A' : M.Ty Y}
+    {A'' : M.Ty Z} (E : M.TyEq A' (M.subTy A σ)) (E' : M.TyEq A'' (M.subTy A' τ))
+    (E'' : M.TyEq A'' (M.subTy A (C.comp σ τ))) :
+    C.Eq (C.comp (liftE σ E) (liftE τ E')) (liftE (C.comp σ τ) E'') :=
+  homExt
+    (C.trans (pComp (liftE_p σ E) _) (C.trans (C.symm (C.assoc _ _ _))
+      (C.trans (C.comp_congr (C.refl σ) (liftE_p τ E'))
+        (C.trans (C.assoc _ _ _) (C.symm (liftE_p _ E''))))))
+    (TmH.trans (qComp (liftE_q σ E) _) (TmH.trans (liftE_q τ E') (TmH.symm (liftE_q _ E''))))
+
+/-- `σ.A = liftE σ` along `A[σ] = A[σ]`. -/
+def lift_liftE (σ : C.Hom Y X) (A : M.Ty X) : C.Eq (lift M σ A) (liftE σ (M.tyRefl _)) :=
+  C.symm (C.trans (liftE_lift σ _) (C.trans (C.comp_congr (C.refl _) (extEq_id _)) (C.comp_id _)))
+
+/-- `liftE id` along `A = A[id]` is the identity. -/
+def liftE_idE {A : M.Ty X} (E : M.TyEq A (M.subTy A (C.id X))) : C.Eq (liftE (C.id X) E) (C.id _) :=
+  homExt (C.trans (liftE_p _ E) (C.trans (C.id_comp _) (C.symm (C.comp_id _))))
+    (TmH.trans (liftE_q _ E) (TmH.symm (TmH.subId _)))
+
+/-- `liftE id E` and `liftE id E'` are inverse, for `A' = A` and `A = A'`. -/
+def liftE_id_inv {A A' : M.Ty X} (E : M.TyEq A' (M.subTy A (C.id X)))
+    (E' : M.TyEq A (M.subTy A' (C.id X))) :
+    C.Eq (C.comp (liftE (C.id X) E) (liftE (C.id X) E')) (C.id (M.ext X A)) :=
+  C.trans (liftE_comp _ _ E E' (M.tyTrans E' (subSubR E _)))
+    (C.trans (liftE_congr (C.id_comp _) _ (M.tySymm (M.subTy_id A))) (liftE_idE _))
+
 /-- Liftings along a commuting square `ρ ∘ τ = σ ∘ ρ'`: `σ.A ∘ ρ'.A' = ρ.A ∘ τ.A[ρ]`. -/
 def liftSquare {X Y Z Z' : C.Obj} {σ : C.Hom Y X} {ρ : C.Hom Z X} {ρ' : C.Hom Z' Y}
     {τ : C.Hom Z' Z} (hsq : C.Eq (C.comp ρ τ) (C.comp σ ρ')) {A : M.Ty X} {A' : M.Ty Y}
