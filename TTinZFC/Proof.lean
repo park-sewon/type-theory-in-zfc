@@ -210,7 +210,7 @@ def inferL (V : Cache) : List Fml → Pf → Option Fml
 
 /-! ### Soundness -/
 
-section Sound
+section CheckSound
 variable {T : Fml → Prop}
 
 theorem Prf.andI {Γ φ ψ} (h : Prf T Γ φ) (h' : Prf T Γ ψ) : Prf T Γ (.and φ ψ) :=
@@ -409,7 +409,7 @@ theorem inferL_sound {V : Cache} (hV : ∀ n φ, (n, φ) ∈ V → Prf ZFC [] φ
       · simp only [Option.some.injEq] at h; subst h; exact (ih ‹_›).weak fun _ h => by cases h
       · cases h
 
-end Sound
+end CheckSound
 
 /-! ### The checker -/
 

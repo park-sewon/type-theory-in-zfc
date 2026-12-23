@@ -27,8 +27,9 @@ def dEtaPi : Der [.pi .unit .unit]
   .eta (.el (.wk dPi .unit)) (.el (.wk (.el (.wk dPi .unit)) (.wk dPi .unit))) (.var dPi)
 
 /-- Whether the proof of a derivation checks, and its steps and lemmas. -/
-def report {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Bool × Nat × Nat) :=
-  (proof d).map fun t => (check t.pf [] (judg Γ j), t.pf.steps, t.pf.lemmas)
+def report {Γ : List Raw} {j : J} (d : Der Γ j) : Bool × Nat × Nat :=
+  let t := proof d
+  (check t.pf [] (judg Γ j), t.pf.steps, t.pf.lemmas)
 
 #eval report dStar
 #eval report dEta
@@ -37,7 +38,7 @@ def report {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Bool × Nat × Nat) 
 #eval report dBeta
 #eval report dEtaPi
 
-#eval (proof dStar).map fun t => Print.stepsByLemma t.pf
+#eval Print.stepsByLemma (proof dStar).pf
 
 /-- The substitution lemma under a binder: `(λy:1. x)[⋆/x]`, in the empty context. -/
 def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _, CwF.star_into _⟩
@@ -45,6 +46,47 @@ def substLam := instLemma (Γ := []) (A := .unit) (a := .star) ⟨CwF.Emp_fun _,
 /-- Whether a closed theorem's proof checks, and its steps. -/
 def thmReport {φ : Fml} (t : Thm [] φ) : Bool × Nat := (check t.pf [] φ, t.pf.steps)
 #eval thmReport substLam
+
+/-! ### The library and the laws of the CwF, checked -/
+
+open Lib in
+/-- The library, with the schemas at `x = y`; checked, with its steps per lemma. -/
+def libProof : Thm [] (fml% ⊥ → ⊥) := by
+  zintro h
+  zhave l0 := graph (fml%[x, y] x = y)
+  zhave l1 := fstPair
+  zhave l2 := sndPair
+  zhave l3 := prodUniq
+  zhave l4 := oneUniq
+  zhave l5 := oneEx
+  zexact h
+
+#eval thmReport libProof
+#eval Print.stepsByLemma libProof.pf
+
+section
+open Cat CwF
+/-! The category of sets: the laws at `{∅}`. -/
+#eval thmReport (EqH.id_comp (bang unit))
+#eval thmReport (EqH.comp_id (bang unit))
+#eval thmReport (EqH.assoc (bang unit) (id unit) (bang unit))
+#eval thmReport (EqH.comp_congr (FEq.refl _ _ : EqH (id unit) (id unit)) (bang_uniq (id unit)))
+#eval thmReport (bang_uniq (comp (id unit) (bang unit)))
+
+/-! The category with families: `1.1`, with `p`, `q`, `⟨id, ⋆⟩`, and the laws. -/
+def one1 : Obj := ext unit (Unit unit)
+def idStar : Hom unit one1 := pair (id unit) ((star unit).conv (FEq.symm (Ty.sub_id _)))
+#eval thmReport one1.ex
+#eval thmReport (EqH.pair_pq (Unit unit))
+#eval thmReport (EqH.p_pair (id unit) ((star unit).conv (FEq.symm (Ty.sub_id (Unit unit)))))
+#eval thmReport (q_pair' (id unit) ((star unit).conv (FEq.symm (Ty.sub_id (Unit unit)))))
+#eval thmReport (EqH.pair_comp (id unit) ((star unit).conv (FEq.symm (Ty.sub_id (Unit unit))))
+  (bang one1))
+#eval thmReport (unit_eta (q (Unit unit)).ex ((q (Unit unit)).mem.congrTy (Unit_sub (p (Unit unit)))))
+#eval thmReport (Unit_sub idStar)
+#eval thmReport (emptyU one1).mem
+#eval thmReport (unitU one1).mem
+end
 
 /-! ### Printed proofs -/
 
@@ -57,9 +99,7 @@ def abbrevs : List Print.Tmpl :=
 
 /-- Print the summary of the proof of a derivation. -/
 def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
-  match proof d with
-  | some t => IO.println (Print.summary abbrevs t.pf)
-  | none => IO.println "outside the fragment"
+  IO.println (Print.summary abbrevs (proof d).pf)
 
 #eval summary dStar
 #eval summary dLam
@@ -67,14 +107,13 @@ def summary {Γ : List Raw} {j : J} (d : Der Γ j) : IO Unit :=
 
 /-- Print the readable proof of a derivation, with the lemmas `shown` and their proofs. -/
 def readable {Γ : List Raw} {j : J} (shown : List String) (d : Der Γ j) : IO Unit :=
-  match proof d with
-  | some t => IO.println (Print.readable abbrevs shown t.pf)
-  | none => IO.println "outside the fragment"
+  IO.println (Print.readable abbrevs shown (proof d).pf)
 
 #eval readable ["lam.fun", "lam.into"] dLam
 #eval readable [] dStar
 
-#print axioms proof_check
 #print axioms Model.interpretation
+#print axioms Model.proof_check
+#print axioms Model.consistency
 
 end TTinZFC.ModelExamples

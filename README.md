@@ -1,173 +1,115 @@
-# type-theory-in-zfc
+# Type theory in ZFC
 
-A Lean 4 formalization of the set-theoretic interpretation of type theory as a theorem about
-derivability in ZFC. No dependencies.
+It is well known that type theory has a model in sets. The model is a category
+with families (CwF) over the category of sets, where a set is a set of ZFC. A
+formalization of this model often takes its sets from the proof assistant. In
+Lean, for example, a set can be an element of Mathlib's type `ZFSet`. Soundness
+is then a theorem of Lean about the elements of `ZFSet`, and it does not produce
+a proof in ZFC.
 
-This is a prototype by Sewon Park. Claude (Anthropic) was used to write the Lean code and this
-documentation. The code has not been fully reviewed by a human.
+This project carries the interpretation to the end. We define the
+[syntax of a type theory](TTinZFC/TT.lean#L11) and the
+[syntax of ZFC](TTinZFC/FOL.lean#L15) in Lean, and we use Lean as the
+metatheory of both. We then define a
+[computable function](TTinZFC/Model.lean#L494) that takes a derivation of
+`Γ ⊢ t : A` and returns a proof in ZFC that `⟦t⟧` is an element of `⟦A⟧`. The CwF
+is the method. Each of its operations transforms ZFC proofs into ZFC proofs.
 
-What the project does:
+This is a prototype by Sewon Park. Claude (Anthropic) was used to write the Lean
+code and this documentation. The code has not been fully reviewed by a human.
 
-1. **Both syntaxes are deeply embedded.** For ZFC: formulas are a syntax defined in Lean (`Fml`),
-   the axioms are such formulas (`ZFC`), and proofs are derivations in a natural deduction calculus
-   (`Prf`); a theorem says that a formula is provable from these axioms, not that it holds in Lean's
-   own sets. For the type theory: raw terms and derivations `Der Γ j` (`TT.lean`).
-2. **The category of ZFC-definable sets and a category with families on it are defined
-   explicitly** (`Cat.lean`, `CwF.lean`, `Pi.lean`). An object is a formula with a ZFC proof that it
-   defines exactly one set, a morphism a formula with a ZFC proof that it defines a function, and
-   every law is a ZFC proof that two formulas have the same values. They are instances of the
-   abstract structures `ECat` and `ECwF` (`Struct.lean`).
-3. **A computable function maps a derivation of the fragment to a ZFC proof** (`Model.lean`).
-   `translate` computes, by recursion on the derivation, objects, types and terms of the category
-   with families, and `Model.proof d` is the ZFC proof of `judg Γ j` that they give. It is a proof
-   term, which the computable checker `check` accepts (`proof_check`).
-4. **The theorem:**
+## The construction
 
-       theorem Model.interpretation : InFrag d → Prf ZFC [] (judg Γ j)
+We define the two theories, then the
+[category of sets of ZFC](TTinZFC/CwF.lean#L739), then
+[a CwF on this category](TTinZFC/CwF.lean#L754), and finally the
+[interpretation of derivations](TTinZFC/Model.lean#L278) in the CwF.
 
-   It follows from `proof_check` and the soundness of the checker, `check_sound`. For
-   `Γ ⊢ t : A`, `judg Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ∃!y. ⟦t⟧(γ,y)`, and this `y`
-   is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly one value, and it is the
-   same. `GU(U)` says that `U` is a Grothendieck universe with an infinite element.
+**ZFC.** A formula is an element of an inductive type
+[`Fml`](TTinZFC/FOL.lean#L15), built from `∈`, `=`, the connectives and the
+quantifiers. The axioms of ZFC are a predicate
+[`ZFC`](TTinZFC/ZFC.lean#L110) on formulas, and
+[`Prf ZFC Γ φ`](TTinZFC/FOL.lean#L121) says that `φ` is derivable from the
+axioms and the hypotheses `Γ`. Proofs are also data. A proof term is an element
+of an inductive type [`Pf`](TTinZFC/Proof.lean#L112), and a computable function
+[`check`](TTinZFC/Proof.lean#L450) decides whether a proof term proves a given
+formula. We prove that `check` is
+[sound for `Prf`](TTinZFC/Proof.lean#L454).
 
-**The fragment `InFrag` is `0`, `1`, `Π` and `Type`, without `piU`**: the structural and equality
-rules, `Type` (`univ`, `el`, `elEq`), `0`, `1` and `Π`, but not `piU` (`Π` in the universe, which
-needs the universe to be closed under `Π`). See the table below.
+**The type theory.** The type theory has one universe `Type`, the types `0` and
+`1`, and dependent products `Π` with β and η. The universe contains `0` and `1`.
+The [raw terms](TTinZFC/TT.lean#L11) form an inductive type, and
+[`Der Γ j`](TTinZFC/TT.lean#L59) is the inductive type of derivations of the
+judgement `j` in the context `Γ`.
 
-**The full theory is covered only by the older semantic proof**, by soundness in every model and
-completeness:
+**The universe.** We interpret `Type` by a Grothendieck universe `U` with an
+infinite element. ZFC does not prove that such a set exists. Every formula below
+therefore has `U` as a parameter, and every ZFC proof has the hypothesis
+[`GU(U)`](TTinZFC/ZFC.lean#L130), which says that `U` is such a universe.
 
-    theorem interpretation : Der Γ j → Prf ZFC [] (stmt Γ j)
-    theorem consistency    : ¬ Prf ZFCU [] .bot → ¬ ∃ t, Nonempty (Der [] (.tm t .empty))
+**The category of sets.** The language of ZFC has no terms, so we give a set by a
+formula that defines it.
 
-`stmt Γ j` is the closed formula `∀U. GU(U) → ∀γ∈⟦Γ⟧. ⟦j⟧(U,γ)`, and `ZFCU` is ZFC with
-`∃U. GU(U)`. Here `ZFC ⊢` is obtained by completeness, so this is not an explicit ZFC proof. This
-route (`Sets`, `Trees`, `Interp`, `Sound`, `Main`) is to be removed once the category with families
-covers all rules.
+- An [object](TTinZFC/Cat.lean#L241) is a formula `X(x)` with a ZFC proof that
+  exactly one set satisfies it.
+- A [morphism](TTinZFC/Cat.lean#L246) from `X` to `Y` is a formula `f(x, y)` with
+  a ZFC proof that it defines a function from `X` to `Y`.
+- An [equality of two morphisms](TTinZFC/Cat.lean#L252) is a ZFC proof that they
+  have the same values.
 
-## The type theory
+If the sets were those of `ZFSet`, an object would be an element of a Lean type
+and a morphism would be a Lean function. Here both consist of syntax.
 
-`0, 1, 2, Σ, Π, W, Id` with equality reflection, an impredicative `Prop : Type` with
-`PLift : Prop → Type` and definitional proof irrelevance, `PLift ⊥ → 0`, and one universe `Type`,
-closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
+**The category with families.** Types and terms are given in the same way.
 
-## Files
+- A [type over `Γ`](TTinZFC/CwF.lean#L33) is a formula `A(γ, s)` with a ZFC proof
+  that it defines exactly one set `A(γ)` for each `γ ∈ Γ`.
+- A [term of `A`](TTinZFC/CwF.lean#L38) is a formula `t(γ, y)` with a ZFC proof
+  that it defines exactly one set `t(γ)` for each `γ ∈ Γ`, and a ZFC proof that
+  `t(γ) ∈ A(γ)`.
 
-| File | Contents |
-|---|---|
-| `FOL.lean` | formulas, natural deduction, soundness, completeness |
-| `ZFC.lean` | the axioms of ZFC, `GU`, and what they mean in a structure (`zfc_iff`, `sat_fGU`) |
-| `TT.lean` | raw terms and derivations `Der Γ j` |
-| `Sets.lean` | (older route) pairs, functions and bounds in a model of ZFC |
-| `Trees.lean` | (older route) W-types: trees as sets of paths, induction, recursion |
-| `Interp.lean` | (older route) the translation `tr : Tm → Fml`, computable, and `spec`: it defines `interp` |
-| `Sound.lean` | (older route) every rule holds in every model |
-| `Main.lean` | (older route) `stmt`, `interpretation`, `consistency` |
-| `Examples.lean` | `Id₂(tt,ff) → 0`, `∀p. p → p`, `PLift ⊥ → 0`, `ℕ` as a W-type, `isZero 0 ≡ tt`; printed formulas; axioms used |
-| `Proof.lean` | ZFC proofs as data: proof terms `Pf` with named lemmas, the checker `check`, and `check_sound` |
-| `SimpAttr.lean` | the simp set `zsimp` |
-| `Thm.lean` | checked proofs `Thm Γ φ`; formulas with parameters `F n`; the notation `fml%` with names; the normal form `zsimp` |
-| `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
-| `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, the image and the graph of a definable function, and sets of functions |
-| `Struct.lean` | categories with families, abstractly (no ZFC): a category whose homs carry an equivalence (`ECat`), and a CwF over it (`ECwF`), with all laws and congruences up to the equivalences |
-| `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
-| `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1`; the instances `setsCat : ECat` and `sets : ECwF setsCat` |
-| `Pi.lean` | `Π` in the CwF: `Π(γ)` is the set of functions `f` on `A(γ)` with `f(x) ∈ B(⟨γ, x⟩)`, `λ` is a graph, `app` is application; β, η, congruence, stability under reindexing |
-| `Model.lean` | the interpretation in the CwF: formulas of raw terms and contexts, the substitution lemma, `translate` (into objects, types and terms of `sets`), `proof`, the fragment `InFrag`, `proof_check`, and `interpretation` |
-| `ModelExamples.lean` | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η: translated and checked; the substitution lemma for `(λy:1. x)[⋆/x]`, checked; the printed proofs |
-| `Explicit.lean` | (older route) an explicit ZFC proof of `stmt` of `⊢ ⋆ : 1` |
-| `Print.lean` | printing ZFC proofs, with lemmas and abbreviations: in full (`full`), as the lemmas used and the main proof (`summary`), or with chains of eliminations collapsed and chosen lemmas proved (`readable`) |
-| `ExplicitExamples.lean` | (older route) the proof of `⊢ ⋆ : 1` from `Explicit.lean`, printed and checked; the library and laws of the CwF on examples, checked |
+The [operations of a CwF](TTinZFC/Struct.lean#L40) and those for the types are
+computable functions on these data. For example,
+[application](TTinZFC/Pi.lean#L782) takes a term `f` of `Π x:A. B` and a term `a`
+of `A`. It returns the formula that defines `f(γ)(a(γ))` and a ZFC proof that this
+set is an element of `B(γ, a(γ))`. It builds this proof from the ZFC proofs
+contained in `f` and `a`. The laws of the CwF hold up to equality provable in ZFC.
 
-To trust the result, read `Prf` and `ZFC`, `Der`, and `judg` with `den` and `ctx` (or, for the older
-route, `tr` and `stmt`); for the checker, `inferL` and `check_sound`.
+**The interpretation.** We define the interpretation by recursion on derivations.
+It interprets each rule of the type theory by the operations and laws of the CwF. A
+derivation of `Γ ⊢ t : A` becomes a term of the CwF, and this term contains the ZFC
+proof of membership.
 
-## Rules covered
+## The theorem
 
-| Rules | CwF interpretation (`Model.interpretation`, explicit proofs) | Older semantic proof (`interpretation`) |
-|---|---|---|
-| structural: `var`, `wk`, `sub` | yes | yes |
-| equality: `rflTy`, `symTy`, `trTy`, `rfl`, `sym`, `tr`, `conv`, `convEq`, `congTy`, `cong` | yes | yes |
-| universe: `univ`, `el`, `elEq` | yes | yes |
-| `0`: `empty`, `abort`; `1`: `unit`, `star`, `unitEta` | yes | yes |
-| `Π`: `pi`, `piEq`, `lam`, `lamEq`, `app`, `beta`, `eta` | yes | yes |
-| `piU` (`Π` in the universe) | no | yes |
-| `2`: `bool`, `tt`, `ff`, `ite`, `iteT`, `iteF` | no | yes |
-| `Σ`: `sig`, `sigU`, `sigEq`, `pair`, `fst`, `snd`, `fstB`, `sndB`, `sigEta` | no | yes |
-| `W`: `W`, `WU`, `WEq`, `sup`, `wrec`, `wrecEq`, `wrecB` | no | yes |
-| `Id`: `id`, `idU`, `refl`, `reflect`, `uip` | no | yes |
-| `Prop`: `prop`, `plift`, `all`, `allEq`, `allI`, `allE`, `irr`, `exf` | no | yes |
+The interpretation proves the
+[following theorem](TTinZFC/Model.lean#L502).
 
-## Related work
+    theorem Model.interpretation (d : Der Γ j) : Prf ZFC [] (judg Γ j)
 
-The set-theoretic model of type theory is classical. This project adds no new mathematics. It
-formalizes the interpretation as a function from typing derivations to ZFC proofs.
+The formula [`judg Γ j`](TTinZFC/Model.lean#L430) expresses the judgement `j` in
+the language of ZFC. For `Γ ⊢ t : A` it is
 
-[Rabe and Iancu](https://kwarc.info/frabe/Research/RI_isabelle_10.pdf) translate Isabelle/HOL to
-ZFC in the logical framework LF. Both theories are represented in LF, and the translation is sound
-by the typing of LF. [Krauss and Schropp](https://link.springer.com/doi/10.1007/978-3-642-14052-5_23)
-translate Isabelle/HOL proof terms to Isabelle/ZF, whose kernel checks the results. The source of
-both translations is simple type theory, while the source here is a dependent type theory.
+    ∀U. GU(U) → ∀γ ∈ ⟦Γ⟧. ⟦t⟧(γ) ∈ ⟦A⟧(γ)
 
-[Yang, Guilloud and Kunčak](https://arxiv.org/abs/2603.12827) embed dependent function types with
-universes in Tarski–Grothendieck set theory in the proof assistant Lisa. A tactic produces a
-set-theoretic proof for each typing judgement. The type theory has no formal syntax or derivations
-in their system, so there is no theorem about all derivations.
+where `⟦t⟧(γ) ∈ ⟦A⟧(γ)` abbreviates that exactly one `y` satisfies the formula
+`⟦t⟧(γ, y)`, and that this `y` is an element of `⟦A⟧(γ)`. For an equality judgement,
+`judg Γ j` says that both sides define the same set. The function
+[`Model.proof`](TTinZFC/Model.lean#L494) computes the proof term, and the
+theorem [`Model.proof_check`](TTinZFC/Model.lean#L497) says that `check`
+accepts it.
 
-The tool [tenet-zfc](https://github.com/keithadler/tenet-zfc) translates Lean proofs to Metamath
-proofs from ZFC with universes. External verifiers check each output, and no theorem about the
-translation is claimed. It covers a much larger part of Lean than the fragment here.
+The type `0` is interpreted by `∅`. A derivation of `⊢ t : 0` would therefore give a
+ZFC proof that no universe `U` with `GU(U)` exists. It follows that `0` has no
+derivable term in the empty context if ZFC is
+[consistent with the existence of such a universe](TTinZFC/Model.lean#L536).
 
-[Barras](https://jfr.unibo.it/article/view/1695) proves in Coq the soundness of set-theoretic
-models of the Calculus of Constructions with universes, over an axiomatized set theory. The project
-[lean4-zfc-embed](https://github.com/kbr-/lean4-zfc-embed) proves in Lean that the type theory of
-Lean4Lean has a set-theoretic model. These theorems are about truth in a model, while the theorem
-here is about provability from the axioms of ZFC.
+## An example
 
-We do not know of another formalized translation from the derivations of a dependent type theory
-to ZFC proofs. We have not made a systematic search.
-
-## Printed proofs
-
-`Print.summary` prints a proof as the lemmas it uses, by name and statement (with the lemmas each of
-them uses in turn), and then the main proof; `Print.full` prints every lemma with its proof.
-`Print.readable` prints chosen lemmas with their proofs, and collapses each chain of `∀E`, `→E`,
-`∧E`, `∧I`, `↔E`, `∃I` and `=E` into one line, `[by L from 3, 5]`: the lemmas `L` and the lines that
-the chain uses. `ModelExamples.lean` prints `⊢ ⋆ : 1`, `⊢ λx:1. x : Π x:1. 1` and
-`⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` and checks them. The two proofs below are in the readable mode. The number
-of lines of the main proof, without the lemmas it uses, in each mode:
-
-| Derivation | ZFC proof steps | lemmas | readable | summary | full expansion, with all lemmas |
-|---|---|---|---|---|---|
-| `⊢ ⋆ : 1` | 196 | 9 | 5 | 27 | 199 |
-| `⊢ λx:1. x : Π x:1. 1` | 2932 | 58 | 5 | 27 | 2448 |
-| `⊢ (λx:1. x) ⋆ ≡ ⋆ : 1` | 3918 | 76 | 9 | 48 | 3195 |
-
-Abbreviations. Variables are `x0, x1, …`; in `judg`, `x0` is the universe `U` and `x1` is `γ`.
-- `x = ∅`, `x = {∅}`, `x = {a, b}`, `c = ⟨a, b⟩`, `y = π₁(c)`, `y = π₂(c)` stand for the formulas
-  of `Lib` that define these sets; `⟨a, b⟩ ∈ f` stands for `∃p∈f. p = ⟨a, b⟩`; `f fun on a` says
-  that `f` is a function with domain `a`.
-- `ψ(T)`, for a term `T`, stands for `∃v. v = T ∧ ψ(v)`. So `y = π₂(⟨γ, ∅⟩)` is
-  `∃c. c = ⟨γ, ∅⟩ ∧ y = π₂(c)`, the composition of `⟨id, ⋆⟩` and `q`.
-- `D(x) uniquely` stands for `D(x) ∧ ∀x'. D(x') → x' = x`, and `∃!x. D(x)` for `∃x. D(x) uniquely`.
-  So `T uniquely ∈ S` is `∃y. (y = T ∧ ∀y'. y' = T → y' = y) ∧ y ∈ S`.
-- `y = {z | ψ}` stands for `∀z. z ∈ y ↔ ψ`; `y = Π(z∈a). T` for the set of functions `f` on `a` with
-  `f(z) ∈ T`; `∃x∈k. ψ` and `∀x∈k. ψ` as usual.
-- `y = ⟦t⟧(γ)` stands for `den t` at `(γ, y)`. Its meaning is printed at the head of the proof:
-
-      v1 = ⟦λx:1. x⟧(v0)  :≡  v1 = {x3 | (∃x4. (x4 ∈ {∅} ∧ x3 = ⟨x4, π₂(⟨v0, x4⟩)⟩))}
-      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6.
-          (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))}))
-
-  `⟦Π x:1. 1⟧(γ)` is the set of functions on `{∅}` with values in `{∅}`. (The printer did not
-  recognize this set as `Π(z∈x3). {∅}` because the codomain is constant.)
-
-The justification of a line is in brackets: a rule of natural deduction with the lines it uses, or
-`by` the lemmas `from` the lines that a chain of eliminations uses. `fix x, assume D` opens `∀I` and
-`→I` together, and `fix x with D  [∃E k]` opens an `∃E` whose conclusion is the last line of the
-block. A lemma used inside a proof can have free variables, those of the place where it is used.
-
-`⊢ ⋆ : 1`: `⟦⋆⟧(γ) = ∅` has exactly one value (2), and it is in `⟦1⟧(γ) = {∅}` (4).
+The type `1` is interpreted by `{∅}` and its element `⋆` by `∅`. The interpretation
+of the empty context is also `{∅}`. The function `Model.proof` maps the
+[derivation of `⊢ ⋆ : 1`](TTinZFC/ModelExamples.lean#L9) to a proof term with
+196 steps. We print it with two lemmas and with trivial steps collapsed.
 
     lemmas used
       empty.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ∅)))))
@@ -180,87 +122,49 @@ block. A lemma used inside a proof can have free variables, those of the place w
      4     ∅ uniquely ∈ {∅}    [by star.into from 1, 3]
      5 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ∅ uniquely ∈ {∅}))))    [∀I, →I 1–4]
 
-`⊢ λx:1. x : Π x:1. 1`, with the lemmas `lam.fun` and `lam.into` and their proofs. `lam.fun`: the
-value of `1` is `{∅}` (2), the graph of `x ↦ π₂(⟨γ, x⟩)` on it exists (4), and it is `⟦λx:1. x⟧(γ)`
-(6), the only one (10). `lam.into`: `⟦Π x:1. 1⟧(γ)` is the set of functions on `{∅}` with values in
-`{∅}` (5); the graph is a function on `{∅}` (6), its values are in `{∅}` (12), so it is in that set
-(13). In `graph`, `x1` is `γ`.
+The variable `x0` is `U` and the variable `x1` is `γ`. Line 5 is the formula
+`judg Γ j` of this judgement. [DETAILS.md](DETAILS.md) explains the notation and
+contains the proof for `⊢ λx:1. x : Π x:1. 1`.
 
-    abbreviations
-      v1 = ⟦λx:1. x⟧(v0)  :≡  v1 = {x3 | (∃x4. (x4 ∈ {∅} ∧ x3 = ⟨x4, π₂(⟨v0, x4⟩)⟩))}
-      v1 = ⟦Π x:1. 1⟧(v0)  :≡  (∃x3. (x3 = {∅} ∧ v1 = {x4 | (x4 fun on x3 ∧ (∀x5∈x3. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∃x7. (x7 = ⟨v0, x5⟩ ∧ x6 ∈ {∅}))))))}))
-      v0 ∈ ⟦x:1⟧  :≡  v0 ∈ {x3 | (∃x4. (x4 ∈ {∅} ∧ (∃x5. (x5 ∈ {∅} ∧ x3 = ⟨x4, x5⟩))))}
+## Further types
 
-    lemmas used
-      unit.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = {∅})))))
-      graph : (∀x2. ((∀x3∈x2. (∃!x4. x4 = π₂(⟨x1, x3⟩))) → (∃x3. x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)})))
-      body.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = {∅} → (∀x3∈x2. (∃!x4. x4 = π₂(⟨x1, x3⟩)))))))))
-      lam.graph : (∀x0. (∀x1. (∀x2. ((∀x3. (x3 ∈ {∅} ↔ x3 ∈ x2)) → (∀x3. (x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)} → x3 = ⟦λx:1. x⟧(x1)))))))
-      val.mem : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = {∅} → (∀x3. (x3 ∈ {∅} ↔ x3 ∈ x2))))))))
-      set.uniq : (∀x2. (∀x3. (x2 = ⟦λx:1. x⟧(x1) → (x3 = ⟦λx:1. x⟧(x1) → x2 = x3))))
-      pi.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦Π x:1. 1⟧(x1))))))
-      lam.fn : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → (∀x3. (x3 = {∅} → x2 fun on x3))))))))
-      lam.ap : (∀x0. (∀x1. (∀x2. (x2 = ⟦λx:1. x⟧(x1) → (∀x3. (∀x4. (⟨x3, x4⟩ ∈ x2 ↔ (x3 ∈ {∅} ∧ x4 = π₂(⟨x1, x3⟩)))))))))
-      intoT.congrTy : (∀x0. (GU(x0) → (∀x1. (x1 ∈ ⟦x:1⟧ → (∀x2. (x2 = π₂(x1) → x2 ∈ {∅}))))))
-      ext.pair : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 ∈ {∅} → (∀x3. (x3 = ⟨x1, x2⟩ → x3 ∈ ⟦x:1⟧))))))))
+The universe is not yet closed under `Π`. We plan to add this rule and further
+types one at a time, each with its rules and its operations on the CwF.
 
-    lemma lam.fun : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))
-     1   fix x0, x1, assume GU(x0), x1 ∈ {∅}
-     2   (∃!x2. x2 = {∅})    [by unit.fun from 1]
-     3     fix x2 with (x2 = {∅} ∧ (∀x3. (x3 = {∅} → x3 = x2)))    [∃E 2]
-     4     (∃x3. x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)})    [by graph, body.fun from 1, 3]
-     5       fix x3 with x3 = {x4 | (∃x5∈x2. x4 = ⟨x5, π₂(⟨x1, x5⟩)⟩)}    [∃E 4]
-     6       x3 = ⟦λx:1. x⟧(x1)    [by lam.graph, val.mem from 1, 3, 5]
-     7         fix x4, assume x4 = ⟦λx:1. x⟧(x1)
-     8         x4 = x3    [by set.uniq from 6, 7]
-     9       (∀x4. (x4 = ⟦λx:1. x⟧(x1) → x4 = x3))    [∀I, →I 7–8]
-    10       (∃!x4. x4 = ⟦λx:1. x⟧(x1))    [from 6, 9]
-    11 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∃!x2. x2 = ⟦λx:1. x⟧(x1))))))    [∀I, →I 1–10]
+## Related work
 
-    lemma lam.into : (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))
-     1   fix x0, x1, x2, assume GU(x0), x1 ∈ {∅}, x2 = ⟦λx:1. x⟧(x1)
-     2   (∃!x3. x3 = ⟦Π x:1. 1⟧(x1))    [by pi.fun from 1]
-     3     fix x3 with (x3 = ⟦Π x:1. 1⟧(x1) ∧ (∀x4. (x4 = ⟦Π x:1. 1⟧(x1) → x4 = x3)))    [∃E 2]
-     4     x3 = ⟦Π x:1. 1⟧(x1)    [from 3]
-     5       fix x4 with (x4 = {∅} ∧ x3 = {x5 | (x5 fun on x4 ∧ (∀x6∈x4. (∀x7. (⟨x6, x7⟩ ∈ x5 → (∃x8. (x8 = ⟨x1, x6⟩ ∧ x7 ∈ {∅}))))))})    [∃E 4]
-     6       x2 fun on x4    [by lam.fn from 1, 5]
-     7         fix x5, x6, assume x5 ∈ x4, ⟨x5, x6⟩ ∈ x2
-     8         (x5 ∈ {∅} ∧ x6 = π₂(⟨x1, x5⟩))    [by lam.ap from 1, 7]
-     9         x6 = π₂(⟨x1, x5⟩)    [from 8]
-    10           fix x7 with (x7 = ⟨x1, x5⟩ ∧ x6 = π₂(x7))    [∃E 9]
-    11           (∃x8. (x8 = ⟨x1, x5⟩ ∧ x6 ∈ {∅}))    [by intoT.congrTy, ext.pair from 1, 8, 10]
-    12       (∀x5∈x4. (∀x6. (⟨x5, x6⟩ ∈ x2 → (∃x7. (x7 = ⟨x1, x5⟩ ∧ x6 ∈ {∅})))))    [∀I, →I 7–11]
-    13       x2 ∈ x3    [from 5, 6, 12]
-    14     x2 ∈ ⟦Π x:1. 1⟧(x1)    [from 3, 13]
-    15 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → (∀x2. (x2 = ⟦λx:1. x⟧(x1) → x2 ∈ ⟦Π x:1. 1⟧(x1)))))))    [∀I, →I 1–14]
+Rabe and Iancu [translate Isabelle/HOL to ZFC](https://kwarc.info/frabe/Research/RI_isabelle_10.pdf)
+in the logical framework LF. They represent both theories in LF, and the typing of
+LF guarantees that the translation is sound. Krauss and Schropp
+[translate Isabelle/HOL proof terms to Isabelle/ZF](https://link.springer.com/doi/10.1007/978-3-642-14052-5_23),
+whose kernel checks the results. The source of both translations is simple type
+theory, while our source is a dependent type theory.
 
-    proof
-     1   fix x0, x1, assume GU(x0), x1 ∈ {∅}
-     2   (∃!x2. x2 = ⟦λx:1. x⟧(x1))    [by lam.fun from 1]
-     3     fix x2 with (x2 = ⟦λx:1. x⟧(x1) ∧ (∀x3. (x3 = ⟦λx:1. x⟧(x1) → x3 = x2)))    [∃E 2]
-     4     ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)    [by lam.into from 1, 3]
-     5 (∀x0. (GU(x0) → (∀x1. (x1 ∈ {∅} → ⟦λx:1. x⟧(x1) uniquely ∈ ⟦Π x:1. 1⟧(x1)))))    [∀I, →I 1–4]
+Yang, Guilloud and Kunčak
+[embed dependent function types with universes](https://arxiv.org/abs/2603.12827)
+in Tarski–Grothendieck set theory in the proof assistant Lisa. A tactic produces a
+set-theoretic proof for each typing judgement. They do not define the syntax of the
+type theory formally, so they have no theorem about all derivations.
 
-## Remarks
+The tool [tenet-zfc](https://github.com/keithadler/tenet-zfc) translates Lean proofs
+to Metamath proofs from ZFC with universes. It covers a much larger type theory than
+we do. External verifiers check each output, and the tool claims no theorem about the
+translation.
 
-- The metatheory is classical.
-- `⟦W⟧` is a set of codes of well-founded trees, and `⟦sup a f⟧` is not the pair `⟨a, f⟩`.
-- `ZFC ⊢` in the older `interpretation` is obtained by completeness. The translation of a term is an explicit
-  formula, but this translation of a derivation is not an explicit ZFC proof. `Model.proof` is.
-- In the CwF, the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions,
-  types and terms ZFC-definable families; all laws hold up to ZFC-provable equality (a theorem
-  that two formulas have the same values). There are no quotients.
-- The laws of morphisms are stated over a class `P(x)` (a formula), not only over a set: `FunC P f`,
-  `FEqC P f g`, with `Fun X = FunC (In X)` and `FEq X = FEqC (In X)`. Under a binder, `P` becomes
-  `upC P`, the pairs `⟨x, a⟩` with `P(x)` and `a` any set, and `σ` becomes `⟨σ∘p, q⟩`. So the
-  substitution lemma goes under `λx:A` with no premise about `⟦A⟧`.
-- (Older route.) `stmt` of `Γ ⊢ A type` says only that `⟦A⟧` exists. `stmt` of `Γ ⊢ t ≡ s : A` says that the values
-  are equal, and not that they are in `⟦A⟧`.
-- Free variables of an axiom are parameters, read universally.
-- The rules `app` and `eta` have the premises that `A` and `B` are types, because the
-  interpretation needs them. The rules `fst`, `snd`, `sigEta`, `wrec` and `wrecB` would need such
-  premises too, once the category with families covers `Σ` and `W`.
+Barras [proves in Coq](https://jfr.unibo.it/article/view/1695) the soundness of
+set-theoretic models of the Calculus of Constructions with universes, over an
+axiomatized set theory. The project
+[lean4-zfc-embed](https://github.com/kbr-/lean4-zfc-embed) proves in Lean that the
+type theory of Lean4Lean has a model in `ZFSet`, assuming inaccessible cardinals.
+Both results are about truth in a model, while ours is about derivability in ZFC.
 
-Build with `lake build` (Lean 4.37.0).
+We do not know of another formalized translation from the derivations of a dependent
+type theory to ZFC proofs. We have not made a systematic search.
 
-Licence: MIT No Attribution (MIT-0); see `LICENSE`.
+## Building
+
+The project needs Lean 4.37.0 and has no other dependencies. Run `lake build`. The
+file [DETAILS.md](DETAILS.md) describes the source files and lists the definitions to
+read in order to trust the theorem.
+
+The licence is MIT No Attribution (MIT-0). See [LICENSE](LICENSE).

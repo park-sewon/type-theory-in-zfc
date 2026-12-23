@@ -1,10 +1,10 @@
-import TTinZFC.Explicit
+import TTinZFC.Lib
 /-!
 # Printing ZFC proofs
 
-Formulas are printed with abbreviations: `x = ∅`, `x = {a, b}`, `x = ⟨a, b⟩`, `⟨a, b⟩ ∈ f`,
-`f : d → X` (a function from `d` to `X`), `f fun on d` (a function on `d`), `GU(U)`, `x = {z | φ}`,
-`∀z∈a`, `∃z∈a`, `∧`, `∨`, `↔`, `∃`, `¬`. An abbreviation is found by matching a template against
+Formulas are printed with abbreviations: `x = ∅`, `x = {∅}`, `x = {a, b}`, `x = ⟨a, b⟩`,
+`y = π₁(c)`, `y = π₂(c)`, `⟨a, b⟩ ∈ f`, `f fun on d` (a function on `d`), `GU(U)`, `x = {z | φ}`,
+`y = Π(z∈a). T`, `∀z∈a`, `∃z∈a`, `∧`, `∨`, `↔`, `∃`, `∃!`, `¬`, and those of the caller. An abbreviation is found by matching a template against
 the formula, so it is printed only where it is exact.
 
 Variables are `x0, x1, …`. A free variable keeps its number; a variable bound in a formula is
@@ -64,7 +64,6 @@ def templates : List Tmpl :=
     ⟨GUf.ap [0], 1, .prop fun v => s!"GU({v[0]!})"⟩,
     ⟨fEmp, 1, .defn 0 fun _ => "∅"⟩,
     ⟨Lib.Emp.ap [0], 1, .defn 0 fun _ => "∅"⟩,
-    ⟨tr .star, 1, .defn 0 fun _ => "∅"⟩,
     ⟨Lib.One.ap [0], 1, .defn 0 fun _ => "{∅}"⟩,
     ⟨fUp, 3, .defn 0 fun v => s!"\{{v[1]!}, {v[2]!}}"⟩,
     ⟨Lib.Up.ap [0, 1, 2], 3, .defn 0 fun v => s!"\{{v[1]!}, {v[2]!}}"⟩,
@@ -72,10 +71,7 @@ def templates : List Tmpl :=
     ⟨Lib.Pair.ap [0, 1, 2], 3, .defn 0 fun v => s!"⟨{v[1]!}, {v[2]!}⟩"⟩,
     ⟨Lib.Fst.ap [0, 1], 2, .defn 1 fun v => s!"π₁({v[0]!})"⟩,
     ⟨Lib.Snd.ap [0, 1], 2, .defn 1 fun v => s!"π₂({v[0]!})"⟩,
-    ⟨fInG 0 1 2, 3, .prop fun v => s!"⟨{v[1]!}, {v[2]!}⟩ ∈ {v[0]!}"⟩,
     ⟨Lib.Ap.ap [0, 1, 2], 3, .prop fun v => s!"⟨{v[1]!}, {v[2]!}⟩ ∈ {v[0]!}"⟩,
-    ⟨fFn, 3, .prop fun v => s!"{v[0]!} : {v[1]!} → {v[2]!}"⟩,
-    ⟨fFun, 2, .prop fun v => s!"{v[0]!} fun on {v[1]!}"⟩,
     ⟨Lib.Fn.ap [0, 1], 2, .prop fun v => s!"{v[0]!} fun on {v[1]!}"⟩,
     ⟨fSuc, 2, .defn 0 fun v => s!"{v[1]!} ∪ \{{v[1]!}}"⟩ ]
 

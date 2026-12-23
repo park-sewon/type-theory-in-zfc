@@ -3,7 +3,10 @@ import TTinZFC.FOL
 # ZFC, and Grothendieck universes
 
 The axioms are formulas; free variables are parameters, read universally.
-`zfc_iff` says what they mean in a structure.
+
+`zfc_iff` and `sat_fGU` say what the axioms and `fGU` mean in a structure. They are not an
+interpretation of the type theory, and nothing else uses them. They let a reader check that the
+axioms and `GU` are written correctly.
 -/
 
 namespace TTinZFC
@@ -134,6 +137,10 @@ def fGU : Fml :=
     (ball 1 (bex 3 (.all (.iff (.ex (.and (fPair.at_ [0, 3, 1] 0) (.mem 0 4))) (.eq 0 1)))))
     (bex 2 (.all (.iff (.mem 0 1)
       (bex 3 (.ex (.and (.ex (.and (fPair.at_ [0, 2, 1] 0) (.mem 0 5))) (.mem 2 0)))))))))
+
+/-! ### The meaning of the axioms and of `fGU`
+
+For the reader only: these theorems check that the formulas say what they should. -/
 
 section
 variable {V : Type _} (E : V → V → Prop)

@@ -5,21 +5,23 @@ import TTinZFC.TT
 
 Raw terms and contexts are interpreted by formulas, built from exactly the formulas of the CwF
 operations (`den`, `ctx`). Variable `i` is `snd(fst^i γ)`: `q` reindexed `i` times along `p`.
-Outside the fragment a term is interpreted by `⊥`.
 
 The meaning of a derivation (`Sem`) is data of the category with families `CwF.sets`: an object
 with formula `⟦Γ⟧`, and types and terms of the CwF whose formulas are `⟦A⟧` and `⟦t⟧`.
 `translate` computes it by recursion on the derivation, with the operations of the CwF (`ext`,
 `p`, `q`, `pair`, reindexing, `conv`, `El`, `abort`, `⋆`), and `Sem.toThm` gives a ZFC theorem of
-the closed formula `judg Γ j`: for `Γ ⊢ t : A`, `∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. (⟦t⟧(γ, y) ∧ ∀y'. ⟦t⟧(γ, y') → y' = y) ∧ y ∈ ⟦A⟧(γ)`: exactly one
+the closed formula `judg Γ j`. For `Γ ⊢ t : A` it is
+`∀u. GU(u) → ∀γ ∈ ⟦Γ⟧. ∃y. (⟦t⟧(γ, y) ∧ ∀y'. ⟦t⟧(γ, y') → y' = y) ∧ y ∈ ⟦A⟧(γ)`: exactly one
 `y` with `⟦t⟧(γ, y)`, and it is in `⟦A⟧(γ)`. For `A ≡ B` and `t ≡ s : A`, both sides have exactly
-one value, and it is the same.
+one value, and it is the same. `proof` gives the proof term, and `interpretation` the theorem.
 
-The fragment: the structural rules (`var`, `wk`, `sub`), the equality rules, `Type` (`univ`,
-`el`, `elEq`), `0` (`empty`, `abort`), `1` (`unit`, `star`, `unitEta`) and `Π` (`pi`, `piEq`,
-`lam`, `lamEq`, `app`, `beta`, `eta`; not `piU`). The substitution lemma
-(`instLemma`) and the weakening lemma (`weakLemma`) say that the formula of `t[a]` (of `t` weakened)
-and the reindexing of the formula of `t` along `⟨id, a⟩` (along `p`) have the same values.
+The substitution lemma (`instLemma`) and the weakening lemma (`weakLemma`) say that the formula of
+`t[a]` (of `t` weakened) and the reindexing of the formula of `t` along `⟨id, a⟩` (along `p`) have
+the same values.
+
+The type `0` is interpreted by `∅`, so a closed term of `0` gives a ZFC proof that there is no
+universe (`noUniverse`). Hence `0` has no closed term if ZFC with a universe is consistent
+(`consistency`).
 -/
 
 namespace TTinZFC.Model
@@ -43,7 +45,7 @@ def den : Raw → Fml
   | .pi A B => piF (den A) (den B)
   | .lam A t => lamF (den A) (den t)
   | .app f a => appF (den f) (den a)
-  | _ => BotF
+  | .abort _ => BotF
 
 /-- The formula `⟦Γ⟧⟨γ, u⟩` of a raw context: iterated extension of `{∅}`. -/
 def ctx : List Raw → Fml
@@ -87,9 +89,7 @@ def renLemma (P σ : Fml) (r : Nat → Nat) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (renLemma P σ r hσ hr A)
       (renLemma (upC P) (upS σ) (Fml.up r) (upS_fun hσ) (liftRen hσ hr) t)
   | .app f a => app_sub hσ (renLemma P σ r hσ hr f) (renLemma P σ r hσ hr a)
-  | .univ | .empty | .unit | .star | .prop | .bool | .sig _ _ | .id _ _ _
-  | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
-  | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
+  | .univ | .empty | .unit | .star | .abort _ =>
     FEq.symm (const_sub _ hσ)
 
 /-- The hypotheses of a substitution, under a binder: `s i` weakened is reindexing along `p`. -/
@@ -110,9 +110,7 @@ def subLemma (P σ : Fml) (s : Nat → Raw) (hσ : FunC P σ)
   | .lam A t => lam_sub hσ (subLemma P σ s hσ hs A)
       (subLemma (upC P) (upS σ) (TTinZFC.Tm.ups s) (upS_fun hσ) (liftSub hσ hs) t)
   | .app f a => app_sub hσ (subLemma P σ s hσ hs f) (subLemma P σ s hσ hs a)
-  | .univ | .empty | .unit | .star | .prop | .bool | .sig _ _ | .id _ _ _
-  | .pair _ _ | .fst _ | .snd _ | .tt | .ff | .ite _ _ _ | .refl | .abort _ | .plift _
-  | .all _ _ | .allI _ | .allE _ _ | .exf _ | .W _ _ | .sup _ _ | .wrec _ _ _ _ =>
+  | .univ | .empty | .unit | .star | .abort _ =>
     FEq.symm (const_sub _ hσ)
 
 /-- `t` is a term of `A` over `X`. -/
@@ -276,154 +274,153 @@ def instCongr (ha : IsTm (ctx Γ) (den a) (den A)) (ha' : IsTm (ctx Γ) (den a')
     (FEq.symm (instLemma ha' B)))
 end
 
-/-- **The translation of derivations**, into the CwF. It is `none` outside the fragment. -/
-def translate : {Γ : List Raw} → {j : J} → Der Γ j → Option (Sem Γ j)
-  | _, _, .var (A := A) dA => do
-    let ⟨hX, T⟩ ← translate dA
+/-- **The translation of derivations**, into the CwF. -/
+def translate : {Γ : List Raw} → {j : J} → Der Γ j → Sem Γ j
+  | _, _, .var (A := A) dA =>
+    let ⟨hX, T⟩ := translate dA
     let w := weakLemma hX T.ex A
-    some ⟨(ext _ T.cty).ex, .of (T.cty.sub (p T.cty)) (FEq.symm w),
+    ⟨(ext _ T.cty).ex, .of (T.cty.sub (p T.cty)) (FEq.symm w),
       ⟨(q T.cty).conv (FEq.symm w), rfl⟩⟩
-  | _, _, .wk (j := j) dA dj => do
-    let ⟨hX, T⟩ ← translate dA
-    let ⟨_, sj⟩ ← translate dj
-    some ⟨(ext _ T.cty).ex, SemF.reindex (p T.cty) _ (weakLemma hX T.ex) j sj⟩
-  | _, _, .sub (j := j) dj da => do
-    let ⟨_, sj⟩ ← translate dj
-    let ⟨hX, T, a⟩ ← translate da
+  | _, _, .wk (j := j) dA dj =>
+    let ⟨hX, T⟩ := translate dA
+    let ⟨_, sj⟩ := translate dj
+    ⟨(ext _ T.cty).ex, SemF.reindex (p T.cty) _ (weakLemma hX T.ex) j sj⟩
+  | _, _, .sub (j := j) dj da =>
+    let ⟨_, sj⟩ := translate dj
+    let ⟨hX, T, a⟩ := translate da
     let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
-    some ⟨hX, SemF.reindex (instH T ha) _ (instLemma ha) j sj⟩
-  | _, _, .rflTy dA => do
-    let ⟨hX, T⟩ ← translate dA
-    some ⟨hX, T, T, FEq.refl _ _⟩
-  | _, _, .symTy d => do
-    let ⟨hX, T, T', e⟩ ← translate d
-    some ⟨hX, T', T, FEq.symm e⟩
-  | _, _, .trTy d d' => do
-    let ⟨hX, T, T₁, e⟩ ← translate d
-    let ⟨_, T₂, T', e'⟩ ← translate d'
+    ⟨hX, SemF.reindex (instH T ha) _ (instLemma ha) j sj⟩
+  | _, _, .rflTy dA =>
+    let ⟨hX, T⟩ := translate dA
+    ⟨hX, T, T, FEq.refl _ _⟩
+  | _, _, .symTy d =>
+    let ⟨hX, T, T', e⟩ := translate d
+    ⟨hX, T', T, FEq.symm e⟩
+  | _, _, .trTy d d' =>
+    let ⟨hX, T, T₁, e⟩ := translate d
+    let ⟨_, T₂, T', e'⟩ := translate d'
     let e := STy.eqv T T₁ e
     let e' := STy.eqv T₂ T' e'
-    some ⟨hX, T.canon, T'.canon, FEq.trans e e'⟩
-  | _, _, .rfl d => do
-    let ⟨hX, T, a⟩ ← translate d
-    some ⟨hX, T, a, a, FEq.refl _ _⟩
-  | _, _, .sym d => do
-    let ⟨hX, T, a, b, e⟩ ← translate d
-    some ⟨hX, T, b, a, FEq.symm e⟩
-  | _, _, .tr d d' => do
-    let ⟨hX, T, a, b, e⟩ ← translate d
-    let ⟨_, _, b', c, e'⟩ ← translate d'
+    ⟨hX, T.canon, T'.canon, FEq.trans e e'⟩
+  | _, _, .rfl d =>
+    let ⟨hX, T, a⟩ := translate d
+    ⟨hX, T, a, a, FEq.refl _ _⟩
+  | _, _, .sym d =>
+    let ⟨hX, T, a, b, e⟩ := translate d
+    ⟨hX, T, b, a, FEq.symm e⟩
+  | _, _, .tr d d' =>
+    let ⟨hX, T, a, b, e⟩ := translate d
+    let ⟨_, _, b', c, e'⟩ := translate d'
     let e := STm.eqv a b e
     let e' := STm.eqv b' c e'
-    some ⟨hX, T.canon, a.canon T, c.canon T, FEq.trans e e'⟩
-  | _, _, .conv d dAB => do
-    let ⟨hX, T, a⟩ ← translate d
-    let ⟨_, T₁, T', e⟩ ← translate dAB
+    ⟨hX, T.canon, a.canon T, c.canon T, FEq.trans e e'⟩
+  | _, _, .conv d dAB =>
+    let ⟨hX, T, a⟩ := translate d
+    let ⟨_, T₁, T', e⟩ := translate dAB
     let e := STy.eqv T₁ T' e
-    some ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) e⟩
-  | _, _, .convEq d dAB => do
-    let ⟨hX, T, a, b, e⟩ ← translate d
-    let ⟨_, T₁, T', eAB⟩ ← translate dAB
+    ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) e⟩
+  | _, _, .convEq d dAB =>
+    let ⟨hX, T, a, b, e⟩ := translate d
+    let ⟨_, T₁, T', eAB⟩ := translate dAB
     let eAB := STy.eqv T₁ T' eAB
     let e := STm.eqv a b e
-    some ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) eAB, (b.canon T).conv (T' := T'.canon) eAB,
+    ⟨hX, T'.canon, (a.canon T).conv (T' := T'.canon) eAB, (b.canon T).conv (T' := T'.canon) eAB,
       e⟩
-  | _, _, .congTy (B := B) dB da da' de => do
-    let ⟨_, TB⟩ ← translate dB
-    let ⟨hX, T, a⟩ ← translate da
-    let ⟨_, _, a'⟩ ← translate da'
-    let ⟨_, _, e₁, e₂, e⟩ ← translate de
+  | _, _, .congTy (B := B) dB da da' de =>
+    let ⟨_, TB⟩ := translate dB
+    let ⟨hX, T, a⟩ := translate da
+    let ⟨_, _, a'⟩ := translate da'
+    let ⟨_, _, e₁, e₂, e⟩ := translate de
     let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
     let ha' : IsTm _ _ _ := ⟨a'.ex, a'.mem⟩
-    some ⟨hX, TB.sub (instH T ha) (instLemma ha B), TB.sub (instH T ha') (instLemma ha' B),
+    ⟨hX, TB.sub (instH T ha) (instLemma ha B), TB.sub (instH T ha') (instLemma ha' B),
       instCongr ha ha' (STm.eqv e₁ e₂ e) B⟩
-  | _, _, .cong (B := B) (t := t) dt da da' de => do
-    let ⟨_, TB, b⟩ ← translate dt
-    let ⟨hX, T, a⟩ ← translate da
-    let ⟨_, _, a'⟩ ← translate da'
-    let ⟨_, _, e₁, e₂, e⟩ ← translate de
+  | _, _, .cong (B := B) (t := t) dt da da' de =>
+    let ⟨_, TB, b⟩ := translate dt
+    let ⟨hX, T, a⟩ := translate da
+    let ⟨_, _, a'⟩ := translate da'
+    let ⟨_, _, e₁, e₂, e⟩ := translate de
     let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
     let ha' : IsTm _ _ _ := ⟨a'.ex, a'.mem⟩
     let e := STm.eqv e₁ e₂ e
     let σ := instH T ha
     let σ' := instH T ha'
-    some ⟨hX, TB.sub σ (instLemma ha B), STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
+    ⟨hX, TB.sub σ (instLemma ha B), STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
       (STm.sub σ' (instLemma ha' B) (instLemma ha' t) TB b).conv (T' := TB.sub σ (instLemma ha B))
         (FEq.symm (instCongr ha ha' e B)),
       instCongr ha ha' e t⟩
-  | _, _, .univ => some ⟨unit.ex, ⟨U _, rfl⟩⟩
-  | _, _, .el d => do
-    let ⟨hX, _, a⟩ ← translate d
-    some ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩⟩
-  | _, _, .elEq d => do
-    let ⟨hX, _, a, b, e⟩ ← translate d
+  | _, _, .univ => ⟨unit.ex, ⟨U _, rfl⟩⟩
+  | _, _, .el d =>
+    let ⟨hX, _, a⟩ := translate d
+    ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩⟩
+  | _, _, .elEq d =>
+    let ⟨hX, _, a, b, e⟩ := translate d
     let e := STm.eqv a b e
-    some ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩, ⟨El ⟨_, b.ex, b.mem⟩, rfl⟩, e⟩
-  | _, _, .empty => some ⟨unit.ex, ⟨U _, rfl⟩, ⟨emptyU _, rfl⟩⟩
-  | _, _, .abort dC dt => do
-    let ⟨hX, TC⟩ ← translate dC
-    let ⟨_, _, t⟩ ← translate dt
-    some ⟨hX, TC, ⟨abort TC.ty ⟨_, t.ex, t.mem⟩, rfl⟩⟩
-  | _, _, .unit => some ⟨unit.ex, ⟨U _, rfl⟩, ⟨unitU _, rfl⟩⟩
-  | _, _, .star => some ⟨unit.ex, ⟨Unit _, rfl⟩, ⟨star _, rfl⟩⟩
-  | _, _, .unitEta d => do
-    let ⟨hX, T, a⟩ ← translate d
-    some ⟨hX, T.canon, a.canon T, ⟨⟨_, (star _).ex, (star _).mem⟩, rfl⟩, unit_eta a.ex a.mem⟩
-  | _, _, .pi dA dB => do
-    let ⟨hX, TA⟩ ← translate dA
-    let ⟨_, TB⟩ ← translate dB
-    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩⟩
-  | _, _, .piEq dA dB => do
-    let ⟨hX, TA, TA', eA⟩ ← translate dA
-    let ⟨_, TB, TB', eB⟩ ← translate dB
+    ⟨hX, ⟨El ⟨_, a.ex, a.mem⟩, rfl⟩, ⟨El ⟨_, b.ex, b.mem⟩, rfl⟩, e⟩
+  | _, _, .empty => ⟨unit.ex, ⟨U _, rfl⟩, ⟨emptyU _, rfl⟩⟩
+  | _, _, .abort dC dt =>
+    let ⟨hX, TC⟩ := translate dC
+    let ⟨_, _, t⟩ := translate dt
+    ⟨hX, TC, ⟨abort TC.ty ⟨_, t.ex, t.mem⟩, rfl⟩⟩
+  | _, _, .unit => ⟨unit.ex, ⟨U _, rfl⟩, ⟨unitU _, rfl⟩⟩
+  | _, _, .star => ⟨unit.ex, ⟨Unit _, rfl⟩, ⟨star _, rfl⟩⟩
+  | _, _, .unitEta d =>
+    let ⟨hX, T, a⟩ := translate d
+    ⟨hX, T.canon, a.canon T, ⟨⟨_, (star _).ex, (star _).mem⟩, rfl⟩, unit_eta a.ex a.mem⟩
+  | _, _, .pi dA dB =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, TB⟩ := translate dB
+    ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩⟩
+  | _, _, .piEq dA dB =>
+    let ⟨hX, TA, TA', eA⟩ := translate dA
+    let ⟨_, TB, TB', eB⟩ := translate dB
     let eA := STy.eqv TA TA' eA
     let eB := STy.eqv TB TB' eB
     let T := Pi TA.cty TB.over
     let e := pi_congr hX TA.ex eA eB
-    some ⟨hX, ⟨T, rfl⟩, .of T e, e⟩
-  | _, _, .lam dA dt => do
-    let ⟨hX, TA⟩ ← translate dA
-    let ⟨_, TB, t⟩ ← translate dt
-    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨CwF.lam t.over, rfl⟩⟩
-  | _, _, .lamEq dA dt => do
-    let ⟨hX, TA, TA', eA⟩ ← translate dA
-    let ⟨_, TB, t, t', et⟩ ← translate dt
+    ⟨hX, ⟨T, rfl⟩, .of T e, e⟩
+  | _, _, .lam dA dt =>
+    let ⟨hX, TA⟩ := translate dA
+    let ⟨_, TB, t⟩ := translate dt
+    ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨CwF.lam t.over, rfl⟩⟩
+  | _, _, .lamEq dA dt =>
+    let ⟨hX, TA, TA', eA⟩ := translate dA
+    let ⟨_, TB, t, t', et⟩ := translate dt
     let eA := STy.eqv TA TA' eA
     let et := STm.eqv t t' et
     let l := CwF.lam (A := TA.cty) (B := TB.over) t.over
     let e := lam_congr hX TA.ex eA et
-    some ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨l, rfl⟩,
+    ⟨hX, ⟨Pi TA.cty TB.over, rfl⟩, ⟨l, rfl⟩,
       ⟨⟨_, Fun.congr e l.ex, l.mem.congr e⟩, rfl⟩, e⟩
-  | _, _, .app (A := A) (B := B) dA dB df da => do
-    let ⟨_, SA⟩ ← translate dA
-    let ⟨_, SB⟩ ← translate dB
-    let ⟨hX, _, f⟩ ← translate df
-    let ⟨_, _, a⟩ ← translate da
+  | _, _, .app (A := A) (B := B) dA dB df da =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨_, SB⟩ := translate dB
+    let ⟨hX, _, f⟩ := translate df
+    let ⟨_, _, a⟩ := translate da
     let TA : Ty (obj _ hX) := SA.over
     let TB : Ty (ext _ TA) := SB.over
     let a₀ : CwF.Tm _ TA := ⟨_, a.ex, a.mem⟩
     let f₀ : CwF.Tm _ (Pi TA TB) := ⟨_, f.ex, f.mem⟩
     let e := instLemma (A := A) ⟨a.ex, a.mem⟩ B
-    some ⟨hX, .of (TB.sub (inst a₀)) (FEq.symm e), ⟨(CwF.app f₀ a₀).conv (FEq.symm e), rfl⟩⟩
-  | _, _, .beta (B := B) (t := t) dt da => do
-    let ⟨_, TB, b⟩ ← translate dt
-    let ⟨hX, TA, a⟩ ← translate da
+    ⟨hX, .of (TB.sub (inst a₀)) (FEq.symm e), ⟨(CwF.app f₀ a₀).conv (FEq.symm e), rfl⟩⟩
+  | _, _, .beta (B := B) (t := t) dt da =>
+    let ⟨_, TB, b⟩ := translate dt
+    let ⟨hX, TA, a⟩ := translate da
     let ha : IsTm _ _ _ := ⟨a.ex, a.mem⟩
     let σ := instH TA ha
     let l := CwF.lam (A := TA.cty) (B := TB.over) b.over
     let a₀ : CwF.Tm (obj _ hX) TA.cty := ⟨_, a.ex, a.mem⟩
-    some ⟨hX, TB.sub σ (instLemma ha B),
+    ⟨hX, TB.sub σ (instLemma ha B),
       ⟨(CwF.app l a₀).conv (FEq.symm (instLemma ha B)), rfl⟩,
       STm.sub σ (instLemma ha B) (instLemma ha t) TB b,
       FEq.trans (pi_beta l.ex a₀.mem) (FEq.symm (instLemma ha t))⟩
-  | _, _, .eta (A := A) (f := f) dA _ df => do
-    let ⟨_, SA⟩ ← translate dA
-    let ⟨hX, TP, b⟩ ← translate df
+  | _, _, .eta (A := A) (f := f) dA _ df =>
+    let ⟨_, SA⟩ := translate dA
+    let ⟨hX, TP, b⟩ := translate df
     let hA := SA.ex
     let e := pi_eta hX hA b.ex b.mem (weakLemma hX hA f)
     let e' := FEq.symm e
-    some ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
-  | _, _, _ => none
+    ⟨hX, TP.canon, ⟨⟨_, Fun.congr e' b.ex, b.mem.congr e'⟩, rfl⟩, b.canon TP, e⟩
 
 /-! ### The theorem of a judgement -/
 
@@ -494,96 +491,55 @@ def Sem.toThm {Γ : List Raw} : {j : J} → Sem Γ j → Thm [] (judg Γ j)
   | .eqtm _ _ _, ⟨_, _, a, b, e⟩ => eqtmThm ⟨a.ex, a.mem⟩ (STm.eqv a b e)
 
 /-- **A derivation, translated into a ZFC proof** of the closed formula `judg Γ j`. -/
-def proof {Γ : List Raw} {j : J} (d : Der Γ j) : Option (Thm [] (judg Γ j)) :=
-  (translate d).map Sem.toThm
+def proof {Γ : List Raw} {j : J} (d : Der Γ j) : Thm [] (judg Γ j) := (translate d).toThm
 
-/-! ### The fragment -/
+/-- The proof of a derivation checks. -/
+theorem proof_check {Γ : List Raw} {j : J} (d : Der Γ j) : check (proof d).pf [] (judg Γ j) = true :=
+  decide_eq_true ((proof d).ok _)
 
-/-- The derivations of the fragment. -/
-inductive InFrag : {Γ : List Raw} → {j : J} → Der Γ j → Prop
-  | var {Γ A} {d : Der Γ (.ty A)} : InFrag d → InFrag (.var d)
-  | wk {Γ A j} {d : Der Γ (.ty A)} {d' : Der Γ j} : InFrag d → InFrag d' → InFrag (.wk d d')
-  | sub {Γ A a j} {d : Der (A :: Γ) j} {d' : Der Γ (.tm a A)} :
-      InFrag d → InFrag d' → InFrag (.sub d d')
-  | rflTy {Γ A} {d : Der Γ (.ty A)} : InFrag d → InFrag (.rflTy d)
-  | symTy {Γ A B} {d : Der Γ (.eqty A B)} : InFrag d → InFrag (.symTy d)
-  | trTy {Γ A B C} {d : Der Γ (.eqty A B)} {d' : Der Γ (.eqty B C)} :
-      InFrag d → InFrag d' → InFrag (.trTy d d')
-  | rfl {Γ t A} {d : Der Γ (.tm t A)} : InFrag d → InFrag (.rfl d)
-  | sym {Γ t s A} {d : Der Γ (.eqtm t s A)} : InFrag d → InFrag (.sym d)
-  | tr {Γ t s r A} {d : Der Γ (.eqtm t s A)} {d' : Der Γ (.eqtm s r A)} :
-      InFrag d → InFrag d' → InFrag (.tr d d')
-  | conv {Γ t A B} {d : Der Γ (.tm t A)} {d' : Der Γ (.eqty A B)} :
-      InFrag d → InFrag d' → InFrag (.conv d d')
-  | convEq {Γ t s A B} {d : Der Γ (.eqtm t s A)} {d' : Der Γ (.eqty A B)} :
-      InFrag d → InFrag d' → InFrag (.convEq d d')
-  | congTy {Γ A B a a'} {d : Der (A :: Γ) (.ty B)} {da : Der Γ (.tm a A)} {da' : Der Γ (.tm a' A)}
-      {de : Der Γ (.eqtm a a' A)} :
-      InFrag d → InFrag da → InFrag da' → InFrag de → InFrag (.congTy d da da' de)
-  | cong {Γ A B t a a'} {d : Der (A :: Γ) (.tm t B)} {da : Der Γ (.tm a A)}
-      {da' : Der Γ (.tm a' A)} {de : Der Γ (.eqtm a a' A)} :
-      InFrag d → InFrag da → InFrag da' → InFrag de → InFrag (.cong d da da' de)
-  | univ : InFrag .univ
-  | el {Γ A} {d : Der Γ (.tm A .univ)} : InFrag d → InFrag (.el d)
-  | elEq {Γ A B} {d : Der Γ (.eqtm A B .univ)} : InFrag d → InFrag (.elEq d)
-  | empty : InFrag .empty
-  | abort {Γ C t} {d : Der Γ (.ty C)} {d' : Der Γ (.tm t .empty)} :
-      InFrag d → InFrag d' → InFrag (.abort d d')
-  | unit : InFrag .unit
-  | star : InFrag .star
-  | unitEta {Γ t} {d : Der Γ (.tm t .unit)} : InFrag d → InFrag (.unitEta d)
-  | pi {Γ A B} {d : Der Γ (.ty A)} {d' : Der (A :: Γ) (.ty B)} :
-      InFrag d → InFrag d' → InFrag (.pi d d')
-  | piEq {Γ A A' B B'} {d : Der Γ (.eqty A A')} {d' : Der (A :: Γ) (.eqty B B')} :
-      InFrag d → InFrag d' → InFrag (.piEq d d')
-  | lam {Γ A B t} {d : Der Γ (.ty A)} {d' : Der (A :: Γ) (.tm t B)} :
-      InFrag d → InFrag d' → InFrag (.lam d d')
-  | lamEq {Γ A A' B t t'} {d : Der Γ (.eqty A A')} {d' : Der (A :: Γ) (.eqtm t t' B)} :
-      InFrag d → InFrag d' → InFrag (.lamEq d d')
-  | app {Γ A B f a} {dA : Der Γ (.ty A)} {dB : Der (A :: Γ) (.ty B)} {d : Der Γ (.tm f (.pi A B))}
-      {d' : Der Γ (.tm a A)} : InFrag dA → InFrag dB → InFrag d → InFrag d' → InFrag (.app dA dB d d')
-  | beta {Γ A B t a} {d : Der (A :: Γ) (.tm t B)} {d' : Der Γ (.tm a A)} :
-      InFrag d → InFrag d' → InFrag (.beta d d')
-  | eta {Γ A B f} {dA : Der Γ (.ty A)} {dB : Der (A :: Γ) (.ty B)} {d : Der Γ (.tm f (.pi A B))} :
-      InFrag dA → InFrag dB → InFrag d → InFrag (.eta dA dB d)
+/-- **The interpretation.** A derivation gives a ZFC proof of the closed formula `judg Γ j`: the
+proof `proof d`, computed from `d`, checks. -/
+theorem interpretation {Γ : List Raw} {j : J} (d : Der Γ j) : Prf ZFC [] (judg Γ j) :=
+  check_sound (proof_check d)
 
-/-- The translation is total on the fragment. -/
-theorem translate_total {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
-    ∃ s, translate d = some s := by
-  induction h with
-  | univ | empty | unit | star => exact ⟨_, rfl⟩
-  | var _ ih | rflTy _ ih | symTy _ ih | rfl _ ih | sym _ ih | el _ ih | elEq _ ih
-  | unitEta _ ih =>
-    obtain ⟨_, h⟩ := ih
-    exact ⟨_, by simp only [translate, h]; rfl⟩
-  | wk _ _ ih ih' | sub _ _ ih ih' | trTy _ _ ih ih' | tr _ _ ih ih' | conv _ _ ih ih'
-  | convEq _ _ ih ih' | abort _ _ ih ih' | pi _ _ ih ih' | piEq _ _ ih ih' | lam _ _ ih ih'
-  | lamEq _ _ ih ih' | beta _ _ ih ih' =>
-    obtain ⟨_, h⟩ := ih
-    obtain ⟨_, h'⟩ := ih'
-    exact ⟨_, by simp only [translate, h, h']; rfl⟩
-  | eta _ _ _ i1 _ i3 =>
-    obtain ⟨_, h1⟩ := i1
-    obtain ⟨_, h3⟩ := i3
-    exact ⟨_, by simp only [translate, h1, h3]; rfl⟩
-  | congTy _ _ _ _ i1 i2 i3 i4 | cong _ _ _ _ i1 i2 i3 i4 | app _ _ _ _ i1 i2 i3 i4 =>
-    obtain ⟨_, h1⟩ := i1
-    obtain ⟨_, h2⟩ := i2
-    obtain ⟨_, h3⟩ := i3
-    obtain ⟨_, h4⟩ := i4
-    exact ⟨_, by simp only [translate, h1, h2, h3, h4]; rfl⟩
+/-! ### Consistency
 
-/-- The proof of a derivation of the fragment checks. -/
-theorem proof_check {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
-    ∃ t, proof d = some t ∧ check t.pf [] (judg Γ j) = true := by
-  obtain ⟨s, hs⟩ := translate_total h
-  exact ⟨s.toThm, by simp [proof, hs], decide_eq_true (s.toThm.ok _)⟩
+The type `0` is interpreted by `∅`. A closed term of `0` therefore gives a ZFC proof that there is no
+universe. -/
 
-/-- **The interpretation of the fragment.** A derivation of the fragment gives a ZFC proof of the
-closed formula `judg Γ j`: the proof `proof d`, computed from `d`, checks. -/
-theorem interpretation {Γ : List Raw} {j : J} {d : Der Γ j} (h : InFrag d) :
-    Prf ZFC [] (judg Γ j) := by
-  obtain ⟨t, _, ht⟩ := proof_check h
-  exact check_sound ht
+/-- **A closed term of `0` refutes the universe.** From `⊢ t : 0`, a ZFC proof of `¬∃U. GU(U)`: at
+`γ = ∅ ∈ {∅} = ⟦[]⟧`, the value of `⟦t⟧(γ)` would be an element of `∅`. -/
+def noUniverse {t : Raw} (d : Der [] (.tm t .empty)) : Thm [] (fml% ¬ ∃ u, GUf⟨u⟩) :=
+  have p : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ γ, {In unit.fml}⟨γ, u⟩ →
+      ∃ y, ({den t}⟨γ, y, u⟩ ∧ ∀ y', {den t}⟨γ, y', u⟩ → y' = y) ∧ {InT EmpF}⟨γ, y, u⟩) := proof d
+  .lem "noUniverse" (by
+  zintro h
+  zobtain ⟨u, hu⟩ := h
+  zobtain ⟨e, he⟩ := empEx
+  zobtain ⟨o, ho⟩ := oneEx
+  zhave hγ : fml% {In unit.fml}⟨e, u⟩
+  · zunfold In
+    zexists o; zsplit
+    · zexact ho
+    · zunfold One_def at ho
+      zapply ho e; zexact he
+  zobtain ⟨y, _, m⟩ := p u hu e hγ
+  zunfold InT EmpF at m
+  zobtain ⟨s, hs, hys⟩ := m
+  zunfold Emp_def at hs
+  zexact hs y hys)
+
+/-- ZFC with the axiom `∃U. GU(U)`: there is a Grothendieck universe with an infinite element. -/
+def ZFCU (φ : Fml) : Prop := ZFC φ ∨ φ = fml% ∃ u, GUf⟨u⟩
+
+/-- **Consistency.** If ZFC with a universe is consistent, then `0` has no closed term. -/
+theorem consistency : ¬ Prf ZFCU [] .bot → ¬ ∃ t, Nonempty (Der [] (.tm t .empty)) := by
+  rintro hc ⟨t, ⟨d⟩⟩
+  have hn : Prf ZFCU [] (fml% ¬ ∃ u, GUf⟨u⟩) :=
+    Prf.mono (fun _ h => Or.inl h) (check_sound (decide_eq_true ((noUniverse d).ok _)))
+  have hu : Prf ZFCU [] (fml% ∃ u, GUf⟨u⟩) := by
+    have := Prf.ax (T := ZFCU) (Γ := []) id (Or.inr rfl)
+    simpa [Fml.ren_id] using this
+  exact hc (.impE hn hu)
 
 end TTinZFC.Model
