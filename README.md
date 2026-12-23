@@ -40,6 +40,7 @@ closed under all of these. `Π`, `Σ` and `W` are also formed over large types.
 | `Tactic.lean` | tactics that build a `Thm`, with variables and hypotheses bound by name |
 | `Lib.lean` | a library of ZFC theorems: `∅`, `{∅}`, pairs and their projections, `A × B`, and the image and the graph of a definable function |
 | `Cat.lean` | the category of sets in ZFC: the objects are the ZFC-definable sets, the morphisms the ZFC-definable functions, and the laws hold up to ZFC-provable equality |
+| `CwF.lean` | the category with families on it: types and terms as formulas, reindexing, context extension, the laws up to ZFC-provable equality; `Type`, `0`, `1` |
 | `Explicit.lean` | the fragment `InFrag`, explicit ZFC proofs for it, and `translate` (for now only `⊢ ⋆ : 1`) |
 | `Print.lean` | printing ZFC proofs, with lemmas and abbreviations |
 | `ExplicitExamples.lean` | the proof of `⊢ ⋆ : 1`, printed and checked; the library, checked |

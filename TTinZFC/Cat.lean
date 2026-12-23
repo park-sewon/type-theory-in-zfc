@@ -5,15 +5,16 @@ import TTinZFC.Lib
 Everything is relative to a parameter `u`, under the hypothesis `GU(u)`: a theorem about the
 category is a ZFC theorem `∀u. GU(u) → …`.
 
-* An object is a formula `X⟨x, u⟩` with a theorem that it defines exactly one set. So the objects
-  are the ZFC-definable sets. `x ∈ X` is `In X`: `∃s. X⟨s, u⟩ ∧ x ∈ s`.
-* A morphism `X → Y` is a formula `f⟨x, y, u⟩`, with theorems `∀x ∈ X. ∃!y. f⟨x, y⟩` and
-  `∀x ∈ X. ∀y. f⟨x, y⟩ → y ∈ Y`.
-* Two morphisms are equal (`EqH`) if there is a theorem that they have the same values on `X`.
+* An object is a formula `X⟨x, u⟩` with a theorem that it defines exactly one set (`Def`). So the
+  objects are the ZFC-definable sets. `x ∈ X` is `In X`: `∃s. X⟨s, u⟩ ∧ x ∈ s`.
+* A morphism `X → Y` is a formula `f⟨x, y, u⟩`, with theorems `∀x ∈ X. ∃!y. f⟨x, y⟩` (`Fun`) and
+  `∀x ∈ X. ∀y. f⟨x, y⟩ → y ∈ Y` (`Into`).
+* Two morphisms are equal if there is a theorem that they have the same values on `X` (`FEq`).
   The laws of a category hold up to this ZFC-provable equality.
 
 There are no quotients: an object, a morphism and an equality are data, computed from the
-formulas, together with their proofs.
+formulas, together with their proofs. The laws are stated for formulas (`idF`, `compF`), so that
+the category with families (`CwF.lean`) uses them for reindexing too.
 -/
 
 namespace TTinZFC.Cat
@@ -22,131 +23,120 @@ open Fml Tac Lib
 /-- `x ∈ X`, for the set defined by `X⟨s, u⟩`. -/
 def In (X : Fml) : Fml := fml%[x, u] ∃ s, {X}⟨s, u⟩ ∧ x ∈ s
 
-/-- An object: a formula `X⟨x, u⟩` that defines exactly one set. -/
-structure Obj where
-  fml : Fml
-  ex : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∃! x, {fml}⟨x, u⟩)
-
-/-- A morphism `X → Y`: a formula `f⟨x, y, u⟩` that defines a function from `X` to `Y`. -/
-structure Hom (X Y : Obj) where
-  fml : Fml
-  ex : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X.fml}⟨x, u⟩ → ∃! y, {fml}⟨x, y, u⟩)
-  mem : Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X.fml}⟨x, u⟩ → ∀ y, {fml}⟨x, y, u⟩ →
-    {In Y.fml}⟨y, u⟩)
-
-/-- Equality of morphisms: they have the same values on `X`. -/
-abbrev EqH {X Y : Obj} (f g : Hom X Y) : Type :=
-  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X.fml}⟨x, u⟩ → ∀ y, {f.fml}⟨x, y, u⟩ ↔ {g.fml}⟨x, y, u⟩)
-
-variable {X Y Z W : Obj}
-
-/-! ### Identity and composition -/
+/-- `X` defines exactly one set. -/
+abbrev Def (X : Fml) : Type := Thm [] (fml% ∀ u, GUf⟨u⟩ → ∃! x, {X}⟨x, u⟩)
+/-- `f` defines a function on `X`. -/
+abbrev Fun (X f : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∃! y, {f}⟨x, y, u⟩)
+/-- The values of `f` on `X` are in `Y`. -/
+abbrev Into (X f Y : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ → {In Y}⟨y, u⟩)
+/-- `f` and `g` have the same values on `X`. -/
+abbrev FEq (X f g : Fml) : Type :=
+  Thm [] (fml% ∀ u, GUf⟨u⟩ → ∀ x, {In X}⟨x, u⟩ → ∀ y, {f}⟨x, y, u⟩ ↔ {g}⟨x, y, u⟩)
 
 /-- The identity: `y = x`. -/
-def id (X : Obj) : Hom X X where
-  fml := fml%[x, y, u] y = x
-  ex := .lem "id.ex" (by
-    zintro u _ x _
-    zexists x; zsplit
-    · zrfl
-    · zintro y h; zexact h)
-  mem := .lem "id.mem" (by
-    zintro u _ x hx y h
-    zrw ← h using fml%[v] {In X.fml}⟨v, u⟩
-    zexact hx)
-
+def idF : Fml := fml%[x, y, u] y = x
 /-- The composite `g ∘ f`: `∃y. f⟨x, y⟩ ∧ g⟨y, z⟩`. -/
-def comp (g : Hom Y Z) (f : Hom X Y) : Hom X Z where
-  fml := fml%[x, z, u] ∃ y, {f.fml}⟨x, y, u⟩ ∧ {g.fml}⟨y, z, u⟩
-  ex := .lem "comp.ex" (by
-    zintro u hu x hx
-    zobtain ⟨y, hy, hyu⟩ := f.ex u hu x hx
-    zobtain ⟨z, hz, hzu⟩ := g.ex u hu y (f.mem u hu x hx y hy)
-    zexists z; zsplit
-    · zexists y; zsplit
-      · zexact hy
-      · zexact hz
-    · zintro z' h
-      zobtain ⟨y', hy', hz'⟩ := h
-      zhave e := hyu y' hy'
-      zapply hzu z'
-      zrw e using fml%[v] {g.fml}⟨v, z', u⟩
-      zexact hz')
-  mem := .lem "comp.mem" (by
-    zintro u hu x hx z h
-    zobtain ⟨y, hy, hz⟩ := h
-    zexact g.mem u hu y (f.mem u hu x hx y hy) z hz)
+def compF (g f : Fml) : Fml := fml%[x, z, u] ∃ y, {f}⟨x, y, u⟩ ∧ {g}⟨y, z, u⟩
 
-@[zsimp] theorem id_fml (X : Obj) : (id X).fml = fml%[x, y, u] y = x := rfl
-@[zsimp] theorem comp_fml (g : Hom Y Z) (f : Hom X Y) :
-    (comp g f).fml = fml%[x, z, u] ∃ y, {f.fml}⟨x, y, u⟩ ∧ {g.fml}⟨y, z, u⟩ := rfl
+@[zsimp] theorem idF_def : idF = fml%[x, y, u] y = x := rfl
+@[zsimp] theorem compF_def (g f : Fml) :
+    compF g f = fml%[x, z, u] ∃ y, {f}⟨x, y, u⟩ ∧ {g}⟨y, z, u⟩ := rfl
 
-/-! ### Equality of morphisms -/
+variable {X Y Z : Fml} {f f' g g' h : Fml}
 
-namespace EqH
-variable {f g h : Hom X Y}
+/-! ### Laws for formulas -/
 
-def refl (f : Hom X Y) : EqH f f := by
+namespace FEq
+def refl (X f : Fml) : FEq X f f := by
   zintro u _ x _ y
   zsplit <;> (zintro k; zexact k)
 
-def symm (e : EqH f g) : EqH g f := by
+def symm (e : FEq X f g) : FEq X g f := by
   zintro u hu x hx y
   zsplit
   · zintro k; zapply e u hu x hx y; zexact k
   · zintro k; zapply e u hu x hx y; zexact k
 
-def trans (e : EqH f g) (e' : EqH g h) : EqH f h := by
+def trans (e : FEq X f g) (e' : FEq X g h) : FEq X f h := by
   zintro u hu x hx y
   zsplit
   · zintro k; zapply e' u hu x hx y; zapply e u hu x hx y; zexact k
   · zintro k; zapply e u hu x hx y; zapply e' u hu x hx y; zexact k
-end EqH
+end FEq
 
-/-- Composition respects equality. -/
-def comp_congr {g g' : Hom Y Z} {f f' : Hom X Y} (eg : EqH g g') (ef : EqH f f') :
-    EqH (comp g f) (comp g' f') := by
-  zintro u hu x hx z
-  zsplit
-  · zintro k
-    zobtain ⟨y, hy, hz⟩ := k
-    zexists y; zsplit
-    · zapply ef u hu x hx y; zexact hy
-    · zapply eg u hu y (f.mem u hu x hx y hy) z; zexact hz
-  · zintro k
-    zobtain ⟨y, hy, hz⟩ := k
-    zexists y; zsplit
-    · zapply ef u hu x hx y; zexact hy
-    · zapply eg u hu y (f'.mem u hu x hx y hy) z; zexact hz
+/-- A function, by an equal formula. -/
+def Fun.congr (e : FEq X f g) (hf : Fun X f) : Fun X g := .lem "fun.congr" (by
+  zintro u hu x hx
+  zobtain ⟨y, hy, hyu⟩ := hf u hu x hx
+  zexists y; zsplit
+  · zapply e u hu x hx y; zexact hy
+  · zintro y' k; zapply hyu y'; zapply e u hu x hx y'; zexact k)
 
-/-! ### The laws -/
+/-- Values in `Y`, by an equal formula. -/
+def Into.congr (e : FEq X f g) (hf : Into X f Y) : Into X g Y := .lem "into.congr" (by
+  zintro u hu x hx y k
+  zapply hf u hu x hx y; zapply e u hu x hx y; zexact k)
 
-def id_comp (f : Hom X Y) : EqH (comp (id Y) f) f := by
+def id_fun (X : Fml) : Fun X idF := .lem "id.fun" (by
+  zintro u _ x _
+  zexists x; zsplit
+  · zrfl
+  · zintro y k; zexact k)
+
+def id_into (X : Fml) : Into X idF X := .lem "id.into" (by
+  zintro u _ x hx y k
+  zrw ← k using fml%[v] {In X}⟨v, u⟩
+  zexact hx)
+
+def comp_fun (hf : Fun X f) (hm : Into X f Y) (hg : Fun Y g) : Fun X (compF g f) :=
+  .lem "comp.fun" (by
+  zintro u hu x hx
+  zobtain ⟨y, hy, hyu⟩ := hf u hu x hx
+  zobtain ⟨z, hz, hzu⟩ := hg u hu y (hm u hu x hx y hy)
+  zexists z; zsplit
+  · zexists y; zsplit
+    · zexact hy
+    · zexact hz
+  · zintro z' k
+    zobtain ⟨y', hy', hz'⟩ := k
+    zhave e := hyu y' hy'
+    zapply hzu z'
+    zrw e using fml%[v] {g}⟨v, z', u⟩
+    zexact hz')
+
+def comp_into (hf : Into X f Y) (hg : Into Y g Z) : Into X (compF g f) Z := .lem "comp.into" (by
+  zintro u hu x hx z k
+  zobtain ⟨y, hy, hz⟩ := k
+  zexact hg u hu y (hf u hu x hx y hy) z hz)
+
+def id_comp (X f : Fml) : FEq X (compF idF f) f := .lem "id.comp" (by
   zintro u _ x _ y
   zsplit
   · zintro k
     zobtain ⟨y', hy', e⟩ := k
-    zrw ← e using fml%[v] {f.fml}⟨x, v, u⟩
+    zrw ← e using fml%[v] {f}⟨x, v, u⟩
     zexact hy'
   · zintro k
     zexists y; zsplit
     · zexact k
-    · zrfl
+    · zrfl)
 
-def comp_id (f : Hom X Y) : EqH (comp f (id X)) f := by
+def comp_id (X f : Fml) : FEq X (compF f idF) f := .lem "comp.id" (by
   zintro u _ x _ y
   zsplit
   · zintro k
     zobtain ⟨x', e, hy⟩ := k
-    zrw e using fml%[v] {f.fml}⟨v, y, u⟩
+    zrw e using fml%[v] {f}⟨v, y, u⟩
     zexact hy
   · zintro k
     zexists x; zsplit
     · zrfl
-    · zexact k
+    · zexact k)
 
-def assoc (h : Hom Z W) (g : Hom Y Z) (f : Hom X Y) :
-    EqH (comp h (comp g f)) (comp (comp h g) f) := by
+def assoc (X h g f : Fml) : FEq X (compF h (compF g f)) (compF (compF h g) f) :=
+  .lem "assoc" (by
   zintro u _ x _ w
   zsplit
   · zintro k
@@ -162,7 +152,93 @@ def assoc (h : Hom Z W) (g : Hom Y Z) (f : Hom X Y) :
     · zexists y; zsplit
       · zexact hy
       · zexact hz
-    · zexact hw
+    · zexact hw)
+
+/-- Composition respects equality on the left. -/
+def comp_congrL (e : FEq Y g g') (hf : Into X f Y) : FEq X (compF g f) (compF g' f) :=
+  .lem "comp.congrL" (by
+  zintro u hu x hx z
+  zsplit
+  · zintro k
+    zobtain ⟨y, hy, hz⟩ := k
+    zexists y; zsplit
+    · zexact hy
+    · zapply e u hu y (hf u hu x hx y hy) z; zexact hz
+  · zintro k
+    zobtain ⟨y, hy, hz⟩ := k
+    zexists y; zsplit
+    · zexact hy
+    · zapply e u hu y (hf u hu x hx y hy) z; zexact hz)
+
+/-- Composition respects equality on the right. -/
+def comp_congrR (g : Fml) (e : FEq X f f') : FEq X (compF g f) (compF g f') :=
+  .lem "comp.congrR" (by
+  zintro u hu x hx z
+  zsplit
+  · zintro k
+    zobtain ⟨y, hy, hz⟩ := k
+    zexists y; zsplit
+    · zapply e u hu x hx y; zexact hy
+    · zexact hz
+  · zintro k
+    zobtain ⟨y, hy, hz⟩ := k
+    zexists y; zsplit
+    · zapply e u hu x hx y; zexact hy
+    · zexact hz)
+
+/-- Membership in a defined set. -/
+def in_iff {Γ : List Fml} (hX : Def X) :
+    Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∀ s, {X}⟨s, u⟩ → ∀ x, {In X}⟨x, u⟩ ↔ x ∈ s) := .lem "in.iff" (by
+  zintro u hu s hs x
+  zunfold In
+  zobtain ⟨s0, _, h0⟩ := hX u hu
+  zsplit
+  · zintro k
+    zobtain ⟨s', hs', hxs'⟩ := k
+    zhave e : fml% s' = s
+    · ztrans s0
+      · zexact h0 s' hs'
+      · zsymm; zexact h0 s hs
+    zrw e using fml%[v] x ∈ v
+    zexact hxs'
+  · zintro k
+    zexists s; zsplit
+    · zexact hs
+    · zexact k)
+
+/-! ### The category -/
+
+/-- An object: a formula `X⟨x, u⟩` that defines exactly one set. -/
+structure Obj where
+  fml : Fml
+  ex : Def fml
+
+/-- A morphism `X → Y`: a formula `f⟨x, y, u⟩` that defines a function from `X` to `Y`. -/
+structure Hom (X Y : Obj) where
+  fml : Fml
+  ex : Fun X.fml fml
+  mem : Into X.fml fml Y.fml
+
+/-- Equality of morphisms: they have the same values on `X`. -/
+abbrev EqH {X Y : Obj} (f g : Hom X Y) : Type := FEq X.fml f.fml g.fml
+
+section
+variable {X Y Z W : Obj}
+
+def id (X : Obj) : Hom X X := ⟨idF, id_fun _, id_into _⟩
+def comp (g : Hom Y Z) (f : Hom X Y) : Hom X Z :=
+  ⟨compF g.fml f.fml, comp_fun f.ex f.mem g.ex, comp_into f.mem g.mem⟩
+
+@[zsimp] theorem id_fml (X : Obj) : (id X).fml = idF := rfl
+@[zsimp] theorem comp_fml (g : Hom Y Z) (f : Hom X Y) : (comp g f).fml = compF g.fml f.fml := rfl
+
+def EqH.id_comp (f : Hom X Y) : EqH (comp (id Y) f) f := Cat.id_comp _ _
+def EqH.comp_id (f : Hom X Y) : EqH (comp f (id X)) f := Cat.comp_id _ _
+def EqH.assoc (h : Hom Z W) (g : Hom Y Z) (f : Hom X Y) :
+    EqH (comp h (comp g f)) (comp (comp h g) f) := Cat.assoc _ _ _ _
+def EqH.comp_congr {g g' : Hom Y Z} {f f' : Hom X Y} (eg : EqH g g') (ef : EqH f f') :
+    EqH (comp g f) (comp g' f') := FEq.trans (comp_congrL eg f.mem) (comp_congrR _ ef)
+end
 
 /-! ### The terminal object `{∅}` -/
 
@@ -174,20 +250,20 @@ def unit : Obj where
     zobtain ⟨o, ho⟩ := oneEx
     zexists o; zsplit
     · zexact ho
-    · zintro o' h; zexact oneUniq o' o h ho)
+    · zintro o' k; zexact oneUniq o' o k ho)
 
 @[zsimp] theorem unit_fml : unit.fml = fml%[x, u] One⟨x⟩ := rfl
 
 /-- The morphism to `{∅}`: `y = ∅`. -/
 def bang (X : Obj) : Hom X unit where
   fml := fml%[x, y, u] Emp⟨y⟩
-  ex := .lem "bang.ex" (by
+  ex := .lem "bang.fun" (by
     zintro u _ x _
     zobtain ⟨e, he⟩ := empEx
     zexists e; zsplit
     · zexact he
-    · zintro e' h; zexact empUniq e' e h he)
-  mem := .lem "bang.mem" (by
+    · zintro e' k; zexact empUniq e' e k he)
+  mem := .lem "bang.into" (by
     zintro u _ x _ y hy
     zunfold In
     zobtain ⟨o, ho⟩ := oneEx
@@ -199,7 +275,7 @@ def bang (X : Obj) : Hom X unit where
 @[zsimp] theorem bang_fml (X : Obj) : (bang X).fml = fml%[x, y, u] Emp⟨y⟩ := rfl
 
 /-- Every morphism to `{∅}` is `bang`. -/
-def bang_uniq (h : Hom X unit) : EqH h (bang X) := by
+def bang_uniq {X : Obj} (h : Hom X unit) : EqH h (bang X) := .lem "bang.uniq" (by
   zintro u hu x hx y
   zsplit
   · zintro hy
@@ -216,6 +292,6 @@ def bang_uniq (h : Hom X unit) : EqH h (bang X) := by
     zunfold One_def at ho
     zhave e := empUniq y y' hy (ho y' hyo)
     zrw ← e using fml%[v] {h.fml}⟨x, v, u⟩
-    zexact hy'
+    zexact hy')
 
 end TTinZFC.Cat

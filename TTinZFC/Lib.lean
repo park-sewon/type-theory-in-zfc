@@ -385,4 +385,33 @@ def graph (φ : Fml) : Thm Γ (fml% ∀ a, (∀ x ∈ a, ∃! y, {φ}⟨x, y⟩)
     · zrw e using fml%[v] Pair⟨q, x, v⟩; zexact hq'
     · zexact hp)
 
+/-! ### The universe -/
+
+theorem GUf_def (u : Nat) : GUf.ap [u] = fGU.at_ [u] 0 := F.ap_def _ _ (by simp)
+
+/-- `∅ ∈ u`: `u` contains an infinite set, which contains `∅`, and `u` is transitive. -/
+def guEmp : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ e ∈ u, Emp⟨e⟩) := .lem "gu.emp" (by
+  zintro u hu
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨ht, _, _, ⟨w, hw, ⟨e, he, hee⟩, _⟩, _⟩ := hu
+  zexists e; zsplit
+  · zexact ht w hw e he
+  · zunfold Emp_def; zexact hee)
+
+/-- `{∅} ∈ u`: `u` is closed under pairs. -/
+def guOne : Thm Γ (fml% ∀ u, GUf⟨u⟩ → ∃ o ∈ u, One⟨o⟩) := .lem "gu.one" (by
+  zintro u hu
+  zobtain ⟨e, heu, he⟩ := guEmp u hu
+  zunfold GUf_def fGU fUp fEmp fSuc fPair at hu
+  zobtain ⟨_, hp, _⟩ := hu
+  zobtain ⟨o, hou, ho⟩ := hp e heu e heu
+  zexists o; zsplit
+  · zexact hou
+  · zunfold One_def
+    zintro z; zsplit
+    · zintro hz
+      zcases ho z hz with k k <;> (zrw ← k using fml%[v] Emp⟨v⟩; zexact he)
+    · zintro hz
+      zapply ho z; zleft; zexact empUniq z e hz he)
+
 end TTinZFC.Lib
