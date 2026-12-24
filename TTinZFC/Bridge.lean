@@ -1582,7 +1582,7 @@ def termBr {n : Nat} : (t : ATm n) → (ν : Fin n → Nat) → (u o c y w m : N
 /-- **A choice function** for a family of nonempty sets `S(a)`, `a ∈ d`, given by a formula
 `φ⟨a, s⟩` (`s = S(a)`): a function `g` on `d` with `g(a) ∈ S(a)`. It uses the **axiom of choice**
 (a transversal of `{{a} × S(a) | a ∈ d}`), and it is the only place where the bridge uses it: in
-the case `∀` (`allSem`). -/
+the case `∀` (`piIntro`). -/
 def choiceFn (φ : Fml) : Thm [] (fml% ∀ d, (∀ a ∈ d, ∃ s, {φ}⟨a, s⟩ ∧ (∃ b, b ∈ s) ∧
     ∀ s', {φ}⟨a, s'⟩ → s' = s) → ∃ g, Fn⟨g, d⟩ ∧ ∀ a ∈ d, ∀ b, Ap⟨g, a, b⟩ →
       ∃ s, {φ}⟨a, s⟩ ∧ b ∈ s) := .lem "choice.fn" (by

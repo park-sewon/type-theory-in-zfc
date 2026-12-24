@@ -96,7 +96,7 @@ there is `den t`.
 The source files are in the directory `TTinZFC`, and each comes after the files it imports.
 [`TTinZFC.lean`](TTinZFC.lean) imports them all. The file [`LargeExamples.lean`](LargeExamples.lean),
 in the top directory, imports `ModelExamples.lean`. The files `TypeTheory.lean`, `Struct.lean`,
-and `CwFLaws.lean` to `SoundnessW.lean` import nothing about ZFC.
+`CwFLaws.lean` to `SoundnessW.lean`, and `Admissible.lean` import nothing about ZFC.
 
 | File | Contents |
 |---|---|
@@ -129,6 +129,12 @@ and `CwFLaws.lean` to `SoundnessW.lean` import nothing about ZFC.
 | [`Translation.lean`](TTinZFC/Translation.lean) | the structure in `sets` (`setsFormers`, `setsModel`); `den` and `ctx`, and `fml_interp`; `judg`, `translate`, `proof`, `proof_check`, `interpretation`, `interpretation_ctx`, `noUniverse`, `ZFCU` and `consistency` |
 | [`Print.lean`](TTinZFC/Print.lean) | printing ZFC proofs, with lemmas and abbreviations: in full (`full`), as the lemmas used and the main proof (`summary`), or with chains of eliminations collapsed and chosen lemmas proved (`readable`) |
 | [`ModelExamples.lean`](TTinZFC/ModelExamples.lean) | `⊢ ⋆ : 1`, `x : 1 ⊢ x ≡ ⋆ : 1`, a derivation by `sub` and `wk`, `⊢ λx:1. x : Π x:1. 1`, β and η, the polymorphic identity, symmetry of `Id`, transport, `Id 2 tt ff → 0`, `A → A : Type`, the first projection, `snd ⟨⋆, ⋆⟩ ≡ ⋆` and η for `Σ`, `∀p:Prop. p → p` with a proof, `PLift ⊥ → 0`, and `ℕ` as a W-type with zero, successor and `isZero 0 ≡ tt`: translated and checked, except `isZero 0 ≡ tt`; the library, and the laws of the category and of the CwF at `{∅}`, checked; the printed proofs; the axioms used |
+| [`Admissible.lean`](TTinZFC/Admissible.lean) | renaming of derivations (`renD`), by recursion on the size of the derivation, and weakening under a binder (`wkUnder`) as a special case; functions on derivations, with no new rule |
+| [`Arithmetic.lean`](TTinZFC/Arithmetic.lean) | the induction on `ℕ` (`natRec`); `+` and `×` as closed functions on `ℕ` by recursion, with their computation rules; the terms `ATm n` and formulas `AFml n` of arithmetic, and their reading `t.tm` and `φ.ty` in the type theory, with the derivations `t.der` and `φ.tyU` |
+| [`Omega.lean`](TTinZFC/Omega.lean) | the reading of arithmetic in ZFC: induction on `ω`, recursion on `ω` (`Iter`), `Add` and `Mul` with totality, uniqueness and their recursion equations, and the formulas `t.zfc` and `φ.zfc` |
+| [`Bridge.lean`](TTinZFC/Bridge.lean) | under `GU(U)`: the relation `R` between `⟦ℕ⟧` and `ω`, a bijection that respects `0`, `succ`, `+` and `×`; the bridge for terms (`termBr`) and for formulas (`bridge`); the axiom of choice in `choiceFn` |
+| [`ArithmeticSoundness.lean`](TTinZFC/ArithmeticSoundness.lean) | `arith`, `arithmetic`, and the corollary `arithContradiction` |
+| [`ArithmeticExamples.lean`](TTinZFC/ArithmeticExamples.lean) | three formulas of arithmetic, their derivations, their formulas `φ.zfc`, printed, and the formulas of `ω`, `+` and `×`, printed |
 | [`LargeExamples.lean`](LargeExamples.lean) | the proof of `isZero 0 ≡ tt`, translated and checked; the separate target `LargeExamples`, not built by `lake build`, which takes about four minutes and 6 GB of memory |
 
 ## Rules
@@ -453,6 +459,102 @@ and each path of `n` with `⟨0, ∅⟩` added and its other positions moved up 
 each `i < k` the path `{⟨0, ∅⟩, …, ⟨i−1, ∅⟩, ⟨i+1, {∅}⟩}`, and the path
 `{⟨0, ∅⟩, …, ⟨k−1, ∅⟩, ⟨k+1, ∅⟩}`.
 
+## Arithmetic
+
+From a derivation in the type theory of a term of the reading of a closed formula `φ` of
+arithmetic, [`arith`](TTinZFC/ArithmeticSoundness.lean#L24) computes a ZFC proof of
+`(∃U. GU(U)) → φ.zfc`, where `φ.zfc` is the usual formula about `ω`:
+
+    def arith (φ : AFml 0) {t : Raw} (d : Der [] (.tm t φ.ty)) :
+        Thm [] (.imp (fml% ∃ u, GUf⟨u⟩) φ.zfc)
+    theorem arithmetic (φ : AFml 0) {t : Raw} : Nonempty (Der [] (.tm t φ.ty)) →
+        Prf ZFC [] (.imp (fml% ∃ u, GUf⟨u⟩) φ.zfc)
+
+To trust [`arithmetic`](TTinZFC/ArithmeticSoundness.lean#L53), read, besides the definitions of
+[What to read](#what-to-read):
+
+- [`ATm`](TTinZFC/Arithmetic.lean#L780) and [`AFml`](TTinZFC/Arithmetic.lean#L789), the terms
+  (variables, `0`, `succ`, `+`, `×`) and the formulas (`=`, `⊥`, `∧`, `∨`, `→`, `∀`, `∃`) with at
+  most `n` free variables, as de Bruijn indices;
+- [`ATm.tm`](TTinZFC/Arithmetic.lean#L804) and [`AFml.ty`](TTinZFC/Arithmetic.lean#L812), their
+  reading in the type theory: `ℕ` is the W-type of [The natural numbers](#the-natural-numbers),
+  `t + s` and `t × s` are [`plus`](TTinZFC/Arithmetic.lean#L728) and
+  [`times`](TTinZFC/Arithmetic.lean#L749), the applications of the closed functions
+  [`addR`](TTinZFC/Arithmetic.lean#L725) and [`mulR`](TTinZFC/Arithmetic.lean#L746), defined by
+  recursion on the second argument, `=` is `Id ℕ`, `⊥` is `0`, `∧` is a non-dependent `Σ`, `∨` is
+  `Σ b:2. ite b A B`, `→` is a non-dependent `Π`, `∀` is `Π` over `ℕ` and `∃` is `Σ` over `ℕ`;
+- [`ATm.zfc`](TTinZFC/Omega.lean#L626), [`AFml.zfcB`](TTinZFC/Omega.lean#L637) and
+  [`AFml.zfc`](TTinZFC/Omega.lean#L648), their reading in ZFC: the quantifiers range over `ω`
+  ([`Omega`](TTinZFC/Lib.lean#L79)), `0` is `∅`, `succ n` is `n ∪ {n}`
+  ([`Suc`](TTinZFC/Lib.lean#L75)), and `+` and `×` are [`Add`](TTinZFC/Omega.lean#L459) and
+  [`Mul`](TTinZFC/Omega.lean#L472).
+
+The formulas `Add` and `Mul` define `+` and `×` by recursion on the second argument. The formula
+`c = a + b` says that there is a function `f` on `b ∪ {b}` with `f(∅) = a`,
+`f(k ∪ {k}) = f(k) ∪ {f(k)}` for `k ∈ b`, and `f(b) = c`. The formula `c = a · b` says the same
+with `f(∅) = ∅` and `f(k ∪ {k}) = f(k) + a`. Printed as in [Notation](#notation), with `c, a, b`
+the variables `x0, x1, x2`:
+
+    x0 = x1 + x2  :≡  (∃x4. (x4 fun on x2 ∪ {x2} ∧ ((∀x5. (x5 = ∅ → ⟨x5, x1⟩ ∈ x4)) ∧
+        ((∀x5∈x2. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∀x7. (x7 = x5 ∪ {x5} → ⟨x7, x6 ∪ {x6}⟩ ∈ x4))))) ∧
+        ⟨x2, x0⟩ ∈ x4))))
+
+    x0 = x1 · x2  :≡  (∃x4. (x4 fun on x2 ∪ {x2} ∧ ((∀x5. (x5 = ∅ → ⟨x5, x5⟩ ∈ x4)) ∧
+        ((∀x5∈x2. (∀x6. (⟨x5, x6⟩ ∈ x4 → (∀x7. (x7 = x5 ∪ {x5} → ⟨x7, x6 + x1⟩ ∈ x4))))) ∧
+        ⟨x2, x0⟩ ∈ x4))))
+
+    x0 = ω  :≡  x0 = {x1 | (∀x2. (((∃x3∈x2. x3 = ∅) ∧ (∀x3∈x2. (∃x4∈x2. x4 = x3 ∪ {x3}))) → x1 ∈ x2))}
+
+[`Omega.lean`](TTinZFC/Omega.lean) proves induction on `ω`
+([`omegaInd`](TTinZFC/Omega.lean#L66)), that `+` and `×` are total functions on `ω` (`addTot`,
+`addUniq`, `mulTot`, `mulUniq`), and their recursion equations (`addZero`, `addSucc`, `mulZero`,
+`mulSucc`).
+
+The proof of `arith` is the interpretation of `d` at the point `∅` of the empty context, followed
+by the bridge of [`Bridge.lean`](TTinZFC/Bridge.lean). Under `GU(U)`, the relation
+[`RN`](TTinZFC/Bridge.lean#L432) relates the tree `succ^m(0)` of `⟦ℕ⟧` to `m ∈ ω`.
+[`rnIso`](TTinZFC/Bridge.lean#L958) states that it is a bijection between `⟦ℕ⟧` and `ω`. It
+respects `0` and `succ` ([`rnZT`](TTinZFC/Bridge.lean#L536), [`rnST`](TTinZFC/Bridge.lean#L554)),
+and `+` and `×` ([`addOK`](TTinZFC/Bridge.lean#L1315), [`mulOK`](TTinZFC/Bridge.lean#L1318)). The
+bridge for formulas states that at a point `c` of `⟦ℕ, …, ℕ⟧` whose variables are related to `ν`
+by `R` ([`Env`](TTinZFC/Bridge.lean#L1348)), the set `⟦φ.ty⟧(c)` has an element
+([`Inh`](TTinZFC/Bridge.lean#L1334)) if and only if `φ.zfcB ν` holds:
+
+    def bridge {n : Nat} : (φ : AFml n) → (ν : Fin n → Nat) → (u o c : Nat) →
+        Thm [] (fml% GUf⟨u⟩ → Omega⟨o⟩ → {In (ctx (ctxN n))}⟨c, u⟩ → {Env n ν c o u} →
+          ({Inh (den φ.ty)}⟨c, u⟩ ↔ {φ.zfcB ν o}))
+
+It is defined by recursion on `φ`, and [`termBr`](TTinZFC/Bridge.lean#L1514) is its analogue for
+terms. The axiom of choice is used in one place, [`choiceFn`](TTinZFC/Bridge.lean#L1586). The
+lemma [`piIntro`](TTinZFC/Bridge.lean#L1911) uses it, and `bridge` uses `piIntro` only in the
+case `∀`: an element of `⟦Π n:ℕ. A⟧` is a function that chooses an element of `⟦A⟧(n)` for every
+`n`.
+
+If the type theory derives a term of the reading of `φ` and a term of the reading of `¬φ`, then
+ZFC refutes `∃U. GU(U)` ([`arithContradiction`](TTinZFC/ArithmeticSoundness.lean#L74)).
+
+[`ArithmeticExamples.lean`](TTinZFC/ArithmeticExamples.lean) derives the readings of three
+formulas and prints their formulas `φ.zfc`, with `x0` the set `ω`:
+
+- (a) `∀n. 0 + n = n`, by induction on `n`:
+
+      (∀x0. (x0 = ω → (∀x1∈x0. (∃x2. ((∃x3. (∃x4. (x3 = ∅ ∧ (x4 = x1 ∧ x2 = x3 + x4)))) ∧
+          x2 = x1)))))
+
+- (b) `¬ 0 = 1`, by the label of a tree, defined by `wrec`:
+
+      (∀x0. (x0 = ω → ¬(∃x2. (x2 = ∅ ∧ ∅ = x2 ∪ {x2}))))
+
+- (c) `∀n. ∃k. n = k + k ∨ n = succ (k + k)`, by induction on `n`:
+
+      (∀x0. (x0 = ω → (∀x1∈x0. (∃x2∈x0. ((∃x4. (∃x5. (x4 = x2 ∧ (x5 = x2 ∧ x1 = x4 + x5)))) ∨
+          (∃x4. ((∃x5. (∃x6. (x5 = x2 ∧ (x6 = x2 ∧ x4 = x5 + x6)))) ∧ x1 = x4 ∪ {x4})))))))
+
+The theorems `exA_zfc`, `exB_zfc` and `exC_zfc` state, by `arithmetic`, that ZFC proves
+`(∃U. GU(U)) → φ.zfc` for each of them. The proof terms are not computed. Each proof contains
+interpretations of `wrec`, and in [`ArithmeticExamples.lean`](TTinZFC/ArithmeticExamples.lean)
+the parts of the proof of (b) were measured: each needs between 6 and 8.3 GB of memory.
+
 ## Remarks
 
 The following remarks concern choices in the formalization.
@@ -492,7 +594,8 @@ The following remarks concern choices in the formalization.
 - A tree of a W-type is a set of paths, as in [`Trees.lean`](TTinZFC/Trees.lean). The trees are
   the elements of every set closed under `sup`, and they form a set because `𝒫𝒫(N × M)` is closed
   under `sup`, for `N` inductive and `M` a set of the labels and the branches. So `W(γ)` is a set
-  also when `A` is large, without ordinals and without the axiom of choice, which no proof uses.
+  also when `A` is large, without ordinals and without the axiom of choice. The interpretation uses no choice; only
+  the bridge of [Arithmetic](#arithmetic) uses it, in one place.
   The recursion has the value `v` at `w` if `⟨w, v⟩` is in an attempt, a set of pairs in which
   the second component of each pair is the value of the step at pairs of the same set.
 - The recursion `wrec` is an operation of the structure (`TTModel`). Its step is a term over the

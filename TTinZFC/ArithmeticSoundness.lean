@@ -23,8 +23,10 @@ attribute [local zsimp] AFml.zfcB_ren
 `(∃U. GU(U)) → φ.zfc`. -/
 def arith (φ : AFml 0) {t : Raw} (d : Der [] (.tm t φ.ty)) :
     Thm [] (.imp (fml% ∃ u, GUf⟨u⟩) φ.zfc) :=
-  have ht : Fun (ctx []) (den t) := funTm d
-  have hT : IntoT (ctx []) (den t) (den φ.ty) := tmInto (proof d)
+  -- the proof of `d` is computed once, and its two uses share it
+  let pd := proof d
+  have ht : Fun (ctx []) (den t) := tmFun pd
+  have hT : IntoT (ctx []) (den t) (den φ.ty) := tmInto pd
   have hb : (ν : Fin 0 → Nat) → (u o e : Nat) → Thm [] (fml% GUf⟨u⟩ → Omega⟨o⟩ →
       {In (ctx [])}⟨e, u⟩ → {Env 0 ν e o u} → ({Inh (den φ.ty)}⟨e, u⟩ ↔ {φ.zfcB ν o})) :=
     fun ν u o e => bridge φ ν u o e
